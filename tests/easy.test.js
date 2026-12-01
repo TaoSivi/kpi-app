@@ -67,4 +67,27 @@ assert.ok(!rows('S02', 3).includes('V01:peer-spec') && rows('S02', 3).includes('
   const forms = ok(hr('boot')).boot.config.forms;
   bad(hr('configSave', { config: { forms: forms.filter(f => f.id !== 'peer-head_dept') } }), /ກຳລັງປະເມີນ/);
 }
+
+// ---- import (Excel/CSV rows): atomic, additive or replace
+{
+  const st = memStore(), tk = handle({ a: 'login', code: 'H01', pin: '1234' }, st).token, hr = (a, x) => handle(Object.assign({ a, t: tk }, x || {}), st);
+  const rws = emp => st.raw().peers.filter(p => p.emp === emp && (p.form || 3) === 3).map(p => p.by + ':' + p.fid).sort();
+  ok(hr('peerCountSet', { n: 0 }));
+  bad(hr('evalImport', { rows: [] }), /ບໍ່ມີຂໍ້ມູນ/);
+  ok(hr('evalImport', { rows: [{ emp: 'S02', by: 'V01', fid: 'peer-spec' }, { emp: 'S02', by: 'V01', fid: 'peer-head_dept' }, { emp: 'S01', by: 'A01', fid: 'peer-spec' }] }));
+  assert.deepEqual(rws('S02'), ['V01:peer-head_dept', 'V01:peer-spec']); assert.deepEqual(rws('S01'), ['A01:peer-spec']);      // two forms for one pair
+  ok(hr('evalImport', { rows: [{ emp: 'S02', by: 'X01', fid: 'peer-spec' }] }));                                              // additive
+  assert.equal(rws('S02').length, 3);
+  ok(hr('evalImport', { rows: [{ emp: 'S02', by: 'X01', fid: 'peer-spec' }], replace: true }));                              // replace for this person+kind
+  assert.deepEqual(rws('S02'), ['X01:peer-spec']); assert.deepEqual(rws('S01'), ['A01:peer-spec']);                          // others untouched
+  // one bad row = nothing saved
+  bad(hr('evalImport', { rows: [{ emp: 'S01', by: 'V02', fid: 'peer-spec' }, { emp: 'NOPE', by: 'V02', fid: 'peer-spec' }] }), /ແຖວ 2/);
+  assert.deepEqual(rws('S01'), ['A01:peer-spec']);
+  bad(hr('evalImport', { rows: [{ emp: 'S01', by: 'S01', fid: 'peer-spec' }] }), /ຕົນເອງ/);
+  bad(hr('evalImport', { rows: [{ emp: 'S01', by: 'V01', fid: 'zzz' }] }), /ບໍ່ພົບຟອມ/);
+  bad(hr('evalImport', { rows: [{ emp: 'S01', by: 'V01', fid: 'overall:HEAD_SEC' }] }), /ກຸ່ມອື່ນ/);
+  bad(hr('evalImport', { rows: [{ emp: 'S01', by: 'V01', fid: 'team-head_sec' }] }), /ລູກນ້ອງ/);
+  ok(hr('evalImport', { rows: [{ emp: 'S01', by: 'HD1', fid: 'overall:SPEC' }] }));
+  assert.deepEqual(st.raw().peers.filter(p => p.emp === 'S01' && p.form === 1).map(p => p.by + ':' + p.fid), ['HD1:overall:SPEC']);
+}
 console.log('easy: all passed');

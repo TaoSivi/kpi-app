@@ -756,6 +756,54 @@ function evalAdd(X, u, req) {
     .concat([...next.values()].flatMap(x => x.list.map(p => ({ round: r.id, emp: x.emp, by: p.by, form: x.num, fid: p.fid }))));
   X.ch.add('peers');
 }
+// ນຳເຂົ້າຈາກ Excel/CSV: ແຕ່ລະແຖວ = ໜຶ່ງຄູ່ (ຄົນຖືກປະເມີນ, ຜູ້ປະເມີນ, ຟອມ). ຜິດ 1 ແຖວ = ບໍ່ບັນທຶກຫຍັງ.
+// replace = ເລີ່ມໃໝ່ສຳລັບ (ຄົນ, ປະເພດຟອມ) ທີ່ມີໃນໄຟລ໌ (ບໍ່ແມ່ນ = ເພີ່ມຕໍ່ຈາກທີ່ມີ). req = {rows:[{emp, by, fid}], replace?}
+function evalImport(X, u, req) {
+  X.need(X.can(u, 'peers'));
+  const r = X.openRound();
+  if (!r) throw E('ບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່');
+  const rows = Array.isArray(req.rows) ? req.rows : [];
+  if (!rows.length) throw E('ບໍ່ມີຂໍ້ມູນ');
+  if (rows.length > 3000) throw E('ນຳເຂົ້າໄດ້ບໍ່ເກີນ 3000 ແຖວ');
+  const groups = new Map();
+  rows.forEach((row, i) => {
+    const ln = `ແຖວ ${i + 1}: `;
+    const e = X.by(String(row.emp || '').trim().toUpperCase()), by = X.by(String(row.by || '').trim().toUpperCase());
+    if (!X.evaluated(e)) throw E(ln + 'ຜູ້ຖືກປະເມີນບໍ່ຖືກ (ບໍ່ພົບ ຫຼື ບໍ່ມີກຸ່ມ KPI)');
+    if (!by || by.active === false) throw E(ln + 'ບໍ່ພົບຜູ້ປະເມີນ');
+    if (by.code === e.code) throw E(ln + 'ປະເມີນຕົນເອງບໍ່ໄດ້');
+    let fid = String(row.fid || ''), num;
+    if (fid.startsWith('overall')) {
+      num = 1;
+      if (fid !== 'overall' && fid !== ovId(e)) throw E(ln + 'ໄຟລ໌ KPI ນີ້ເປັນຂອງກຸ່ມອື່ນ');
+      fid = ovId(e);
+    } else {
+      const F = X.cfg.forms.find(f => f.id === fid);
+      if (!F) throw E(ln + 'ບໍ່ພົບຟອມ');
+      num = KIND_NUM[F.kind];
+    }
+    if (num === 4 && !SC.hasSub(X.cfg, e.group)) throw E(ln + `${e.name}: ກຸ່ມນີ້ບໍ່ນັບຄະແນນຈາກລູກນ້ອງ — ໃຊ້ຟອມລູກນ້ອງບໍ່ໄດ້`);
+    const key = e.code + '|' + num;
+    if (!groups.has(key)) groups.set(key, { e, num, add: [] });
+    groups.get(key).add.push({ by: by.code, fid });
+  });
+  const written = [];
+  for (const g of groups.values()) {
+    const list = req.replace ? [] : pairsOf(X, r, g.e, g.num);
+    for (const p of g.add) if (!list.some(q => q.by === p.by && q.fid === p.fid)) list.push(p);
+    if (g.num === 1 && new Set(list.map(p => p.by)).size > 1 && (req.replace || g.add.length)) {
+      const only = new Set(g.add.map(p => p.by));
+      if (only.size > 1) throw E(`${g.e.name}: ປະເມີນລວມ ມີຜູ້ປະເມີນໄດ້ 1 ຄົນ`);
+      list.splice(0, list.length, ...g.add.slice(0, 1));                                        // 1 ຄົນ: ອັນໃໝ່ແທນອັນເກົ່າ
+    }
+    if (list.length > 40) throw E(`${g.e.name}: ເກີນ 40 ລາຍການ`);
+    written.push({ emp: g.e.code, num: g.num, list });
+  }
+  const has = new Set(written.map(w => w.emp + '|' + w.num));
+  X.db.peers = X.db.peers.filter(p => !(p.round === r.id && has.has(p.emp + '|' + (p.form || 3))))
+    .concat(written.flatMap(w => w.list.map(p => ({ round: r.id, emp: w.emp, by: p.by, form: w.num, fid: p.fid }))));
+  X.ch.add('peers');
+}
 // ຫົວໜ້າ → ເລືອກພະນັກງານທີ່ຈະປະເມີນ → ເລືອກຟອມ. ຄົນທີ່ຕິກ ຈະມີຫົວໜ້າຄົນນີ້ (ປະເມີນລວມ + ຟອມຫົວໜ້າສາຍງານ); ຄົນທີ່ເຄີຍຢູ່ໃຕ້ ແລ້ວບໍ່ຕິກ = ເອົາອອກ
 // req = {head, emps:[ລະຫັດ]}
 function workHead(X, u, req) {
@@ -910,7 +958,7 @@ function boot(X, u, req) {
 
 const ACTIONS = {
   boot: () => { }, logout, kpiSave, kpiSubmit, kpiAck, kpiHr, kpiAppr, kpiPres, kpiUnlock,
-  answerSubmit, answerReopen, staffSave, staffImport, setPin, roundCreate, roundStatus, workHead, evalAdd, peersAuto, peerCountSet, configSave, roleSave, roleDelete
+  answerSubmit, answerReopen, staffSave, staffImport, setPin, roundCreate, roundStatus, workHead, evalAdd, evalImport, peersAuto, peerCountSet, configSave, roleSave, roleDelete
 };
 
 if (typeof module !== 'undefined') module.exports = { handle };
