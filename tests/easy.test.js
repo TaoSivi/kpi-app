@@ -23,7 +23,7 @@ assert.equal(rows('S02', 3).length, 5);
 ok(HR('evalAdd', { emps: ['S02'], fids: ['sup-senior', 'overall'], raters: ['HD1'] }));
 assert.ok(rows('S02', 2).includes('HD1:sup-senior')); assert.deepEqual(rows('S02', 1), ['HD1:overall:SPEC']);
 bad(HR('evalAdd', { emps: ['S02'], fids: ['overall'], raters: ['HD1', 'HD2'] }), /1 ຄົນ/);
-bad(HR('evalAdd', { emps: ['S02'], fids: ['team-head_dept'], raters: ['V01'] }), /ລູກນ້ອງ/);              // SPEC has no team part
+ok(HR('evalAdd', { emps: ['S02'], fids: ['team-head_dept'], raters: ['V01'] }));                            // no org chart yet: any form can be handed out
 bad(HR('evalAdd', { emps: ['P01'], fids: ['peer-spec'], raters: ['V01'] }), /ບໍ່ຖືກປະເມີນ/);
 bad(HR('evalAdd', { emps: ['S02'], fids: ['nope'], raters: ['V01'] }), /ຟອມ/);
 // remove only the ticked combination
@@ -33,12 +33,21 @@ assert.ok(!rows('S02', 3).includes('V01:peer-spec') && rows('S02', 3).includes('
 {
   const st = memStore(), tk = handle({ a: 'login', code: 'H01', pin: '1234' }, st).token, hr = (a, x) => handle(Object.assign({ a, t: tk }, x || {}), st);
   ok(hr('evalAdd', { emps: ['S02'], fids: ['overall:SPEC'], raters: ['HD1'] }));
-  bad(hr('evalAdd', { emps: ['S02'], fids: ['overall:HEAD_SEC'], raters: ['HD1'] }), /ໃຊ້ໄດ້ສະເພາະຄົນໃນກຸ່ມ/);   // fits nobody → clear refusal
-  // mixed groups: each KPI file goes only to people of its own group; the team form only to groups that count subordinates
-  ok(hr('evalAdd', { emps: ['S02', 'HS1'], fids: ['overall:SPEC', 'overall:HEAD_SEC', 'team-head_sec'], raters: ['HD1'] }));
   const pr = (emp, f) => st.raw().peers.filter(p => p.emp === emp && p.form === f).map(p => p.by + ':' + p.fid);
+  const grp = c => st.raw().staff.find(s => s.code === c).group;
+  // several KPI files ticked: each person gets the file of their own group; a person whose group's file is not ticked → refused
+  ok(hr('evalAdd', { emps: ['S02', 'HS1'], fids: ['overall:SPEC', 'overall:HEAD_SEC', 'team-head_sec'], raters: ['HD1'] }));
   assert.deepEqual(pr('S02', 1), ['HD1:overall:SPEC']); assert.deepEqual(pr('HS1', 1), ['HD1:overall:HEAD_SEC']);
-  assert.deepEqual(pr('S02', 4), []); assert.ok(pr('HS1', 4).includes('HD1:team-head_sec'));
+  assert.ok(pr('S02', 4).includes('HD1:team-head_sec') && pr('HS1', 4).includes('HD1:team-head_sec'));   // team form goes to anyone ticked
+  bad(hr('evalAdd', { emps: ['S02'], fids: ['overall:HEAD_SEC', 'overall:SENIOR'], raters: ['HD1'] }), /ຕິກໄຟລ໌ KPI ດຽວ/);
+  // ONE KPI file ticked = that file (and its group) for everyone ticked → S02 moves to HEAD_SEC
+  ok(hr('evalAdd', { emps: ['S02'], fids: ['overall:HEAD_SEC'], raters: ['HD1'] }));
+  assert.equal(grp('S02'), 'HEAD_SEC'); assert.deepEqual(pr('S02', 1), ['HD1:overall:HEAD_SEC']);
+  ok(hr('evalAdd', { emps: ['S02'], fids: ['overall:SPEC'], raters: ['HD1'] })); assert.equal(grp('S02'), 'SPEC');
+  // a person whose KPI already exists this round keeps their group (no silent re-weighting)
+  st.raw().kpi.push({ round: 'R2026', emp: 'S02', status: 'draft', items: [] });
+  bad(hr('evalAdd', { emps: ['S02'], fids: ['overall:HEAD_SEC'], raters: ['HD1'] }), /ມີ KPI/); assert.equal(grp('S02'), 'SPEC');
+  st.raw().kpi.pop();
   const lib = ok(hr('boot')).boot.config;
   assert.equal(lib.forms.length, 12); assert.equal(lib.groups.HEAD_SEC.file, 'KPI_ຫົວໜ້າຂະແໜງ_2026');
   assert.ok(lib.forms.every(f => f.folder && f.name));                                                          // every file is named and has its folder
@@ -90,8 +99,9 @@ assert.ok(!rows('S02', 3).includes('V01:peer-spec') && rows('S02', 3).includes('
   assert.deepEqual(rws('S01'), ['A01:peer-spec']);
   bad(hr('evalImport', { rows: [{ emp: 'S01', by: 'S01', fid: 'peer-spec' }] }), /ຕົນເອງ/);
   bad(hr('evalImport', { rows: [{ emp: 'S01', by: 'V01', fid: 'zzz' }] }), /ບໍ່ພົບຟອມ/);
-  bad(hr('evalImport', { rows: [{ emp: 'S01', by: 'V01', fid: 'overall:HEAD_SEC' }] }), /ກຸ່ມອື່ນ/);
-  bad(hr('evalImport', { rows: [{ emp: 'S01', by: 'V01', fid: 'team-head_sec' }] }), /ລູກນ້ອງ/);
+  bad(hr('evalImport', { rows: [{ emp: 'S01', by: 'V01', fid: 'overall:HEAD_SEC' }, { emp: 'S01', by: 'V02', fid: 'overall:SPEC' }] }), /KPI ດຽວ/);
+  ok(hr('evalImport', { rows: [{ emp: 'S01', by: 'V01', fid: 'overall:HEAD_SEC' }, { emp: 'S01', by: 'V01', fid: 'team-head_sec' }] }));
+  assert.equal(st.raw().staff.find(s => s.code === 'S01').group, 'HEAD_SEC');                                      // the KPI file sets the group
   ok(hr('evalImport', { rows: [{ emp: 'S01', by: 'HD1', fid: 'overall:SPEC' }] }));
   assert.deepEqual(st.raw().peers.filter(p => p.emp === 'S01' && p.form === 1).map(p => p.by + ':' + p.fid), ['HD1:overall:SPEC']);
 }

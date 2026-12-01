@@ -412,16 +412,28 @@ function evalAdd(X, u, req) {
   for (const c of raters) { const p = X.by(c); if (!p || p.active === false) throw E(`ບໍ່ພົບພະນັກງານ ${c}`); }
   for (const c of emps) if (!X.evaluated(X.by(c))) throw E(`${(X.by(c) || { name: c }).name}: ບໍ່ຖືກປະເມີນ (ບໍ່ມີກຸ່ມ KPI)`);
   const forms = fids.map(id => id.startsWith('overall') ? { id, num: 1 } : (() => { const F = X.cfg.forms.find(f => f.id === id); if (!F) throw E('ບໍ່ພົບຟອມ'); return { id, num: KIND_NUM[F.kind] }; })());
-  const remove = !!req.remove, next = new Map(), used = new Set();
+  const remove = !!req.remove, next = new Map(), regroup = new Map();
+  // ຍັງບໍ່ມີຜັງອົງກອນ: HR ເລືອກໄດ້ເລີຍ. ໄຟລ໌ KPI_<ກຸ່ມ>_2026 ທີ່ຕິກ = ກຸ່ມຂອງຄົນນັ້ນ (ຕິກ 1 ໄຟລ໌ → ໃຊ້ກັບທຸກຄົນທີ່ເລືອກ;
+  // ຕິກຫຼາຍໄຟລ໌ → ແຕ່ລະຄົນໄດ້ໄຟລ໌ຂອງກຸ່ມຕົນເອງ)
+  const kpiFiles = forms.filter(f => f.num === 1 && f.id !== 'overall').map(f => f.id.slice(8));
+  for (const g of kpiFiles) if (!X.cfg.groups[g]) throw E('ບໍ່ພົບໄຟລ໌ KPI');
   for (const eCode of emps) {
     const e = X.by(eCode);
+    let grp = e.group;
+    if (!remove && kpiFiles.length === 1) grp = kpiFiles[0];
+    else if (kpiFiles.length > 1 && !kpiFiles.includes(e.group))
+      throw E(`${e.name} ຢູ່ກຸ່ມ ${X.cfg.groups[e.group].name} — ບໍ່ມີໄຟລ໌ KPI ຂອງກຸ່ມນີ້ໃນທີ່ຕິກ. ຕິກໄຟລ໌ KPI ດຽວ ຫຼື ມອບໝາຍຄົນນີ້ແຍກ`);
+    if (grp !== e.group) {
+      if (X.kpi(r.id, e.code)) throw E(`${e.name}: ມີ KPI ໃນຮອບນີ້ແລ້ວ — ປ່ຽນໄປໃຊ້ໄຟລ໌ KPI ຂອງກຸ່ມອື່ນບໍ່ໄດ້`);
+      regroup.set(e.code, grp);
+    }
+    const ovE = 'overall:' + grp;
     for (const num of new Set(forms.map(f => f.num))) {
       let list = pairsOf(X, r, e, num), hit = false;
       for (const F of forms.filter(f => f.num === num)) {
-        const fidE = num === 1 ? ovId(e) : F.id;
-        if (num === 1 && F.id !== 'overall' && F.id !== fidE) continue;                  // ໄຟລ໌ KPI ຂອງກຸ່ມອື່ນ: ບໍ່ໃຊ້ກັບຄົນນີ້
-        if (num === 4 && !SC.hasSub(X.cfg, e.group)) continue;                           // ກຸ່ມນີ້ບໍ່ນັບລູກນ້ອງ: ບໍ່ໃຊ້ກັບຄົນນີ້
-        hit = true; used.add(F.id);
+        const fidE = num === 1 ? ovE : F.id;
+        if (num === 1 && F.id !== 'overall' && F.id !== fidE) continue;                  // ຫຼາຍໄຟລ໌ KPI: ໄຟລ໌ຂອງກຸ່ມອື່ນ ບໍ່ແມ່ນຂອງຄົນນີ້
+        hit = true;
         const mine = raters.filter(c => c !== e.code);                                   // ຕົນເອງບໍ່ປະເມີນຕົນເອງ — ຂ້າມ
         if (remove) list = list.filter(p => !(p.fid === fidE && mine.includes(p.by)));
         else {
@@ -434,15 +446,16 @@ function evalAdd(X, u, req) {
       next.set(e.code + '|' + num, { emp: e.code, num, list });
     }
   }
-  const F0 = forms.find(f => !used.has(f.id));                                            // ຟອມທີ່ບໍ່ກົງກັບໃຜເລີຍ = ຕິກຜິດ
-  if (F0) {
-    if (F0.num === 4) throw E(`"${X.cfg.forms.find(f => f.id === F0.id).name}": ກຸ່ມຂອງຄົນທີ່ເລືອກ ບໍ່ນັບຄະແນນຈາກລູກນ້ອງ — ເອົາເຄື່ອງໝາຍຟອມນີ້ອອກ`);
-    const g = X.cfg.groups[F0.id.slice(8)] || {};
-    throw E(`"${g.file || F0.id}" ໃຊ້ໄດ້ສະເພາະຄົນໃນກຸ່ມ ${g.name || ''} — ຄົນທີ່ເລືອກບໍ່ມີໃຜຢູ່ກຸ່ມນີ້. ໃຫ້ຕິກໄຟລ໌ KPI ໃນໂຟເດີຂອງກຸ່ມຄົນນັ້ນແທນ`);
-  }
+  applyRegroup(X, regroup);
   X.db.peers = X.db.peers.filter(p => !(p.round === r.id && next.has(p.emp + '|' + (p.form || 3))))
     .concat([...next.values()].flatMap(x => x.list.map(p => ({ round: r.id, emp: x.emp, by: p.by, form: x.num, fid: p.fid }))));
   X.ch.add('peers');
+}
+// ປ່ຽນກຸ່ມ KPI ຕາມໄຟລ໌ KPI ທີ່ HR ເລືອກ (ເອີ້ນຫຼັງກວດຄົບແລ້ວເທົ່ານັ້ນ)
+function applyRegroup(X, regroup) {
+  if (!regroup.size) return;
+  for (const [code, g] of regroup) X.by(code).group = g;
+  X.ch.add('staff');
 }
 // ນຳເຂົ້າຈາກ Excel/CSV: ແຕ່ລະແຖວ = ໜຶ່ງຄູ່ (ຄົນຖືກປະເມີນ, ຜູ້ປະເມີນ, ຟອມ). ຜິດ 1 ແຖວ = ບໍ່ບັນທຶກຫຍັງ.
 // replace = ເລີ່ມໃໝ່ສຳລັບ (ຄົນ, ປະເພດຟອມ) ທີ່ມີໃນໄຟລ໌ (ບໍ່ແມ່ນ = ເພີ່ມຕໍ່ຈາກທີ່ມີ). req = {rows:[{emp, by, fid}], replace?}
@@ -453,7 +466,7 @@ function evalImport(X, u, req) {
   const rows = Array.isArray(req.rows) ? req.rows : [];
   if (!rows.length) throw E('ບໍ່ມີຂໍ້ມູນ');
   if (rows.length > 3000) throw E('ນຳເຂົ້າໄດ້ບໍ່ເກີນ 3000 ແຖວ');
-  const groups = new Map();
+  const groups = new Map(), regroup = new Map();
   rows.forEach((row, i) => {
     const ln = `ແຖວ ${i + 1}: `;
     const e = X.by(String(row.emp || '').trim().toUpperCase()), by = X.by(String(row.by || '').trim().toUpperCase());
@@ -463,14 +476,19 @@ function evalImport(X, u, req) {
     let fid = String(row.fid || ''), num;
     if (fid.startsWith('overall')) {
       num = 1;
-      if (fid !== 'overall' && fid !== ovId(e)) throw E(ln + 'ໄຟລ໌ KPI ນີ້ເປັນຂອງກຸ່ມອື່ນ');
-      fid = ovId(e);
+      const g = fid === 'overall' ? (regroup.get(e.code) || e.group) : fid.slice(8);
+      if (!X.cfg.groups[g]) throw E(ln + 'ບໍ່ພົບໄຟລ໌ KPI');
+      if ((regroup.get(e.code) || g) !== g) throw E(ln + `${e.name}: ມີໄຟລ໌ KPI 2 ກຸ່ມ — ຄົນໜຶ່ງໃຊ້ໄດ້ໄຟລ໌ KPI ດຽວ`);
+      if (g !== e.group) {
+        if (X.kpi(r.id, e.code)) throw E(ln + `${e.name}: ມີ KPI ໃນຮອບນີ້ແລ້ວ — ປ່ຽນໄປໃຊ້ໄຟລ໌ KPI ຂອງກຸ່ມອື່ນບໍ່ໄດ້`);
+        regroup.set(e.code, g);
+      }
+      fid = 'overall:' + g;
     } else {
       const F = X.cfg.forms.find(f => f.id === fid);
       if (!F) throw E(ln + 'ບໍ່ພົບຟອມ');
       num = KIND_NUM[F.kind];
     }
-    if (num === 4 && !SC.hasSub(X.cfg, e.group)) throw E(ln + `${e.name}: ກຸ່ມນີ້ບໍ່ນັບຄະແນນຈາກລູກນ້ອງ — ໃຊ້ຟອມລູກນ້ອງບໍ່ໄດ້`);
     const key = e.code + '|' + num;
     if (!groups.has(key)) groups.set(key, { e, num, add: [] });
     groups.get(key).add.push({ by: by.code, fid });
@@ -487,6 +505,7 @@ function evalImport(X, u, req) {
     if (list.length > 40) throw E(`${g.e.name}: ເກີນ 40 ລາຍການ`);
     written.push({ emp: g.e.code, num: g.num, list });
   }
+  applyRegroup(X, regroup);
   const has = new Set(written.map(w => w.emp + '|' + w.num));
   X.db.peers = X.db.peers.filter(p => !(p.round === r.id && has.has(p.emp + '|' + (p.form || 3))))
     .concat(written.flatMap(w => w.list.map(p => ({ round: r.id, emp: w.emp, by: p.by, form: w.num, fid: p.fid }))));

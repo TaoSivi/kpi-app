@@ -732,25 +732,28 @@
     // 3) ຟອມ — ຈັດເປັນໂຟເດີ ຄືໃນ KPI 2026
     const KS = { sup: 'ຫົວໜ້າ', peer: 'ເພື່ອນ', team: 'ລູກນ້ອງ' };
     const folders = foldersOf(C), selG = new Set(W.emps.map(c => (S(c) || {}).group).filter(Boolean));
-    const fitsNobody = id => W.emps.length && (id.startsWith('overall:') ? !selG.has(id.slice(8))
-      : (C.forms.find(x => x.id === id) || {}).kind === 'team' && ![...selG].some(g => (G(g).split || {}).sub > 0));
-    const bad = W.fids.filter(fitsNobody);
+    // ຍັງບໍ່ມີຜັງອົງກອນ: ເລືອກໄດ້ເລີຍ. ຕິກໄຟລ໌ KPI 1 ອັນ = ທຸກຄົນທີ່ເລືອກໃຊ້ໄຟລ໌ນັ້ນ (ຍ້າຍກຸ່ມຕາມ); ຫຼາຍອັນ = ແຕ່ລະຄົນໃຊ້ໄຟລ໌ຂອງກຸ່ມຕົນເອງ
+    const ppl = W.emps.map(S).filter(Boolean), kf = W.fids.filter(i => i.startsWith('overall:')).map(i => i.slice(8));
+    const moves = !W.remove && kf.length === 1 ? ppl.filter(e => e.group !== kf[0]) : [];
+    const bad = kf.length > 1 ? ppl.filter(e => !kf.includes(e.group)) : [];
+    const noSub = W.fids.some(i => (C.forms.find(x => x.id === i) || {}).kind === 'team')
+      ? [...new Set(ppl.map(e => (kf.length === 1 && !W.remove ? kf[0] : e.group)))].filter(g => !((G(g) || {}).split || {}).sub) : [];
+    const names = L => L.slice(0, 5).map(e => esc(e.name)).join(', ') + (L.length > 5 ? ` ແລະ ອີກ ${L.length - 5} ຄົນ` : '');
     const frow = id => {
       const f = id.startsWith('overall:') ? { name: (C.groups[id.slice(8)] || {}).file || id, kind: 'overall', items: [] } : C.forms.find(x => x.id === id);
       if (!f) return '';
       return `<label class="check frm"><input type="checkbox" class="e-fid" value="${esc(id)}" ${W.fids.includes(id) ? 'checked' : ''}><span class="grow">${esc(f.name)}</span>
-        ${fitsNobody(id) ? chip('ບໍ່ກົງກຸ່ມ', 'bad') : ''}${f.kind === 'overall' ? chip('KPI ລວມ', 'ok') : chip(KS[f.kind], 'teal') + chip(f.items.length + ' ຂໍ້', 'grey')}</label>`;
+        ${f.kind === 'overall' ? chip('KPI ລວມ', 'ok') : chip(KS[f.kind], 'teal') + chip(f.items.length + ' ຂໍ້', 'grey')}</label>`;
     };
     const folder = (name, ids) => `<details class="folder${ids.some(i => i.startsWith('overall:') && selG.has(i.slice(8))) ? ' mine' : ''}" open><summary>${ic('file')} <b>${esc(name)}</b>${ids.some(i => i.startsWith('overall:') && selG.has(i.slice(8))) ? ' ' + chip('ກຸ່ມຂອງຄົນທີ່ເລືອກ', 'ok') : ''}${ids.filter(i => W.fids.includes(i)).length ? ' ' + chip('ຕິກ ' + ids.filter(i => W.fids.includes(i)).length, 'teal') : ''}</summary>${ids.map(frow).join('')}</details>`;
     h += `<div class="card">${step(3, 'ເລືອກຟອມ (ຕິກໄດ້ຫຼາຍອັນ)', W.fids.length, 'fids')}
-      <p class="muted small" style="margin:0 0 8px">ຊື່ຟອມ ແລະ ໂຟເດີ ຕາມໄຟລ໌ KPI 2026 ທຸກຢ່າງ. ໄຟລ໌ KPI_..._2026 = ປະເມີນລວມ (ຕັ້ງ KPI + ໃຫ້ຄະແນນລວມ) ຂອງກຸ່ມນັ້ນ ໃຊ້ໄດ້ສະເພາະຄົນໃນກຸ່ມນັ້ນ.</p>
+      <p class="muted small" style="margin:0 0 8px">ຊື່ຟອມ ແລະ ໂຟເດີ ຕາມໄຟລ໌ KPI 2026 ທຸກຢ່າງ. ໄຟລ໌ KPI_..._2026 = ປະເມີນລວມ (ຕັ້ງ KPI + ໃຫ້ຄະແນນລວມ) ຂອງກຸ່ມນັ້ນ. ເລືອກໄດ້ເລີຍ: ຕິກໄຟລ໌ KPI ອັນໃດ ຄົນທີ່ເລືອກຈະໃຊ້ໄຟລ໌ນັ້ນ.</p>
       ${folders.map(f => folder(f.name, f.ids)).join('')}</div>`;
     const n = W.emps.length * W.fids.length * W.raters.length;
     h += `<div class="card"><label class="check"><input type="checkbox" id="e-remove" ${W.remove ? 'checked' : ''}> <span>ເອົາອອກ (ແທນການເພີ່ມ)</span></label></div>
-      ${bad.length ? `<div class="alert bad"><b>ຍັງບັນທຶກບໍ່ໄດ້:</b> ${bad.map(id => id.startsWith('overall:')
-        ? `"${esc(C.groups[id.slice(8)].file)}" ໃຊ້ໄດ້ສະເພາະຄົນໃນກຸ່ມ ${esc(C.groups[id.slice(8)].name)}`
-        : `"${esc(C.forms.find(x => x.id === id).name)}" ໃຊ້ໄດ້ສະເພາະກຸ່ມທີ່ມີລູກນ້ອງປະເມີນຫົວໜ້າ`).join('; ')}.
-        ຄົນທີ່ເລືອກຢູ່ກຸ່ມ: <b>${[...selG].map(g => esc(G(g).name)).join(', ')}</b> — ເອົາເຄື່ອງໝາຍອອກ ແລ້ວຕິກໄຟລ໌ໃນໂຟເດີທີ່ຂຽນວ່າ "ກຸ່ມຂອງຄົນທີ່ເລືອກ".</div>` : ''}
+      ${moves.length ? `<div class="alert info">ໃຊ້ໄຟລ໌ <b>${esc(C.groups[kf[0]].file)}</b>: ${names(moves)} ຈະຖືກຍ້າຍໄປ <b>ກຸ່ມ ${esc(C.groups[kf[0]].name)}</b> (ນ້ຳໜັກຄະແນນ ແລະ ຂໍ້ III–IV ຕາມໄຟລ໌ນີ້).</div>` : ''}
+      ${noSub.length ? `<div class="alert info">ໝາຍເຫດ: ກຸ່ມ ${noSub.map(g => esc(G(g).name)).join(', ')} ບໍ່ນັບຄະແນນຈາກລູກນ້ອງ (ຕາມຄູ່ມື) — ຟອມທີມ ກອກໄດ້ ແຕ່ບໍ່ເຂົ້າຄະແນນລວມ.</div>` : ''}
+      ${bad.length ? `<div class="alert bad"><b>ຍັງບັນທຶກບໍ່ໄດ້:</b> ຕິກໄຟລ໌ KPI ຫຼາຍອັນ = ແຕ່ລະຄົນໃຊ້ໄຟລ໌ຂອງກຸ່ມຕົນເອງ, ແຕ່ ${names(bad)} ບໍ່ມີໄຟລ໌ຂອງກຸ່ມຕົນເອງໃນທີ່ຕິກ. ຕິກໄຟລ໌ KPI ອັນດຽວ ຫຼື ມອບໝາຍຄົນເຫຼົ່ານີ້ແຍກ.</div>` : ''}
       <div class="fbar no-print"><div class="fb-prog"><div class="t">${W.raters.length} ຜູ້ປະເມີນ × ${W.emps.length} ຄົນ × ${W.fids.length} ຟອມ = <b>${n}</b> ລາຍການ</div></div>
       <button class="btn pri ${n && !bad.length ? 'ready' : ''}" data-act="easySave" ${n && !bad.length ? '' : 'disabled'}>${ic('check')} ${W.remove ? 'ເອົາອອກ' : 'ບັນທຶກ'}</button></div>`;
     return h;
@@ -830,10 +833,9 @@
       else { const f = C.forms.find(x => x.id === t || norm(x.name) === t); fid = f ? f.id : ''; }
     }
     if (!fid) return Object.assign(r, { err: 'ບໍ່ພົບຟອມ "' + t + '"' });
-    if (fid.startsWith('overall:') && fid !== 'overall:' + e.group) return Object.assign(r, { err: 'ໄຟລ໌ KPI ນີ້ເປັນຂອງກຸ່ມອື່ນ' });
-    const f = C.forms.find(x => x.id === fid);
-    if (f && f.kind === 'team' && !(G(e.group).split.sub > 0)) return Object.assign(r, { err: 'ກຸ່ມນີ້ບໍ່ນັບຄະແນນຈາກລູກນ້ອງ' });
-    return Object.assign(r, { fid, fname: fidName(fid) });
+    // ເລືອກໄດ້ເລີຍ (ຍັງບໍ່ມີຜັງອົງກອນ): ໄຟລ໌ KPI ຂອງກຸ່ມອື່ນ = ຍ້າຍຄົນນີ້ໄປກຸ່ມນັ້ນ
+    const note = fid.startsWith('overall:') && fid !== 'overall:' + e.group ? 'ຍ້າຍໄປກຸ່ມ ' + C.groups[fid.slice(8)].name : '';
+    return Object.assign(r, { fid, fname: fidName(fid), note });
   }
   // rows (array of arrays) → [{line, emp, by, form}]. ມີຫົວຕາຕະລາງ ກໍອ່ານຕາມຫົວ; ບໍ່ມີ = ລຳດັບ: ລະຫັດຄົນຖືກປະເມີນ, [ຊື່], ລະຫັດຜູ້ປະເມີນ, [ຊື່], ຟອມ (ຫຼື 3 ຖັນ)
   function ioRows(rows) {
@@ -869,7 +871,7 @@
       h += `<div class="card"><div class="card-h"><h3>ຜົນການກວດ${IO.name ? ' — ' + esc(IO.name) : ''}</h3>${chip('ຖືກ ' + okRows.length, 'ok')}${bad ? chip('ຜິດ ' + bad, 'bad') : ''}</div>
         ${bad ? `<div class="alert">ແຖວສີແດງຈະຖືກຂ້າມ. ແກ້ໃນ Excel ແລ້ວນຳເຂົ້າໃໝ່ ຖ້າຕ້ອງການ.</div>` : ''}
         <div class="scroll"><table class="tbl small"><thead><tr><th>ແຖວ</th><th>ຄົນຖືກປະເມີນ</th><th>ຜູ້ປະເມີນ</th><th>ຟອມ</th><th></th></tr></thead><tbody>
-        ${ck.slice(0, 300).map(x => `<tr${x.err ? ' style="background:var(--bad-2)"' : ''}><td>${x.line}</td><td>${esc(x.ename)}</td><td>${esc(x.bname)}</td><td>${esc(x.fname || '')}</td><td>${x.err ? `<b style="color:var(--bad)">${esc(x.err)}</b>` : '✓'}</td></tr>`).join('')}</tbody></table></div>
+        ${ck.slice(0, 300).map(x => `<tr${x.err ? ' style="background:var(--bad-2)"' : ''}><td>${x.line}</td><td>${esc(x.ename)}</td><td>${esc(x.bname)}</td><td>${esc(x.fname || '')}</td><td>${x.err ? `<b style="color:var(--bad)">${esc(x.err)}</b>` : '✓' + (x.note ? ` <span class="muted small">${esc(x.note)}</span>` : '')}</td></tr>`).join('')}</tbody></table></div>
         ${ck.length > 300 ? `<p class="muted small">ສະແດງ 300 ແຖວແຣກ ຈາກ ${ck.length}</p>` : ''}
         <label class="check" style="margin-top:8px"><input type="checkbox" id="io-replace" ${IO.replace ? 'checked' : ''}> <span>ແທນທີ່ຂອງເກົ່າ ຂອງຄົນ/ປະເພດຟອມທີ່ມີໃນໄຟລ໌ (ບໍ່ຕິກ = ເພີ່ມຕໍ່ ບໍ່ລຶບຂອງເກົ່າ)</span></label>
         <button class="btn pri block ${okRows.length ? 'ready' : ''}" data-act="ioApply" style="margin-top:10px" ${okRows.length ? '' : 'disabled'}>${ic('check')} ນຳເຂົ້າ ${okRows.length} ແຖວ</button></div>`;
