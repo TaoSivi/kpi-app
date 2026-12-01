@@ -5,7 +5,7 @@ const R = __dirname + '/../';
 const { handle } = require(R + 'src/server.js');
 const SC = require(R + 'src/scoring.js');
 const { memStore } = require(R + 'tests/helpers.js');
-const C = SC.DEFAULT_CONFIG;
+const C = require(R + 'tests/helpers.js').testConfig();
 const hash = s => crypto.createHash('sha256').update('salt' + s).digest('hex');
 const mk = (code, group, sup, roles = [], dept = 'ບໍລິຫານ') => ({ code, name: 'ຄົນ ' + code, dept, div: '', pos: group || 'ຜູ້ບໍລິຫານ', group, sup, appr: '', roles, active: true, pin: hash('1234'), fails: 0, lockUntil: 0 });
 const staff = [

@@ -183,6 +183,8 @@ function cleanAns(X, form, e, k, a) {
     return arr;
   };
   const txt = v => String(v || '').slice(0, 2000);
+  const main = form === 2 ? Q[g.q2] : form === 3 ? Q.peer : form === 4 ? Q.sub : [1];
+  if (!(main || []).length) throw E('ຟອມນີ້ຍັງບໍ່ມີຄຳຖາມ — ໃຫ້ HR ໃສ່ຄຳຖາມໃນ ຕັ້ງຄ່າ ກ່ອນ');
   if (form === 1) {
     const i = a.i;
     if (!Array.isArray(i) || i.length !== k.items.length || !i.every(v => typeof v === 'number' && v >= 0 && v <= 100))

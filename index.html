@@ -497,19 +497,8 @@ const DEFAULT_CONFIG = {
     },
     SECRET: { name: 'ຄະນະກອງເລຂາ', w: [50, 20, 25, 5], split: SPLIT_STD, iiName: LEAD, q2: 'lead', iii: [III_STD[0], III_STD[1], III_STD[2], III_STD[5]], iv: IV_STD }
   },
-  questions: {
-    lead: ['ວາງແຜນ ແລະ ມອບໝາຍວຽກໃຫ້ທີມຢ່າງຈະແຈ້ງ', 'ຕັດສິນໃຈ ແລະ ແກ້ໄຂບັນຫາໄດ້ທັນການ', 'ຕິດຕາມ ແລະ ຊຸກຍູ້ໃຫ້ທີມບັນລຸເປົ້າໝາຍ',
-      'ສອນງານ ແລະ ພັດທະນາຄວາມສາມາດຂອງທີມ', 'ປະສານງານກັບພາກສ່ວນອື່ນໄດ້ດີ', 'ເປັນແບບຢ່າງ ແລະ ຮັບຜິດຊອບຕໍ່ຜົນງານ'],
-    staff: ['ຮັບຜິດຊອບ ແລະ ເອົາໃຈໃສ່ຕໍ່ໜ້າທີ່', 'ຕັ້ງໃຈຮຽນຮູ້ ແລະ ປັບປຸງຕົນເອງ', 'ເຮັດວຽກເປັນທີມ ແລະ ຊ່ວຍເຫຼືອຄົນອື່ນ',
-      'ມີຄວາມຄິດລິເລີ່ມ ສະເໜີວິທີເຮັດວຽກທີ່ດີຂຶ້ນ', 'ທັດສະນະຄະຕິທີ່ດີຕໍ່ວຽກ ແລະ ອົງກອນ'],
-    audit: ['ຮັກສາຄວາມເປັນອິດສະຫຼະໃນການກວດສອບ', 'ລາຍງານຂໍ້ເທັດຈິງຢ່າງກົງໄປກົງມາ', 'ຮັກສາຄວາມລັບ',
-      'ຫຼີກລ່ຽງຜົນປະໂຫຍດທັບຊ້ອນ', 'ຂໍ້ສະເໜີແນະມີຄຸນນະພາບ ນຳໄປປະຕິບັດໄດ້'],
-    sac: ['ອາສາຮັບວຽກເພີ່ມ ຫຼື ເຮັດວຽກນອກເວລາເມື່ອຈຳເປັນ', 'ເອົາຜົນປະໂຫຍດຂອງອົງກອນເປັນຫຼັກ'],
-    peer: ['ໃຫ້ຄວາມຮ່ວມມື ແລະ ຊ່ວຍເຫຼືອເມື່ອຖືກຂໍ', 'ສື່ສານຈະແຈ້ງ ແລະ ສຸພາບ', 'ສົ່ງວຽກທີ່ກ່ຽວຂ້ອງກັນ ທັນເວລາ ແລະ ເຊື່ອຖືໄດ້',
-      'ເຄົາລົບ ແລະ ຮັບຟັງຄວາມຄິດເຫັນຂອງຄົນອື່ນ', 'ຮ່ວມແກ້ໄຂບັນຫາ ບໍ່ໂທດກັນ'],
-    sub: ['ມອບໝາຍວຽກ ແລະ ເປົ້າໝາຍຈະແຈ້ງ', 'ຮັບຟັງຄວາມຄິດເຫັນຂອງລູກນ້ອງ', 'ປະຕິບັດຕໍ່ທຸກຄົນຢ່າງຍຸຕິທຳ',
-      'ສອນງານ ແລະ ສະໜັບສະໜູນເມື່ອມີບັນຫາ', 'ຊົມເຊີຍ ແລະ ໃຫ້ກຳລັງໃຈເມື່ອເຮັດໄດ້ດີ', 'ເປັນແບບຢ່າງທີ່ດີ']
-  },
+  // ຄຳຖາມຖືກລ້າງ — HR ໃສ່ຟອມໃໝ່ໃນ ຕັ້ງຄ່າ › ຄຳຖາມ (ໜຶ່ງແຖວ = ໜຶ່ງຂໍ້)
+  questions: { lead: [], staff: [], audit: [], sac: [], peer: [], sub: [] },
   iTemplate: ['ໜ້າທີ່ຮັບຜິດຊອບ', 'ໜ້າທີ່ຮັບຜິດຊອບເພີ່ມ (ຖ້າມີ)', 'ຄວາມຮູ້ດ້ານວິຊາສະເພາະ', 'ຄວາມຮູ້ນຳໃຊ້ເຄື່ອງມືດ້ານເທັກໂນໂລຊີທັນສະໄຫມເຂົ້າໃນການເຮັດວຽກ (AI)']
 };
 
@@ -558,7 +547,6 @@ function validateConfig(cfg) {
     if (g.w[3] > 0 && !g.iv.length) errs.push(`ກຸ່ມ ${g.name}: ຕ້ອງມີລາຍການດ້ານ IV`);
     if (!cfg.questions[g.q2]) errs.push(`ກຸ່ມ ${g.name}: ບໍ່ພົບຊຸດຄຳຖາມ ${g.q2}`);
   }
-  for (const q of ['sac', 'peer', 'sub']) if (!(cfg.questions[q] || []).length) errs.push(`ຊຸດຄຳຖາມ ${q} ຫວ່າງ`);
   return errs;
 }
 
@@ -779,6 +767,8 @@ function cleanAns(X, form, e, k, a) {
     return arr;
   };
   const txt = v => String(v || '').slice(0, 2000);
+  const main = form === 2 ? Q[g.q2] : form === 3 ? Q.peer : form === 4 ? Q.sub : [1];
+  if (!(main || []).length) throw E('ຟອມນີ້ຍັງບໍ່ມີຄຳຖາມ — ໃຫ້ HR ໃສ່ຄຳຖາມໃນ ຕັ້ງຄ່າ ກ່ອນ');
   if (form === 1) {
     const i = a.i;
     if (!Array.isArray(i) || i.length !== k.items.length || !i.every(v => typeof v === 'number' && v >= 0 && v <= 100))
@@ -1528,10 +1518,12 @@ function makeDemoStore() {
       q: [n === 2 ? 'II' : ic(n === 3 ? 'users' : 'pulse'), n === 2 ? g.iiName : n === 3 ? 'ການຮ່ວມມື' : 'ພາວະຜູ້ນຳ ຂອງຫົວໜ້າ', HINT, ''],
       s: ['II', 'ຄວາມເສຍສະຫຼະຕໍ່ອົງກອນ', HINT, '']
     };
-    for (const [name, qs] of sp.groups) h += sec(name, ...SEC[name], qs.map((q, i) => rrow(name, i, q, st[name] && st[name][i])).join(''));
-    h += `<section class="card fsec"><div class="fsec-h"><span class="snum">${ic('file')}</span><div class="grow"><h2>ຄຳເຫັນ</h2></div></div><div class="tgrid">${sp.texts.map(t =>
+    const noQ = n > 1 && !sp.groups[0][1].length;
+    if (noQ) h += `<div class="alert">ຟອມນີ້ຍັງບໍ່ມີຄຳຖາມ. ໃຫ້ HR ໃສ່ຄຳຖາມໃນ ຕັ້ງຄ່າ › ຄຳຖາມ ກ່ອນ.</div>`;
+    for (const [name, qs] of sp.groups) if (qs.length) h += sec(name, ...SEC[name], qs.map((q, i) => rrow(name, i, q, st[name] && st[name][i])).join(''));
+    if (!noQ) h += `<section class="card fsec"><div class="fsec-h"><span class="snum">${ic('file')}</span><div class="grow"><h2>ຄຳເຫັນ</h2></div></div><div class="tgrid">${sp.texts.map(t =>
       `<label class="f${t === 'cmt' || sp.texts.length === 1 ? ' wide' : ''}"><span>${TEXT_T[t]}</span><textarea class="in" data-t="${t}" maxlength="2000" ${done ? 'disabled' : ''}>${esc(st[t])}</textarea></label>`).join('')}</div></section></div>`;
-    if (!done) {
+    if (!done && !noQ) {
       h += `<div class="fbar no-print"><div class="fb-prog"><div class="t" id="fmiss"></div><div class="bar" style="margin-top:6px"><i id="fbar"></i></div></div>
         <button id="fsub" class="btn pri" data-act="formSubmit">${ic('send')} ສົ່ງຟອມ</button></div>`;
       A.after = updLive;

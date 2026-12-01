@@ -373,10 +373,12 @@
       q: [n === 2 ? 'II' : ic(n === 3 ? 'users' : 'pulse'), n === 2 ? g.iiName : n === 3 ? 'ການຮ່ວມມື' : 'ພາວະຜູ້ນຳ ຂອງຫົວໜ້າ', HINT, ''],
       s: ['II', 'ຄວາມເສຍສະຫຼະຕໍ່ອົງກອນ', HINT, '']
     };
-    for (const [name, qs] of sp.groups) h += sec(name, ...SEC[name], qs.map((q, i) => rrow(name, i, q, st[name] && st[name][i])).join(''));
-    h += `<section class="card fsec"><div class="fsec-h"><span class="snum">${ic('file')}</span><div class="grow"><h2>ຄຳເຫັນ</h2></div></div><div class="tgrid">${sp.texts.map(t =>
+    const noQ = n > 1 && !sp.groups[0][1].length;
+    if (noQ) h += `<div class="alert">ຟອມນີ້ຍັງບໍ່ມີຄຳຖາມ. ໃຫ້ HR ໃສ່ຄຳຖາມໃນ ຕັ້ງຄ່າ › ຄຳຖາມ ກ່ອນ.</div>`;
+    for (const [name, qs] of sp.groups) if (qs.length) h += sec(name, ...SEC[name], qs.map((q, i) => rrow(name, i, q, st[name] && st[name][i])).join(''));
+    if (!noQ) h += `<section class="card fsec"><div class="fsec-h"><span class="snum">${ic('file')}</span><div class="grow"><h2>ຄຳເຫັນ</h2></div></div><div class="tgrid">${sp.texts.map(t =>
       `<label class="f${t === 'cmt' || sp.texts.length === 1 ? ' wide' : ''}"><span>${TEXT_T[t]}</span><textarea class="in" data-t="${t}" maxlength="2000" ${done ? 'disabled' : ''}>${esc(st[t])}</textarea></label>`).join('')}</div></section></div>`;
-    if (!done) {
+    if (!done && !noQ) {
       h += `<div class="fbar no-print"><div class="fb-prog"><div class="t" id="fmiss"></div><div class="bar" style="margin-top:6px"><i id="fbar"></i></div></div>
         <button id="fsub" class="btn pri" data-act="formSubmit">${ic('send')} ສົ່ງຟອມ</button></div>`;
       A.after = updLive;
