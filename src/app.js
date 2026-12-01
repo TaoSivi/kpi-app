@@ -200,6 +200,8 @@
   const KIND_IC = { kpiSet: 'file', kpiAck: 'file', kpiHr: 'shield', kpiAppr: 'shield', kpiPres: 'shield', f1: 'target', f2: 'pulse', f3: 'users', f4: 'users' };
   function dutyRow(d) {
     const x = dutyInfo(d), icn = ic(KIND_IC[d.kind] || 'list');
+    if (d.soon) return `<div class="srow"><span class="sico">${icn}</span><div class="grow"><div class="t">${x.t}</div><div class="muted small">${x.sub}</div>
+      <div class="muted small">ລໍຖ້າ HR ເປີດຮອບປະເມີນ ຈຶ່ງກອກໄດ້</div></div>${chip('ຍັງບໍ່ເປີດ', 'grey')}</div>`;
     if (x.blocked) return `<div class="srow"><span class="sico">${icn}</span><div class="grow"><div class="t">${x.t}</div><div class="muted small">${x.sub}</div>
       <div class="muted small">ລໍຖ້າ KPI ຂອງຄົນນີ້ອະນຸມັດກ່ອນ</div></div>${chip('ຍັງເຮັດບໍ່ໄດ້', 'grey')}</div>`;
     return `<a class="srow${d.done ? ' done' : ''}" href="${x.href}"><span class="sico">${d.done ? ic('check') : icn}</span><div class="grow"><div class="t">${x.t}</div>
@@ -229,7 +231,7 @@
           <div class="dc"><b>${overall}%</b><small>ເຮັດແລ້ວ</small></div></div>
         ${[['ຕັ້ງ ແລະ ອະນຸມັດ KPI', G3[0].pct, 'b1'], ['ຟອມປະເມີນ', formsPct, 'b2'], ['ໄລຍະຂອງຮອບ', roundPct, 'b3']].map(([t, v, c]) =>
           `<div class="pr"><div class="row between"><span>${t}</span><b>${v}%</b></div><div class="pbar ${c}"><i style="width:${v}%"></i></div></div>`).join('')}</div></div>`;
-    const order = d => (dutyInfo(d).blocked ? 1 : 0);
+    const order = d => (dutyInfo(d).blocked || d.soon ? 1 : 0);
     const rows = (pres.length ? `<a class="srow" href="#pres"><span class="sico">${ic('shield')}</span><div class="grow"><div class="t">ອະນຸມັດ KPI ສຸດທ້າຍ</div>
       <div class="muted small">${pres.length} ຄົນ ລໍຖ້າປະທານອະນຸມັດ</div></div><span class="pill-btn">ເປີດເບິ່ງ ${ic('go')}</span></a>` : '') + pend.slice().sort((a, b) => order(a) - order(b)).map(dutyRow).join('');
     const msg = { setup: 'ຕອນນີ້ເປັນໄລຍະຕັ້ງ KPI. ເມື່ອຫົວໜ້າສົ່ງ KPI ມາ ຈະມີວຽກສະແດງຢູ່ນີ້.', eval: 'ທ່ານປະເມີນຄົບທຸກຟອມແລ້ວ. ຂອບໃຈ!',
@@ -242,7 +244,7 @@
     h += `<div class="dash2${mine ? '' : ' one'}">${mine}<div class="card sched"><div class="card-h">${ic('list')}<h3>ວຽກທີ່ຕ້ອງເຮັດ</h3><span class="muted small">${pend.length + pres.length} ລາຍການ</span></div>
       ${rows || `<p class="muted">${msg}</p>`}
       ${done.length ? `<details><summary class="pill-sum">ເບິ່ງວຽກທີ່ເຮັດແລ້ວ (${done.length})</summary>${done.map(dutyRow).join('')}</details>` : ''}</div></div>`;
-    const nextD = pres.length ? { href: '#pres', t: 'ອະນຸມັດ KPI ສຸດທ້າຍ', sub: `${pres.length} ຄົນ ລໍຖ້າທ່ານອະນຸມັດ` } : (() => { const d = pend.find(x => !dutyInfo(x).blocked); return d ? dutyInfo(d) : null; })();
+    const nextD = pres.length ? { href: '#pres', t: 'ອະນຸມັດ KPI ສຸດທ້າຍ', sub: `${pres.length} ຄົນ ລໍຖ້າທ່ານອະນຸມັດ` } : (() => { const d = pend.find(x => !dutyInfo(x).blocked && !x.soon); return d ? dutyInfo(d) : null; })();
     const hero = nextD ? `<div class="hero"><div class="hero-ic">${ic('target')}</div><div class="grow"><div class="hero-k">ວຽກຕໍ່ໄປຂອງທ່ານ</div><div class="hero-t">${nextD.t}</div><div class="hero-s">${nextD.sub}</div></div>
       <a class="hero-btn" href="${nextD.href}">ເລີ່ມເລີຍ ${ic('go')}</a></div>`
       : `<div class="hero done"><div class="hero-ic">${ic('check')}</div><div class="grow"><div class="hero-t">ບໍ່ມີວຽກຄ້າງ ເກັ່ງຫຼາຍ!</div><div class="hero-s">${msg}</div></div></div>`;
