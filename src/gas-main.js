@@ -23,3 +23,13 @@ function setup() {
   if (!db.rounds.length) db.rounds.push({ id: 'R' + Date.now().toString(36), name: 'ປີ ' + new Date().getFullYear(), status: 'setup', at: Date.now() });
   st.save(db, Object.keys(GS_TABS));
 }
+
+// ລືມ PIN ຂອງ HR001: ແລ່ນ 1 ເທື່ອ ແລ້ວເບິ່ງ PIN ໃໝ່ໃນ Execution log (ຊ່ວຍປົດລັອກດ້ວຍ)
+function resetHrPin() {
+  const st = gasStore(), db = st.load(), u = db.staff.find(s => s.code === 'HR001');
+  if (!u) { Logger.log('ບໍ່ພົບບັນຊີ HR001'); return; }
+  const pin = String(Math.floor(100000 + Math.random() * 900000));
+  Object.assign(u, { pin: st.hash(pin), fails: 0, lockUntil: 0 });
+  st.save(db, ['staff']);
+  Logger.log('PIN ໃໝ່ຂອງ HR001: ' + pin + '  (ປ່ຽນຫຼັງເຂົ້າລະບົບ)');
+}
