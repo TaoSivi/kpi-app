@@ -9,7 +9,6 @@ const as = c => (a, x) => handle(Object.assign({ a, t: tok[c] }, x || {}), store
 const ok = r => { assert.equal(r.ok, true, r.err); return r; };
 const HR = as('H01');
 store.raw().staff.find(s => s.code === 'HS1').sup = '';              // section head, no supervisor
-ok(HR('peerCountSet', { n: 0 }));
 // P01 (president, no KPI group) gives: overall + supervisor form + the "general" peer form; S01 and S02 give the team form
 ok(HR('evalAdd', { emps: ['HS1'], fids: ['overall', 'sup-head_sec', 'peer-spec'], raters: ['P01'] }));
 ok(HR('evalAdd', { emps: ['HS1'], fids: ['team-head_sec'], raters: ['S01', 'S02'] }));

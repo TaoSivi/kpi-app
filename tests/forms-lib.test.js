@@ -31,7 +31,6 @@ ok(HR('configSave', { config: { forms: cfgOf().forms.filter(f => f.id !== 'peer-
 assert.equal(cfgOf().forms.length, 12);
 
 // answers follow the chosen form + its weights: peer V01 gives [100, 0] on weights 3:1 → 75
-ok(HR('peerCountSet', { n: 0 }));
 ok(HR('evalAdd', { emps: ['S01'], fids: ['peer-mini'], raters: ['V01'] }));
 ok(HR('roundStatus', { id: 'R2026', status: 'eval' }));
 bad(as('V01')('answerSubmit', { form: 3, emp: 'S01', ans: { v: [100, 0, 0, 0, 0, 0] } }));              // old length no longer fits
@@ -47,6 +46,6 @@ assert.equal(ok(HR('boot')).boot.results.find(r => r.emp === 'S01').parts.peer, 
   const s2 = memStore(); s2.raw().config = { orgName: 'ບໍລິສັດທົດສອບ', peerCount: 3, groups: {}, questions: {} };
   const t = handle({ a: 'login', code: 'H01', pin: '1234' }, s2).token;
   const c = handle({ a: 'boot', t }, s2).boot.config;
-  assert.equal(c.orgName, 'ບໍລິສັດທົດສອບ'); assert.equal(c.peerCount, 3); assert.equal(c.forms.length, 12);
+  assert.equal(c.orgName, 'ບໍລິສັດທົດສອບ'); assert.equal(c.forms.length, 12);
 }
 console.log('forms-lib: all passed');

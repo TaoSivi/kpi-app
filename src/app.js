@@ -640,17 +640,13 @@
         return o;
       });
   }
-  const peerN = () => (A.B.config.peerCount == null ? 4 : A.B.config.peerCount);   // ເພື່ອນຕໍ່ຄົນ (ຕັ້ງຄ່າ)
-  // ສະຫຼຸບການມອບໝາຍ + ແບ່ງເພື່ອນອັດຕະໂນມັດ (ຢູ່ໃນແຖບ "ມອບໝາຍ")
+  // ສະຫຼຸບການມອບໝາຍ (ຢູ່ໃນແຖບ "ມອບໝາຍ")
   function hrPeople() {
     const H = A.B.hr;
     if (!H || !openRound()) return '';
-    const short = H.assign.filter(x => x.f[3].length < peerN()), load = {};
+    const load = {};
     for (const p of H.evals) if (p.form === 3) load[p.by] = (load[p.by] || 0) + 1;
-    let h = `<div class="card"><div class="card-h">${ic('users')}<h3>ແບ່ງເພື່ອນຮ່ວມງານປະເມີນ ອັດຕະໂນມັດ</h3>${chip('ແຕ່ລະຄົນ ' + peerN() + ' ຄົນ', 'teal')}</div>
-      <p class="muted small">ລະບົບແບ່ງໃຫ້ເອງ ຕອນເປີດຮອບປະເມີນ ໂດຍແບ່ງໃຫ້ສະເໝີກັນ ແລະ ບໍ່ເລືອກຫົວໜ້າ/ລູກນ້ອງຂອງຄົນນັ້ນ. ປ່ຽນຈຳນວນໄດ້ໃນ <a href="#hr/config">ຕັ້ງຄ່າ</a>.</p>
-      ${short.length && peerN() ? `<div class="alert" style="margin-bottom:10px">${short.length} ຄົນ ຍັງມີເພື່ອນບໍ່ຄົບ ${peerN()} ຄົນ</div>` : ''}
-      <div class="btns" style="margin-top:0"><button class="btn pri" data-act="peersAuto">${ic('check')} ແບ່ງໃຫ້ຄົບ (ເຕີມຄົນທີ່ຍັງບໍ່ຄົບ)</button><button class="btn" data-act="peersAutoReset">${ic('pulse')} ແບ່ງໃໝ່ທັງໝົດ</button></div></div>`;
+    let h = '';
     h += `<div class="card"><div class="card-h">${ic('list')}<h3>ສະຫຼຸບ: ໃຜປະເມີນໃຜ</h3></div>` + deptFilter().replace(/<label class="check">.*<\/label>/, '')
       + H.assign.filter(x => !A.hrDept || S(x.emp).dept === A.hrDept).map(x => {
         const e = S(x.emp), g = G(e.group), who = l => (l.length ? l.map(nm).join(', ') : '');
@@ -770,7 +766,7 @@
       <a class="card go" href="#hr/work/io"><div class="card-h">${ic('down')}<h3>ນຳເຂົ້າ / ສົ່ງອອກ ດ້ວຍ Excel</h3>${chip('ເຮັດຫຼາຍຄົນພ້ອມກັນ', 'teal')}</div>
         <p class="muted small">ດາວໂຫຼດການມອບໝາຍເປັນ Excel/CSV → ແກ້ໃນ Excel → ນຳເຂົ້າກັບ. ຫຼື ເອົາຕາຕະລາງທີ່ມີຢູ່ແລ້ວມາວາງ.</p></a>
       <a class="card go" href="#hr/work/head"><div class="card-h">${ic('shield')}<h3>ຕັ້ງຫົວໜ້າໂດຍກົງ (ໂຄງສ້າງ)</h3></div>
-        <p class="muted small">ເລືອກຫົວໜ້າ → ຕິກພະນັກງານທີ່ຢູ່ໃຕ້. ໃຊ້ຕັ້ງຜັງຫົວໜ້າ ແລະ KPI ໂດຍບໍ່ຕ້ອງມີຮອບ.</p></a>` + hrPeople();
+        <p class="muted small">ເລືອກຫົວໜ້າ → ຕິກພະນັກງານທີ່ຢູ່ໃຕ້. ໃຊ້ສຳລັບສາຍອະນຸມັດ KPI ເທົ່ານັ້ນ — ບໍ່ໄດ້ມອບໝາຍຟອມໃຫ້ໃຜ.</p></a>` + hrPeople();
   }
   function hrHead() {
     const W = A.work && A.work.mode === 'head' ? A.work : (A.work = { mode: 'head', who: '', sel: [], q: '' });
@@ -993,10 +989,7 @@
     const lines = a => esc((a || []).join('\n'));
     const num = (k, i, v) => `<input class="in" type="number" min="0" max="100" data-c="${k}" data-ci="${i}" value="${v}" style="min-height:40px;padding:4px 6px" aria-label="${i}">`;
     let h = locked ? `<div class="alert">ກຳລັງປະເມີນຢູ່ — ແກ້ການຕັ້ງຄ່າບໍ່ໄດ້ຈົນກວ່າຈະປິດຮອບ</div>` : `<div class="alert info">ໜຶ່ງແຖວ = ໜຶ່ງຂໍ້. ນ້ຳໜັກ 4 ດ້ານ ແລະ ສັດສ່ວນດ້ານ II ຕ້ອງລວມ = 100. ດ້ານ III/IV ຂຽນເປັນ: ຫົວຂໍ້ | ຫົວໜ່ວຍ | ເປົ້າໝາຍ | ນ້ຳໜັກ.</div>`;
-    h += `<div class="card"><div class="card-h">${ic('users')}<h3>ເພື່ອນຮ່ວມງານປະເມີນ</h3></div>
-      <p class="muted small">ບໍ່ຕ້ອງກຳນົດວ່າໃຜປະເມີນໃຜ. ໃສ່ພຽງຈຳນວນ ແລ້ວລະບົບແບ່ງເພື່ອນໃຫ້ແຕ່ລະຄົນເອງ ຕອນເປີດຮອບປະເມີນ. (ໃສ່ 0 = ບໍ່ແບ່ງອັດຕະໂນມັດ)</p>
-      <div class="row"><label class="f grow" style="margin:0"><span>ແຕ່ລະຄົນຖືກເພື່ອນປະເມີນ ຈັກຄົນ</span><input class="in" id="c-peerN" type="number" inputmode="numeric" min="0" max="10" value="${peerN()}"></label>
-      <button class="btn pri" data-act="peerCountSave" style="align-self:flex-end">${ic('check')} ບັນທຶກ</button></div></div>
+    h += `
     <fieldset id="cfg\" ${locked ? 'disabled' : ''} style="border:0;padding:0;margin:0">
       <div class="card"><label class="f"><span>ຊື່ບໍລິສັດ (ສະແດງໃນໃບພິມ)</span><input class="in" id="c-org" value="${esc(C.orgName || '')}"></label>
       <label class="f"><span>ແມ່ແບບຕົວຊີ້ວັດດ້ານ I (ສະເໜີໃຫ້ຫົວໜ້າຕອນຕັ້ງ KPI)</span><textarea class="in" id="c-itpl" rows="4">${lines(C.iTemplate)}</textarea></label></div>`;
@@ -1171,16 +1164,6 @@
     async impGo() {
       const r = await call('staffImport', { rows: A.imp.map(x => Object.assign({}, x, { roles: x.roles })) }, { noRender: true });
       if (r.ok) { toast(`ນຳເຂົ້າແລ້ວ ${A.imp.length} ຄົນ`, 'ok'); A.imp = null; go('#hr/staff'); } else render();
-    },
-    async peersAuto(el, ev, reset) {
-      if (reset && !confirm('ແບ່ງເພື່ອນໃໝ່ທັງໝົດ? ເພື່ອນທີ່ເລືອກໄວ້ເດີມຈະຖືກແທນທີ່.')) return;
-      const r = await call('peersAuto', { reset: !!reset });
-      if (r.ok) toast(reset ? 'ແບ່ງໃໝ່ແລ້ວ' : 'ແບ່ງເພື່ອນແລ້ວ', 'ok');
-    },
-    peersAutoReset(el, ev) { return ACT.peersAuto(el, ev, true); },
-    async peerCountSave() {
-      const r = await call('peerCountSet', { n: Number($('#c-peerN').value) });
-      if (r.ok) toast('ບັນທຶກແລ້ວ — ຈຳນວນເພື່ອນ ' + peerN() + ' ຄົນ', 'ok');
     },
     resCsv() {
       const g = c => (G(c) || {}).name || c, f1d = x => (x == null ? '' : (Math.round(x * 10) / 10).toFixed(1));

@@ -8,7 +8,6 @@ const as = c => (a, x) => handle(Object.assign({ a, t: tok[c] }, x || {}), store
 const ok = r => { assert.equal(r.ok, true, r.err); return r; };
 const bad = (r, re) => { assert.equal(r.ok, false, 'expected error'); if (re) assert.match(r.err, re); return r; };
 const HR = as('H01'), rows = (emp, form) => store.raw().peers.filter(p => p.emp === emp && (p.form || 3) === form).map(p => p.by + ':' + p.fid).sort();
-ok(HR('peerCountSet', { n: 0 }));
 
 bad(as('S01')('evalAdd', { emps: ['S02'], fids: ['peer-spec'], raters: ['V01'] }), /ສິດ/);
 bad(HR('evalAdd', { emps: [], fids: ['peer-spec'], raters: ['V01'] }), /ໃຫ້ຄົບ/);
@@ -58,7 +57,6 @@ assert.ok(!rows('S02', 3).includes('V01:peer-spec') && rows('S02', 3).includes('
   const st = memStore(), tk = {}; for (const c of ['H01', 'S01', 'S02', 'HS1']) tk[c] = handle({ a: 'login', code: c, pin: '1234' }, st).token;
   const A = c => (a, x) => handle(Object.assign({ a, t: tk[c] }, x || {}), st), hr = A('H01');
   const duty = (c, kind, emp) => ok(A(c)('boot')).boot.duties.filter(d => d.kind === kind && d.emp === emp);
-  ok(hr('peerCountSet', { n: 0 }));
   ok(hr('evalAdd', { emps: ['S02'], fids: ['peer-spec', 'peer-head_dept'], raters: ['S01'] }));
   assert.deepEqual(duty('S01', 'f3', 'S02').map(d => d.fid).sort(), ['peer-head_dept', 'peer-spec']);          // two duties, one per form
   ok(hr('roundStatus', { id: 'R2026', status: 'eval' }));
@@ -86,7 +84,6 @@ assert.ok(!rows('S02', 3).includes('V01:peer-spec') && rows('S02', 3).includes('
 {
   const st = memStore(), tk = handle({ a: 'login', code: 'H01', pin: '1234' }, st).token, hr = (a, x) => handle(Object.assign({ a, t: tk }, x || {}), st);
   const rws = emp => st.raw().peers.filter(p => p.emp === emp && (p.form || 3) === 3).map(p => p.by + ':' + p.fid).sort();
-  ok(hr('peerCountSet', { n: 0 }));
   bad(hr('evalImport', { rows: [] }), /ບໍ່ມີຂໍ້ມູນ/);
   ok(hr('evalImport', { rows: [{ emp: 'S02', by: 'V01', fid: 'peer-spec' }, { emp: 'S02', by: 'V01', fid: 'peer-head_dept' }, { emp: 'S01', by: 'A01', fid: 'peer-spec' }] }));
   assert.deepEqual(rws('S02'), ['V01:peer-head_dept', 'V01:peer-spec']); assert.deepEqual(rws('S01'), ['A01:peer-spec']);      // two forms for one pair
@@ -104,5 +101,15 @@ assert.ok(!rows('S02', 3).includes('V01:peer-spec') && rows('S02', 3).includes('
   assert.equal(st.raw().staff.find(s => s.code === 'S01').group, 'HEAD_SEC');                                      // the KPI file sets the group
   ok(hr('evalImport', { rows: [{ emp: 'S01', by: 'HD1', fid: 'overall:SPEC' }] }));
   assert.deepEqual(st.raw().peers.filter(p => p.emp === 'S01' && p.form === 1).map(p => p.by + ':' + p.fid), ['HD1:overall:SPEC']);
+}
+// ---- only HR's assignments count: no supervisor defaults; old auto-split peer rows (no form id) are ignored
+{
+  const st = memStore(); st.raw().peers = [{ round: 'R2026', emp: 'S01', by: 'V01', form: 3 }];   // a legacy auto-split row
+  const tk = {}; for (const c of ['H01', 'HS1', 'V01']) tk[c] = handle({ a: 'login', code: c, pin: '1234' }, st).token;
+  const A = c => (a, x) => handle(Object.assign({ a, t: tk[c] }, x || {}), st);
+  assert.deepEqual(ok(A('HS1')('boot')).boot.duties, []);                 // S01's supervisor, but HR assigned nothing → no work, no KPI to set
+  assert.deepEqual(ok(A('V01')('boot')).boot.duties, []);
+  ok(A('H01')('evalAdd', { emps: ['S01'], fids: ['peer-spec'], raters: ['V01'] }));
+  assert.deepEqual(ok(A('V01')('boot')).boot.duties.map(d => d.kind + ':' + d.emp + ':' + d.fid), ['f3:S01:peer-spec']);
 }
 console.log('easy: all passed');

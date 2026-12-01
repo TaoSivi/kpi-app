@@ -119,7 +119,6 @@ const DEFAULT_FORMS = [
 const DEFAULT_CONFIG = {
   lib: 3,   // ເວີຊັນຄັງຟອມ (ຊື່ຕາມໄຟລ໌ KPI 2026). ປ່ຽນເລກນີ້ = ການຕັ້ງຄ່າເກົ່າທີ່ບັນທຶກໄວ້ ຖືກປ່ຽນເປັນຄັງໃໝ່
   orgName: 'ກຸ່ມບໍລິສັດ ລາວໃຕ້ ການຄ້າ ແລະ ການລົງທຶນ ຈຳກັດ',
-  peerCount: 4,   // ແຕ່ລະຄົນຖືກເພື່ອນປະເມີນຈັກຄົນ (0 = ບໍ່ແບ່ງອັດຕະໂນມັດ)
   forms: DEFAULT_FORMS,
   groups: {
     HEAD_DEPT: {
@@ -290,7 +289,6 @@ function checkItems(items, label, errs, min) {
 }
 function validateConfig(cfg) {
   const errs = [];
-  if (cfg.peerCount != null && !(Number.isInteger(cfg.peerCount) && cfg.peerCount >= 0 && cfg.peerCount <= 10)) errs.push('ຈຳນວນເພື່ອນຕ້ອງເປັນເລກ 0–10');
   const forms = cfg.forms || [], ids = new Set();
   for (const f of forms) {
     if (!f.id || ids.has(f.id)) errs.push(`ຟອມ "${f.name}": ລະຫັດຊ້ຳ`);

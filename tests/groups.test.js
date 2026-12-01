@@ -13,7 +13,15 @@ const staff = [
   mk('HD', 'HEAD_DEPT', 'D01', [], 'A'), mk('HS', 'HEAD_SEC', 'HD', [], 'A'), mk('SN', 'SENIOR', 'HD', [], 'B'),
   mk('SP', 'SPEC', 'HS', [], 'A'), mk('SP2', 'SPEC', 'HS', [], 'B'), mk('SV', 'SERVICE', 'HD', [], 'C'), mk('AU', 'AUDIT', 'D01', [], 'D'), mk('SE', 'SECRET', 'D01', [], 'E')
 ];
-const store = memStore({ staff, rounds: [{ id: 'R1', name: 'test', status: 'setup', at: 0 }], kpi: [], peers: [], answers: [], sessions: [], results: [], config: null });
+// HR's assignments (no org chart): supervisor gets the KPI file + supervisor form, subordinates the team form, 4 hand-picked peers
+const evald0 = staff.filter(s => C.groups[s.group]), peers = [];
+for (const e of evald0) {
+  const g = C.groups[e.group], row = (by, form, fid) => peers.push({ round: 'R1', emp: e.code, by, form, fid });
+  row(e.sup, 1, 'overall:' + e.group); row(e.sup, 2, g.fs.sup);
+  if (g.split.sub > 0) staff.filter(s => s.sup === e.code).forEach(s => row(s.code, 4, g.fs.team));
+  evald0.filter(p => p.code !== e.code && p.code !== e.sup && p.sup !== e.code).slice(0, 4).forEach(p => row(p.code, 3, g.fs.peer));
+}
+const store = memStore({ staff, rounds: [{ id: 'R1', name: 'test', status: 'setup', at: 0 }], kpi: [], peers, answers: [], sessions: [], results: [], config: null });
 const tok = {};
 for (const s of staff) tok[s.code] = handle({ a: 'login', code: s.code, pin: '1234' }, store).token;
 const as = c => (a, x) => handle(Object.assign({ a, t: tok[c] }, x || {}), store);
@@ -33,7 +41,7 @@ for (const e of evald) {
   ok(as('P01')('kpiPres', { emps: [e.code], ok: true }));
   assert.equal(store.raw().kpi.find(k => k.emp === e.code).status, 'ok', 'KPI not approved ' + e.code);
 }
-// 2) peers: no hand-picking — the system splits them (default 4 each) when the round opens
+// 2) open the round (peers were picked by HR above; nothing is split automatically)
 const bySup = c => staff.filter(s => s.sup === c).map(s => s.code);
 ok(HR('roundStatus', { id: 'R1', status: 'eval' }));
 

@@ -120,7 +120,6 @@ const DEFAULT_FORMS = [
 const DEFAULT_CONFIG = {
   lib: 3,   // ເວີຊັນຄັງຟອມ (ຊື່ຕາມໄຟລ໌ KPI 2026). ປ່ຽນເລກນີ້ = ການຕັ້ງຄ່າເກົ່າທີ່ບັນທຶກໄວ້ ຖືກປ່ຽນເປັນຄັງໃໝ່
   orgName: 'ກຸ່ມບໍລິສັດ ລາວໃຕ້ ການຄ້າ ແລະ ການລົງທຶນ ຈຳກັດ',
-  peerCount: 4,   // ແຕ່ລະຄົນຖືກເພື່ອນປະເມີນຈັກຄົນ (0 = ບໍ່ແບ່ງອັດຕະໂນມັດ)
   forms: DEFAULT_FORMS,
   groups: {
     HEAD_DEPT: {
@@ -291,7 +290,6 @@ function checkItems(items, label, errs, min) {
 }
 function validateConfig(cfg) {
   const errs = [];
-  if (cfg.peerCount != null && !(Number.isInteger(cfg.peerCount) && cfg.peerCount >= 0 && cfg.peerCount <= 10)) errs.push('ຈຳນວນເພື່ອນຕ້ອງເປັນເລກ 0–10');
   const forms = cfg.forms || [], ids = new Set();
   for (const f of forms) {
     if (!f.id || ids.has(f.id)) errs.push(`ຟອມ "${f.name}": ລະຫັດຊ້ຳ`);
@@ -366,7 +364,7 @@ function loadConfig(saved) {
   const d = clone(SC.DEFAULT_CONFIG);
   if (!saved) return d;
   if (Array.isArray(saved.forms) && saved.lib === d.lib) return saved;
-  for (const k of ['orgName', 'peerCount', 'iTemplate']) if (saved[k] != null) d[k] = saved[k];
+  for (const k of ['orgName', 'iTemplate']) if (saved[k] != null) d[k] = saved[k];
   const known = new Set(d.forms.map(f => f.id).concat(['peer-std', 'peer-headdept', 'team-head']));      // ຟອມທີ່ HR ເພີ່ມເອງ ຍັງຢູ່
   if (Array.isArray(saved.forms)) d.forms = d.forms.concat(saved.forms.filter(f => !known.has(f.id)));
   return d;
@@ -386,7 +384,7 @@ function ctx(db, cfg, store) {
   };
   X.can = (u, p) => X.perms(u).has(p);
   X.pres = () => X.active().find(s => X.can(s, 'kpiFinal'));
-  X.owner = e => { const r = X.openRound(); const l = r ? evaluators(X, r, e, 1) : []; return l[0] || (e && e.sup) || ''; };
+  X.owner = e => { const r = X.openRound() || db.rounds[db.rounds.length - 1]; return (r && e && evaluators(X, r, e, 1)[0]) || ''; };   // ຜູ້ທີ່ HR ມອບໄຟລ໌ KPI ຂອງຄົນນີ້ໃຫ້
   X.approverOf = e => { if (e.appr) return e.appr; const s = X.by(e.sup); return (s && s.sup) || null; };
   X.openRound = () => db.rounds.find(r => r.status === 'setup' || r.status === 'eval');
   X.round = id => (id && db.rounds.find(r => r.id === id)) || X.openRound() || db.rounds[db.rounds.length - 1] || null;
@@ -504,15 +502,14 @@ function kpiUnlock(X, u, req) {
 
 // ---------- answers ----------
 // ໃຜກອກຟອມ f ກ່ຽວກັບ e: ແຖວທີ່ Admin ເລືອກເອງ (ຕາຕະລາງ peers ມີຖັນ form; ຫວ່າງ = ຟອມ 3) ຊະນະ, ບໍ່ດັ່ງນັ້ນໃຊ້ຕາມໂຄງສ້າງ
-const defaultRaters = (X, e, f) => (f <= 2 ? (e.sup ? [e.sup] : []) : f === 4 && SC.hasSub(X.cfg, e.group) ? X.subs(e.code).map(s => s.code) : []);
 const ovId = e => 'overall:' + e.group;                  // ໄຟລ໌ KPI_<ກຸ່ມ>_2026 ຂອງຄົນນີ້
 const defaultFormId = (X, e, form) => (form === 1 ? ovId(e) : ((X.cfg.groups[e.group] || {}).fs || {})[FORM_KIND[form]]);
-// [{by, fid}] — ຜູ້ປະເມີນ 1 ຄົນ ກອກໄດ້ຫຼາຍຟອມກ່ຽວກັບຄົນດຽວກັນ: ແຕ່ລະຄູ່ (ຜູ້ປະເມີນ, ຟອມ) ເປັນ 1 ລາຍການ. ແຖວທີ່ HR ເລືອກເອງຊະນະ; ບໍ່ມີ = ຕາມໂຄງສ້າງ
+// [{by, fid}] — ຜູ້ປະເມີນ 1 ຄົນ ກອກໄດ້ຫຼາຍຟອມກ່ຽວກັບຄົນດຽວກັນ: ແຕ່ລະຄູ່ (ຜູ້ປະເມີນ, ຟອມ) ເປັນ 1 ລາຍການ.
+// ມີແຕ່ທີ່ HR ມອບໝາຍເທົ່ານັ້ນ (ຍັງບໍ່ມີຜັງອົງກອນ — ບໍ່ເອົາຕາມຫົວໜ້າ/ລູກນ້ອງ). ແຖວເພື່ອນທີ່ແບ່ງອັດຕະໂນມັດແບບເກົ່າ (ບໍ່ມີລະຫັດຟອມ) ບໍ່ນັບ
 function pairsOf(X, r, e, f) {
-  const rows = X.db.peers.filter(p => p.round === r.id && p.emp === e.code && (p.form || 3) === f), out = [], seen = new Set();
+  const rows = X.db.peers.filter(p => p.round === r.id && p.emp === e.code && (p.form || 3) === f && (f !== 3 || p.fid)), out = [], seen = new Set();
   const add = (by, fid) => { const k = by + '|' + fid; if (!seen.has(k)) { seen.add(k); out.push({ by, fid }); } };
-  if (rows.length) for (const p of rows) add(p.by, f === 1 ? ovId(e) : (p.fid && X.cfg.forms.some(x => x.id === p.fid) ? p.fid : defaultFormId(X, e, f)));
-  else for (const by of defaultRaters(X, e, f)) add(by, defaultFormId(X, e, f));
+  for (const p of rows) add(p.by, f === 1 ? ovId(e) : (p.fid && X.cfg.forms.some(x => x.id === p.fid) ? p.fid : defaultFormId(X, e, f)));
   return out;
 }
 const evaluators = (X, r, e, f) => [...new Set(pairsOf(X, r, e, f).map(p => p.by))];
@@ -615,7 +612,6 @@ function roundStatus(X, u, req) {
   if (!(ROUND_FLOW[r.status] || []).includes(req.status)) throw E('ປ່ຽນສະຖານະແບບນີ້ບໍ່ໄດ້');
   if (r.status === 'closed' && req.status === 'eval' && X.openRound()) throw E('ມີຮອບອື່ນເປີດຢູ່');
   r.status = req.status; X.ch.add('rounds');
-  if (req.status === 'eval') autoPeers(X, r, false);
   if (req.status === 'closed') {
     const rows = X.active().filter(X.evaluated).map(e => {
       const x = result(X, r, e);
@@ -683,42 +679,6 @@ function setOnePin(X, req) {
   s.pin = X.store.hash(String(req.pin)); s.fails = 0; s.lockUntil = 0;
   X.db.sessions = X.db.sessions.filter(x => x.code !== s.code);
   X.ch.add('staff'); X.ch.add('sessions');
-}
-// ແບ່ງເພື່ອນອັດຕະໂນມັດ: ແຕ່ລະຄົນຖືກປະເມີນໂດຍ peerCount ຄົນ. ຄົນທີ່ມີເພື່ອນຢູ່ແລ້ວ ເຕີມໃຫ້ຄົບ (reset = ລຶບເກົ່າທັງໝົດກ່ອນ).
-// ເລືອກຄົນທີ່ປະເມີນຄົນອື່ນໜ້ອຍທີ່ສຸດກ່ອນ (ໃຫ້ສະເໝີກັນ), ຖ້າເທົ່າກັນ ເອົາຕ່າງພະແນກກ່ອນ, ແລ້ວສຸ່ມ. ຫ້າມ: ຕົນເອງ, ຫົວໜ້າໂດຍກົງ, ລູກນ້ອງໂດຍກົງ.
-function autoPeers(X, r, reset) {
-  const N = X.cfg.peerCount == null ? 4 : X.cfg.peerCount;
-  if (!N) return;
-  const f3 = p => p.round === r.id && (p.form || 3) === 3;
-  if (reset) X.db.peers = X.db.peers.filter(p => !f3(p));
-  const pool = X.active().filter(X.evaluated), load = {};
-  for (const p of X.db.peers.filter(f3)) load[p.by] = (load[p.by] || 0) + 1;
-  // ຮອບລະ 1 ເພື່ອນຕໍ່ຄົນ (ບໍ່ແມ່ນເຕີມໃຫ້ຄົບຄົນດຽວກ່ອນ) ເພື່ອໃຫ້ພາລະປະເມີນສະເໝີກັນ
-  for (let round = 0; round < N; round++) {
-    for (const e of pool.slice().sort(() => Math.random() - 0.5)) {
-      const have = X.db.peers.filter(p => f3(p) && p.emp === e.code).map(p => p.by);
-      if (have.length >= N) continue;
-      const c = pool.filter(p => p.code !== e.code && p.code !== e.sup && p.sup !== e.code && !have.includes(p.code))
-        .map(p => ({ code: p.code, k: [load[p.code] || 0, p.dept === e.dept ? 1 : 0, Math.random()] }))
-        .sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.k[2] - b.k[2]);
-      if (!c.length) continue;
-      X.db.peers.push({ round: r.id, emp: e.code, by: c[0].code, form: 3 }); load[c[0].code] = (load[c[0].code] || 0) + 1;
-    }
-  }
-  X.ch.add('peers');
-}
-function peersAuto(X, u, req) {
-  X.need(X.can(u, 'peers'));
-  const r = X.openRound();
-  if (!r) throw E('ບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່');
-  autoPeers(X, r, !!req.reset);
-}
-function peerCountSet(X, u, req) {
-  X.need(X.can(u, 'config') || X.can(u, 'peers'));
-  const n = Number(req.n);
-  if (!Number.isInteger(n) || n < 0 || n > 10) throw E('ຈຳນວນເພື່ອນຕ້ອງເປັນເລກ 0–10');
-  const cfg = clone(X.cfg); cfg.peerCount = n;
-  X.db.config = cfg; X.cfg = cfg; X.ch.add('config');
 }
 // ມອບໝາຍແບບງ່າຍ: ຕິກ "ໃຜຖືກປະເມີນ" + "ຟອມ (ຫຼາຍອັນ)" + "ຜູ້ປະເມີນ" ແລ້ວເພີ່ມທຸກຄູ່ພ້ອມກັນ (ຫຼື ເອົາອອກ). ບໍ່ແຕະລາຍການອື່ນ.
 // req = {emps:[ລະຫັດ], fids:[ລະຫັດຟອມ | 'overall'], raters:[ລະຫັດ], remove?:true}
@@ -845,11 +805,6 @@ function workHead(X, u, req) {
   }
   checkStaff(list, X.db.roles);
   X.db.staff = list; X.ch.add('staff');
-  const r = X.openRound();
-  if (r) {   // ຜູ້ປະເມີນ ຟອມ 1 ແລະ 2 ກັບມາເປັນຫົວໜ້າໂດຍກົງ
-    X.db.peers = X.db.peers.filter(p => !(p.round === r.id && emps.includes(p.emp) && [1, 2].includes(p.form || 3)));
-    X.ch.add('peers');
-  }
 }
 function configSave(X, u, req) {
   X.need(X.can(u, 'config'));
@@ -985,7 +940,7 @@ function boot(X, u, req) {
 
 const ACTIONS = {
   boot: () => { }, logout, kpiSave, kpiSubmit, kpiAck, kpiHr, kpiAppr, kpiPres, kpiUnlock,
-  answerSubmit, answerReopen, staffSave, staffImport, setPin, roundCreate, roundStatus, workHead, evalAdd, evalImport, peersAuto, peerCountSet, configSave, roleSave, roleDelete
+  answerSubmit, answerReopen, staffSave, staffImport, setPin, roundCreate, roundStatus, workHead, evalAdd, evalImport, configSave, roleSave, roleDelete
 };
 
 if (typeof module !== 'undefined') module.exports = { handle };

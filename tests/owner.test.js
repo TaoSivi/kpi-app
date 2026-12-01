@@ -9,8 +9,8 @@ const ok = r => { assert.equal(r.ok, true, r.err); return r; };
 const bad = (r, re) => { assert.equal(r.ok, false, 'expected error'); if (re) assert.match(r.err, re); return r; };
 const HR = as('H01'), staff = c => store.raw().staff.find(s => s.code === c);
 
-// V01 has no supervisor at all
-staff('V01').sup = '';
+// V01 has no supervisor and nothing assigned
+staff('V01').sup = ''; store.raw().peers = store.raw().peers.filter(p => p.emp !== 'V01');
 assert.equal(ok(HR('boot')).boot.hr.progress.find(p => p.emp === 'V01').noSup, true);          // HR sees who still needs an evaluator
 bad(as('S01')('kpiSave', { emp: 'V01', items: [{ t: 'x', w: 80 }] }), /ສິດ/);                    // nobody may set his KPI yet
 // HR picks S01 as V01's overall evaluator (pseudo-form "overall")
@@ -28,7 +28,7 @@ bad(as('S02')('kpiSave', { emp: 'V01', items: [{ t: 'x', w: 80 }] }), /ສິດ
 ok(HR('evalAdd', { emps: ['S02'], fids: ['overall:SPEC'], raters: ['HD1'] }));
 assert.equal(ok(HR('boot')).boot.staff.find(s => s.code === 'S02').own, 'HD1');
 bad(HR('evalAdd', { emps: ['S02'], fids: ['overall:SPEC'], raters: ['HD1', 'S01'] }), /1 ຄົນ/);
-// un-ticking goes back to the supervisor (S02's own is HS1)
+// un-ticking leaves nobody (no fallback to the supervisor: only HR's assignments count)
 ok(HR('evalAdd', { emps: ['S02'], fids: ['overall:SPEC'], raters: ['HD1'], remove: true }));
-assert.equal(ok(HR('boot')).boot.staff.find(s => s.code === 'S02').own, 'HS1');
+assert.equal(ok(HR('boot')).boot.staff.find(s => s.code === 'S02').own, '');
 console.log('owner: all passed');

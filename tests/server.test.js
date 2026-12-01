@@ -86,7 +86,6 @@ const pc = (n, p) => Array(n).fill(p);
 const f1S01 = { i: [90, 80], iii: pc(5, 80), iv: pc(3, 100), sac: 100, str: 'ຂະຫຍັນ', imp: '', cmt: '' };
 bad(HS1('answerSubmit', { form: 1, emp: 'S01', ans: f1S01 }), /ປະເມີນ/);   // round still setup
 bad(S01('roundStatus', { id: 'R2026', status: 'eval' }), /ສິດ/);
-ok(HR('peerCountSet', { n: 0 }));                         // peers in this test are hand-picked
 ok(HR('roundStatus', { id: 'R2026', status: 'eval' }));
 bad(HS1('answerSubmit', { form: 1, emp: 'S02', ans: f1S01 }), /KPI/);       // S02 KPI not approved
 bad(HS1('answerSubmit', { form: 1, emp: 'S01', ans: Object.assign({}, f1S01, { iii: [80, 80] }) }));
@@ -115,10 +114,10 @@ ok(HD2('answerSubmit', { form: 2, emp: 'HS1', ans: { v: pc(8, 100) } }));
   assert.equal(b.results.length, 0);                     // not published
 }
 
-// --- supervisor change mid-round ---
+// --- supervisor change mid-round: forms come only from HR's assignments, so nobody's duties move ---
 ok(HR('staffSave', { row: Object.assign({}, store.raw().staff.find(s => s.code === 'S02'), { sup: 'HD2' }) }));
-assert.ok(ok(HD2('boot')).boot.duties.some(d => d.kind === 'f2' && d.emp === 'S02'));
-assert.ok(!ok(HS1('boot')).boot.duties.some(d => d.emp === 'S02'));
+assert.ok(!ok(HD2('boot')).boot.duties.some(d => d.kind === 'f2' && d.emp === 'S02'));
+assert.ok(ok(HS1('boot')).boot.duties.some(d => d.kind === 'f2' && d.emp === 'S02'));
 bad(HR('staffSave', { row: Object.assign({}, store.raw().staff.find(s => s.code === 'HD2'), { sup: 'S02' }) }), /ວົງ/); // cycle
 bad(HR('staffSave', { row: Object.assign({}, store.raw().staff.find(s => s.code === 'H01'), { roles: [] }) }), /HR/); // last HR
 
