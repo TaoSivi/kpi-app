@@ -568,12 +568,12 @@
       h += `<div class="card"><div class="alert bad">ພິມ ຫຼື ບັນທຶກ PIN ເຫຼົ່ານີ້ໄວ້ດຽວນີ້ — ຈະບໍ່ສະແດງອີກ</div><div class="scroll"><table class="tbl"><thead><tr><th>ລະຫັດ</th><th>ຊື່</th><th>PIN</th></tr></thead><tbody>
         ${A.pins.map(p => `<tr><td>${esc(p.code)}</td><td>${esc(nm(p.code))}</td><td><b>${p.pin}</b></td></tr>`).join('')}</tbody></table></div>
         <div class="btns"><button class="btn" data-act="print">${ic('print')} ພິມ</button><button class="btn" data-act="pinsCsv">ດາວໂຫຼດ CSV</button><button class="btn" data-act="pinsDone">ປິດ</button></div></div>`;
-    } else if (noPin.length) h += `<div class="alert">ມີ ${noPin.length} ຄົນ ຍັງບໍ່ມີ PIN (ເຂົ້າລະບົບບໍ່ໄດ້). <button class="link" data-act="pinsGen">ສ້າງ PIN ໃຫ້ທັງໝົດ</button></div>`;
+    } else if (noPin.length) h += `<div class="alert">ມີ ${noPin.length} ຄົນ ຍັງບໍ່ມີ PIN — ເຂົ້າດ້ວຍລະຫັດພະນັກງານຢ່າງດຽວ (ຜູ້ມີບົດບາດ HR/ປະທານ ຕ້ອງຕັ້ງ PIN). <button class="link" data-act="pinsGen">ສ້າງ PIN ໃຫ້ທັງໝົດ</button></div>`;
     h += `<input class="in" id="hr-q" placeholder="ຄົ້ນຫາ ຊື່ / ລະຫັດ / ພະແນກ" value="${esc(A.hrQ)}" style="margin:12px 0">
       <div class="card">${list.map(s => `<a class="list-row" href="#hr/staff/${esc(s.code)}" style="color:inherit;text-decoration:none">
         <div class="grow"><b>${esc(s.name)}</b> ${s.active === false ? chip('ປິດໃຊ້', 'grey') : ''}${(s.roles || []).map(r => ' ' + chip(roleName(r), r === 'ADMIN' ? 'teal' : '')).join('')}
         <div class="muted small">${esc(s.code)} · ${esc(s.pos)} · ${esc(s.dept)} · ${G(s.group) ? esc(G(s.group).name) : 'ບໍ່ຖືກປະເມີນ'} · ຫົວໜ້າ: ${esc(nm(s.sup))}</div></div>
-        ${s.hasPin ? '' : chip('ບໍ່ມີ PIN', 'warn')}</a>`).join('') || '<p class="muted">ບໍ່ພົບ</p>'}</div>`;
+        ${s.hasPin ? '' : (s.roles || []).length ? chip('ຕ້ອງຕັ້ງ PIN', 'warn') : chip('ເຂົ້າດ້ວຍລະຫັດ', 'grey')}</a>`).join('') || '<p class="muted">ບໍ່ພົບ</p>'}</div>`;
     return h;
   }
   function staffOpts(sel, exclude, blank) {
