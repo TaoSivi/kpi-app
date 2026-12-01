@@ -176,7 +176,7 @@
       <label class="f"><span>PIN <span class="muted small">(ພະນັກງານທົ່ວໄປບໍ່ຕ້ອງໃສ່)</span></span><input id="lg-pin" class="in" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6"></label>
       <button class="btn pri block">ເຂົ້າລະບົບ ${ic('go')}</button>
       <p class="muted" style="margin-top:8px">ໃສ່ແຕ່ລະຫັດພະນັກງານກໍເຂົ້າໄດ້. ຖ້າມີ PIN ໃຫ້ໃສ່ PIN ນຳ. ລືມ PIN? ຕິດຕໍ່ HR</p></form>
-    ${demo}<button class="link" data-act="resetMode">ປ່ຽນການເຊື່ອມຕໍ່</button></div>`;
+    ${demo}${DEFAULT_API ? '' : '<button class="link" data-act="resetMode">ປ່ຽນການເຊື່ອມຕໍ່</button>'}</div>`;
   }
 
   // ---------- home ----------
@@ -1263,6 +1263,7 @@
   } else if (A.mode === 'demo') {
     A.mode = A.api ? 'live' : null; LSS('kpi_mode', A.mode);
   }
+  if (!A.mode && DEFAULT_API) { LSS('kpi_api', DEFAULT_API); LSS('kpi_mode', 'live'); A.api = DEFAULT_API; A.mode = 'live'; }   // ລິ້ງເວັບທຳມະດາ = ເຊື່ອມລະບົບຈິງເລີຍ
   if (A.mode === 'demo') A.store = makeDemoStore();
   if (A.mode && LSG(tokKey())) call('boot'); else render();
 })();
