@@ -33,7 +33,12 @@ assert.ok(!rows('S02', 3).includes('V01:peer-spec') && rows('S02', 3).includes('
 {
   const st = memStore(), tk = handle({ a: 'login', code: 'H01', pin: '1234' }, st).token, hr = (a, x) => handle(Object.assign({ a, t: tk }, x || {}), st);
   ok(hr('evalAdd', { emps: ['S02'], fids: ['overall:SPEC'], raters: ['HD1'] }));
-  bad(hr('evalAdd', { emps: ['S02'], fids: ['overall:HEAD_SEC'], raters: ['HD1'] }), /ກຸ່ມອື່ນ/);
+  bad(hr('evalAdd', { emps: ['S02'], fids: ['overall:HEAD_SEC'], raters: ['HD1'] }), /ໃຊ້ໄດ້ສະເພາະຄົນໃນກຸ່ມ/);   // fits nobody → clear refusal
+  // mixed groups: each KPI file goes only to people of its own group; the team form only to groups that count subordinates
+  ok(hr('evalAdd', { emps: ['S02', 'HS1'], fids: ['overall:SPEC', 'overall:HEAD_SEC', 'team-head_sec'], raters: ['HD1'] }));
+  const pr = (emp, f) => st.raw().peers.filter(p => p.emp === emp && p.form === f).map(p => p.by + ':' + p.fid);
+  assert.deepEqual(pr('S02', 1), ['HD1:overall:SPEC']); assert.deepEqual(pr('HS1', 1), ['HD1:overall:HEAD_SEC']);
+  assert.deepEqual(pr('S02', 4), []); assert.ok(pr('HS1', 4).includes('HD1:team-head_sec'));
   const lib = ok(hr('boot')).boot.config;
   assert.equal(lib.forms.length, 12); assert.equal(lib.groups.HEAD_SEC.file, 'KPI_ຫົວໜ້າຂະແໜງ_2026');
   assert.ok(lib.forms.every(f => f.folder && f.name));                                                          // every file is named and has its folder

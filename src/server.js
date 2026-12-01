@@ -412,14 +412,16 @@ function evalAdd(X, u, req) {
   for (const c of raters) { const p = X.by(c); if (!p || p.active === false) throw E(`ບໍ່ພົບພະນັກງານ ${c}`); }
   for (const c of emps) if (!X.evaluated(X.by(c))) throw E(`${(X.by(c) || { name: c }).name}: ບໍ່ຖືກປະເມີນ (ບໍ່ມີກຸ່ມ KPI)`);
   const forms = fids.map(id => id.startsWith('overall') ? { id, num: 1 } : (() => { const F = X.cfg.forms.find(f => f.id === id); if (!F) throw E('ບໍ່ພົບຟອມ'); return { id, num: KIND_NUM[F.kind] }; })());
-  const remove = !!req.remove, next = new Map();
+  const remove = !!req.remove, next = new Map(), used = new Set();
   for (const eCode of emps) {
     const e = X.by(eCode);
     for (const num of new Set(forms.map(f => f.num))) {
-      let list = pairsOf(X, r, e, num);
+      let list = pairsOf(X, r, e, num), hit = false;
       for (const F of forms.filter(f => f.num === num)) {
         const fidE = num === 1 ? ovId(e) : F.id;
-        if (num === 1 && F.id !== 'overall' && F.id !== fidE) throw E(`${e.name}: ໄຟລ໌ KPI ນີ້ເປັນຂອງກຸ່ມອື່ນ`);
+        if (num === 1 && F.id !== 'overall' && F.id !== fidE) continue;                  // ໄຟລ໌ KPI ຂອງກຸ່ມອື່ນ: ບໍ່ໃຊ້ກັບຄົນນີ້
+        if (num === 4 && !SC.hasSub(X.cfg, e.group)) continue;                           // ກຸ່ມນີ້ບໍ່ນັບລູກນ້ອງ: ບໍ່ໃຊ້ກັບຄົນນີ້
+        hit = true; used.add(F.id);
         const mine = raters.filter(c => c !== e.code);                                   // ຕົນເອງບໍ່ປະເມີນຕົນເອງ — ຂ້າມ
         if (remove) list = list.filter(p => !(p.fid === fidE && mine.includes(p.by)));
         else {
@@ -427,10 +429,16 @@ function evalAdd(X, u, req) {
           else for (const by of mine) if (!list.some(p => p.by === by && p.fid === fidE)) list.push({ by, fid: fidE });
         }
       }
-      if (num === 4 && list.length && !SC.hasSub(X.cfg, e.group)) throw E(`${e.name}: ກຸ່ມນີ້ບໍ່ນັບຄະແນນຈາກລູກນ້ອງ — ໃຊ້ຟອມລູກນ້ອງບໍ່ໄດ້`);
+      if (!hit) continue;
       if (list.length > 40) throw E('ເລືອກໄດ້ບໍ່ເກີນ 40 ລາຍການຕໍ່ຄົນ');
       next.set(e.code + '|' + num, { emp: e.code, num, list });
     }
+  }
+  const F0 = forms.find(f => !used.has(f.id));                                            // ຟອມທີ່ບໍ່ກົງກັບໃຜເລີຍ = ຕິກຜິດ
+  if (F0) {
+    if (F0.num === 4) throw E(`"${X.cfg.forms.find(f => f.id === F0.id).name}": ກຸ່ມຂອງຄົນທີ່ເລືອກ ບໍ່ນັບຄະແນນຈາກລູກນ້ອງ — ເອົາເຄື່ອງໝາຍຟອມນີ້ອອກ`);
+    const g = X.cfg.groups[F0.id.slice(8)] || {};
+    throw E(`"${g.file || F0.id}" ໃຊ້ໄດ້ສະເພາະຄົນໃນກຸ່ມ ${g.name || ''} — ຄົນທີ່ເລືອກບໍ່ມີໃຜຢູ່ກຸ່ມນີ້. ໃຫ້ຕິກໄຟລ໌ KPI ໃນໂຟເດີຂອງກຸ່ມຄົນນັ້ນແທນ`);
   }
   X.db.peers = X.db.peers.filter(p => !(p.round === r.id && next.has(p.emp + '|' + (p.form || 3))))
     .concat([...next.values()].flatMap(x => x.list.map(p => ({ round: r.id, emp: x.emp, by: p.by, form: x.num, fid: p.fid }))));

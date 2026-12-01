@@ -437,3 +437,4 @@ a.card.go:hover::after { transform: translateY(-50%) translateX(3px); }
 a.fbtn:hover { border-color: var(--accent); }
 .fbtn.done { border-color: transparent; background: #eef7f1; }
 .fbtn.off { background: #f7f8f8; color: var(--muted); }
+.folder.mine { border-color: var(--accent); background: #f3fbf6; }
