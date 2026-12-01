@@ -157,12 +157,10 @@
   // ---------- setup / login ----------
   function vSetup() {
     hideChrome();
-    return `<h1 style="margin-top:24px">ລະບົບປະເມີນ KPI ພະນັກງານ</h1>
+    return `<div class="auth"><div class="auth-brand"><span class="mark">${ic('target')}</span><div><b>ປະເມີນ KPI</b><div class="muted small">ກຸ່ມບໍລິສັດ ລາວໃຕ້</div></div></div><h1>ເຊື່ອມຕໍ່ລະບົບ</h1>
     <div class="card"><h2>ເຊື່ອມຕໍ່ລະບົບຂອງບໍລິສັດ</h2><p class="muted">ວາງລິ້ງ Apps Script ທີ່ HR ສົ່ງໃຫ້</p>
       <label class="f"><span>ລິ້ງ</span><input id="api-url" class="in" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec"></label>
-      <button class="btn pri block" data-act="setApi">ເຊື່ອມຕໍ່</button></div>
-    <div class="card"><h2>ລອງໃຊ້ກ່ອນ</h2><p class="muted">ໂໝດທົດລອງ ໃຊ້ຂໍ້ມູນສົມມຸດ 13 ຄົນ, ເກັບໄວ້ໃນເຄື່ອງນີ້ເທົ່ານັ້ນ</p>
-      <button class="btn block" data-act="demo">ເປີດໂໝດທົດລອງ</button></div>`;
+      <button class="btn pri block" data-act="setApi">ເຊື່ອມຕໍ່</button></div></div>`;
   }
   function vLogin() {
     hideChrome();
@@ -1248,6 +1246,12 @@
   if (qApi && /^https:\/\/script\.google\.com\/.+\/exec$/.test(qApi)) {
     LSS('kpi_api', qApi); LSS('kpi_mode', 'live'); A.api = qApi; A.mode = 'live';
     history.replaceState(null, '', location.pathname + location.hash);
+  }
+  if (new URLSearchParams(location.search).get('demo') === '1') {   // ໂໝດທົດລອງ ເປີດໄດ້ສະເພາະ ?demo=1 (ສຳລັບທົດສອບ)
+    LSS('kpi_mode', 'demo'); A.mode = 'demo';
+    history.replaceState(null, '', location.pathname + location.hash);
+  } else if (A.mode === 'demo') {
+    A.mode = A.api ? 'live' : null; LSS('kpi_mode', A.mode);
   }
   if (A.mode === 'demo') A.store = makeDemoStore();
   if (A.mode && LSG(tokKey())) call('boot'); else render();
