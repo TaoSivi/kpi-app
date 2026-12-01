@@ -265,6 +265,11 @@ function validateConfig(cfg) {
     if (!FORM_KINDS[f.kind]) errs.push(`ຟອມ "${f.name}": ປະເພດບໍ່ຖືກ`);
     checkItems(f.items, `ຟອມ "${f.name}"`, errs, 1);
   }
+  for (const [emp, m] of Object.entries(cfg.pf || {}))
+    for (const [kind, id] of Object.entries(m)) {
+      const f = forms.find(x => x.id === id);
+      if (!f || f.kind !== kind) errs.push(`ພະນັກງານ ${emp}: ຟອມທີ່ເລືອກ (${id}) ບໍ່ມີ ຫຼື ບໍ່ຖືກປະເພດ`);
+    }
   for (const [k, g] of Object.entries(cfg.groups || {})) {
     if (g.w.reduce((a, b) => a + Number(b), 0) !== 100) errs.push(`ກຸ່ມ ${g.name}: ນ້ຳໜັກ 4 ດ້ານ ລວມຕ້ອງ = 100`);
     if (Object.values(g.split).reduce((a, b) => a + Number(b), 0) !== 100) errs.push(`ກຸ່ມ ${g.name}: ສັດສ່ວນດ້ານ II ລວມຕ້ອງ = 100`);
@@ -489,13 +494,14 @@ function cleanAns(X, form, e, k, a) {
       throw E('ກະລຸນາໃສ່ % ບັນລຸ (0–100) ທຸກຕົວຊີ້ວັດ');
     return { i, iii: r100(a.iii, g.iii.length), iv: r100(a.iv || [], g.w[3] ? g.iv.length : 0), sac: g.split.sac ? r100([a.sac], 1)[0] : null, str: txt(a.str), imp: txt(a.imp), cmt: txt(a.cmt) };
   }
-  const F = formOf(X, g, form);
+  const F = formOf(X, e, form);
   return { f: F.id, v: r100(a.v, F.items.length), w: F.items.map(it => it.w), note: txt(a.note) };
 }
 // ຟອມ 2 = ຫົວໜ້າສາຍງານປະເມີນ, 3 = ເພື່ອນ, 4 = ລູກນ້ອງປະເມີນຫົວໜ້າ — ແຕ່ລະກຸ່ມເລືອກຟອມຈາກຄັງຟອມ
 const FORM_KIND = { 2: 'sup', 3: 'peer', 4: 'team' };
-function formOf(X, g, form) {
-  const F = X.cfg.forms.find(f => f.id === (g.fs || {})[FORM_KIND[form]]);
+function formOf(X, e, form) {
+  const k = FORM_KIND[form], id = ((X.cfg.pf || {})[e.code] || {})[k] || ((X.cfg.groups[e.group] || {}).fs || {})[k];
+  const F = X.cfg.forms.find(f => f.id === id);
   if (!F || !F.items.length) throw E('ກຸ່ມນີ້ຍັງບໍ່ໄດ້ເລືອກຟອມ — ໃຫ້ HR ເລືອກໃນ ໜ້າ HR › ຟອມ');
   return F;
 }
@@ -715,6 +721,53 @@ function assignOne(X, r, req) {
     .concat(by.map(c => ({ round: r.id, emp: e.code, by: c, form })));
   X.ch.add('peers');
 }
+// ເລືອກຟອມລາຍຄົນ (ທັບຟອມຂອງກຸ່ມ): cfg.pf[ລະຫັດ][sup|peer|team] = ລະຫັດຟອມ; fid ຫວ່າງ = ກັບໄປໃຊ້ຟອມຂອງກຸ່ມ
+function setPf(X, emp, kind, fid) {
+  const cfg = clone(X.cfg); cfg.pf = cfg.pf || {};
+  if (fid) {
+    const F = cfg.forms.find(f => f.id === fid);
+    if (!F || F.kind !== kind) throw E('ຟອມທີ່ເລືອກບໍ່ຖືກປະເພດ');
+    (cfg.pf[emp] = cfg.pf[emp] || {})[kind] = fid;
+  } else if (cfg.pf[emp]) {
+    delete cfg.pf[emp][kind];
+    if (!Object.keys(cfg.pf[emp]).length) delete cfg.pf[emp];
+  }
+  X.db.config = cfg; X.cfg = cfg; X.ch.add('config');
+}
+// ຫົວໜ້າ → ເລືອກພະນັກງານທີ່ຈະປະເມີນ → ເລືອກຟອມ. ຄົນທີ່ຕິກ ຈະມີຫົວໜ້າຄົນນີ້ (ປະເມີນລວມ + ຟອມຫົວໜ້າສາຍງານ); ຄົນທີ່ເຄີຍຢູ່ໃຕ້ ແລ້ວບໍ່ຕິກ = ເອົາອອກ
+// req = {head, emps:[ລະຫັດ], fid}
+function workHead(X, u, req) {
+  X.need(X.can(u, 'peers') && X.can(u, 'staff'));
+  const head = X.by(String(req.head || '')), emps = [...new Set((req.emps || []).map(String))];
+  if (!head || head.active === false) throw E('ບໍ່ພົບຫົວໜ້າ');
+  const list = X.db.staff.map(s => Object.assign({}, s));
+  for (const c of emps) if (c === head.code || !list.find(s => s.code === c && s.active !== false)) throw E(c === head.code ? 'ເລືອກຕົນເອງບໍ່ໄດ້' : `ບໍ່ພົບພະນັກງານ ${c}`);
+  for (const s of list) {
+    if (emps.includes(s.code)) s.sup = head.code;
+    else if (s.sup === head.code) s.sup = '';
+  }
+  checkStaff(list, X.db.roles);
+  X.db.staff = list; X.ch.add('staff');
+  const r = X.openRound();
+  if (r) {   // ຜູ້ປະເມີນ ຟອມ 1 ແລະ 2 ກັບມາເປັນຫົວໜ້າໂດຍກົງ
+    X.db.peers = X.db.peers.filter(p => !(p.round === r.id && emps.includes(p.emp) && [1, 2].includes(p.form || 3)));
+    X.ch.add('peers');
+  }
+  for (const c of emps) if (X.evaluated(X.by(c))) setPf(X, c, 'sup', String(req.fid || ''));
+}
+// ເລືອກພະນັກງານ ມາປະເມີນຫົວໜ້າ → ເລືອກຟອມ (ຟອມລູກນ້ອງ ຫຼື ຟອມເພື່ອນ). req = {emp, bys:[ລະຫັດ], fid}
+function workRaters(X, u, req) {
+  X.need(X.can(u, 'peers'));
+  const r = X.openRound();
+  if (!r) throw E('ບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່');
+  const e = X.by(String(req.emp || ''));
+  if (!X.evaluated(e)) throw E('ບໍ່ພົບຜູ້ຖືກປະເມີນ');
+  const fid = String(req.fid || ''), F = fid ? X.cfg.forms.find(f => f.id === fid) : null;
+  if (fid && (!F || !['team', 'peer'].includes(F.kind))) throw E('ຟອມທີ່ເລືອກບໍ່ຖືກປະເພດ');
+  const kind = F ? F.kind : 'team', form = kind === 'team' ? 4 : 3;
+  assignOne(X, r, { emp: e.code, form, by: req.bys || [] });
+  setPf(X, e.code, kind, fid);
+}
 function configSave(X, u, req) {
   X.need(X.can(u, 'config'));
   if (X.db.rounds.some(r => r.status === 'eval')) throw E('ກຳລັງປະເມີນຢູ່ — ແກ້ການຕັ້ງຄ່າບໍ່ໄດ້');
@@ -843,7 +896,7 @@ function boot(X, u, req) {
 
 const ACTIONS = {
   boot: () => { }, logout, kpiSave, kpiSubmit, kpiAck, kpiHr, kpiAppr, kpiPres, kpiUnlock,
-  answerSubmit, answerReopen, staffSave, staffImport, setPin, roundCreate, roundStatus, peerSet, assignSet, peersAuto, peerCountSet, configSave, roleSave, roleDelete
+  answerSubmit, answerReopen, staffSave, staffImport, setPin, roundCreate, roundStatus, peerSet, assignSet, workHead, workRaters, peersAuto, peerCountSet, configSave, roleSave, roleDelete
 };
 
 if (typeof module !== 'undefined') module.exports = { handle };
