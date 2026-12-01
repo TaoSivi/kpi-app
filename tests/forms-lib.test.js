@@ -32,7 +32,7 @@ assert.equal(cfgOf().forms.length, 12);
 
 // answers follow the chosen form + its weights: peer V01 gives [100, 0] on weights 3:1 → 75
 ok(HR('peerCountSet', { n: 0 }));
-ok(HR('peerSet', { emp: 'S01', peers: ['V01'] }));
+ok(HR('evalAdd', { emps: ['S01'], fids: ['peer-mini'], raters: ['V01'] }));
 ok(HR('roundStatus', { id: 'R2026', status: 'eval' }));
 bad(as('V01')('answerSubmit', { form: 3, emp: 'S01', ans: { v: [100, 0, 0, 0, 0, 0] } }));              // old length no longer fits
 ok(as('V01')('answerSubmit', { form: 3, emp: 'S01', ans: { v: [100, 0] } }));

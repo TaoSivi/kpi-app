@@ -299,11 +299,6 @@ function validateConfig(cfg) {
     if (!FORM_KINDS[f.kind]) errs.push(`ຟອມ "${f.name}": ປະເພດບໍ່ຖືກ`);
     checkItems(f.items, `ຟອມ "${f.name}"`, errs, 1);
   }
-  for (const [emp, m] of Object.entries(cfg.pf || {}))
-    for (const [kind, id] of Object.entries(m)) {
-      const f = forms.find(x => x.id === id);
-      if (!f || f.kind !== kind) errs.push(`ພະນັກງານ ${emp}: ຟອມທີ່ເລືອກ (${id}) ບໍ່ມີ ຫຼື ບໍ່ຖືກປະເພດ`);
-    }
   for (const [k, g] of Object.entries(cfg.groups || {})) {
     if (g.w.reduce((a, b) => a + Number(b), 0) !== 100) errs.push(`ກຸ່ມ ${g.name}: ນ້ຳໜັກ 4 ດ້ານ ລວມຕ້ອງ = 100`);
     if (Object.values(g.split).reduce((a, b) => a + Number(b), 0) !== 100) errs.push(`ກຸ່ມ ${g.name}: ສັດສ່ວນດ້ານ II ລວມຕ້ອງ = 100`);

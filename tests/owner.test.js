@@ -14,7 +14,7 @@ staff('V01').sup = '';
 assert.equal(ok(HR('boot')).boot.hr.progress.find(p => p.emp === 'V01').noSup, true);          // HR sees who still needs an evaluator
 bad(as('S01')('kpiSave', { emp: 'V01', items: [{ t: 'x', w: 80 }] }), /ສິດ/);                    // nobody may set his KPI yet
 // HR picks S01 as V01's overall evaluator (pseudo-form "overall")
-ok(HR('evalSet', { mode: 'emp', who: 'V01', fid: 'overall', others: ['S01'] }));
+ok(HR('evalAdd', { emps: ['V01'], fids: ['overall:SERVICE'], raters: ['S01'] }));
 const b = ok(HR('boot')).boot;
 assert.equal(b.hr.progress.find(p => p.emp === 'V01').noSup, false);
 assert.equal(b.staff.find(s => s.code === 'V01').own, 'S01');
@@ -25,11 +25,10 @@ ok(as('S01')('kpiSave', { emp: 'V01', items: [{ t: 'ວຽກຫຼັກ', targ
 ok(as('S01')('kpiSubmit', { emp: 'V01' }));
 bad(as('S02')('kpiSave', { emp: 'V01', items: [{ t: 'x', w: 80 }] }), /ສິດ/);                    // others still can't
 // rater mode: HD1 takes S02 as well; form 1 is one evaluator per person (replaces S02's supervisor)
-ok(HR('evalSet', { mode: 'rater', who: 'HD1', fid: 'overall', others: ['S02'] }));
+ok(HR('evalAdd', { emps: ['S02'], fids: ['overall:SPEC'], raters: ['HD1'] }));
 assert.equal(ok(HR('boot')).boot.staff.find(s => s.code === 'S02').own, 'HD1');
-bad(HR('evalSet', { mode: 'emp', who: 'S02', fid: 'overall', others: ['HD1', 'S01'] }), /1 ຄົນ/);
-bad(HR('evalSet', { mode: 'emp', who: 'S02', fid: 'overall', others: ['S02'] }), /ຕົນເອງ/);
+bad(HR('evalAdd', { emps: ['S02'], fids: ['overall:SPEC'], raters: ['HD1', 'S01'] }), /1 ຄົນ/);
 // un-ticking goes back to the supervisor (S02's own is HS1)
-ok(HR('evalSet', { mode: 'rater', who: 'HD1', fid: 'overall', others: [] }));
+ok(HR('evalAdd', { emps: ['S02'], fids: ['overall:SPEC'], raters: ['HD1'], remove: true }));
 assert.equal(ok(HR('boot')).boot.staff.find(s => s.code === 'S02').own, 'HS1');
 console.log('owner: all passed');

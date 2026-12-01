@@ -38,4 +38,33 @@ assert.ok(!rows('S02', 3).includes('V01:peer-spec') && rows('S02', 3).includes('
   assert.equal(lib.forms.length, 12); assert.equal(lib.groups.HEAD_SEC.file, 'KPI_ຫົວໜ້າຂະແໜງ_2026');
   assert.ok(lib.forms.every(f => f.folder && f.name));                                                          // every file is named and has its folder
 }
+
+// ---- rater is told which form to fill; ONE rater can fill TWO forms about the same colleague; forms average by kind
+{
+  const st = memStore(), tk = {}; for (const c of ['H01', 'S01', 'S02', 'HS1']) tk[c] = handle({ a: 'login', code: c, pin: '1234' }, st).token;
+  const A = c => (a, x) => handle(Object.assign({ a, t: tk[c] }, x || {}), st), hr = A('H01');
+  const duty = (c, kind, emp) => ok(A(c)('boot')).boot.duties.filter(d => d.kind === kind && d.emp === emp);
+  ok(hr('peerCountSet', { n: 0 }));
+  ok(hr('evalAdd', { emps: ['S02'], fids: ['peer-spec', 'peer-head_dept'], raters: ['S01'] }));
+  assert.deepEqual(duty('S01', 'f3', 'S02').map(d => d.fid).sort(), ['peer-head_dept', 'peer-spec']);          // two duties, one per form
+  ok(hr('roundStatus', { id: 'R2026', status: 'eval' }));
+  bad(A('S01')('answerSubmit', { form: 3, emp: 'S02', ans: { v: Array(6).fill(100) } }), /ເລືອກຟອມ/);           // two forms → must say which
+  ok(A('S01')('answerSubmit', { form: 3, emp: 'S02', fid: 'peer-spec', ans: { v: Array(6).fill(100) } }));
+  bad(A('S01')('answerSubmit', { form: 3, emp: 'S02', fid: 'peer-spec', ans: { v: Array(6).fill(100) } }), /ແລ້ວ/);   // each form once
+  bad(A('S01')('answerSubmit', { form: 3, emp: 'S02', fid: 'sup-spec', ans: { v: Array(8).fill(50) } }), /ສິດ/);       // not one of his forms
+  ok(A('S01')('answerSubmit', { form: 3, emp: 'S02', fid: 'peer-head_dept', ans: { v: Array(6).fill(50) } }));
+  ok(hr('roundStatus', { id: 'R2026', status: 'closed' }));
+  const res = ok(hr('boot')).boot.results.find(r => r.emp === 'S02');
+  assert.equal(res.parts.peer, 75); assert.equal(res.n.peer, 1);                                                // averaged; counted as one person
+  // un-tick the default supervisor's form → only the added rater remains
+  ok(hr('roundStatus', { id: 'R2026', status: 'eval' }));
+  ok(hr('evalAdd', { emps: ['S02'], fids: ['sup-spec'], raters: ['HD1'] }));                                // another rater is added next to the supervisor
+  ok(hr('evalAdd', { emps: ['S02'], fids: ['sup-spec'], raters: ['HS1'], remove: true }));
+  assert.equal(duty('HS1', 'f2', 'S02').length, 0);                                                          // the supervisor's own form is gone; HD1 remains
+  const ev = ok(hr('boot')).boot.hr.evals;
+  assert.ok(ev.some(x => x.emp === 'S02' && x.by === 'S01' && x.form === 3 && x.fid === 'peer-head_dept'));
+  // a form handed out in the open round can't be deleted
+  const forms = ok(hr('boot')).boot.config.forms;
+  bad(hr('configSave', { config: { forms: forms.filter(f => f.id !== 'peer-head_dept') } }), /ກຳລັງປະເມີນ/);
+}
 console.log('easy: all passed');

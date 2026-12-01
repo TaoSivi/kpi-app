@@ -17,7 +17,7 @@ for (let run = 0; run < 40; run++) {
   const { store, HR } = world();
   const staff = store.raw().staff, ev = staff.filter(s => s.group), by = c => staff.find(s => s.code === c);
   ok(HR('peerCountSet', { n: 4 }));
-  ok(HR('peerSet', { emp: 'S01', peers: ['V01'] }));                    // a hand-picked peer survives opening the round
+  ok(HR('evalAdd', { emps: ['S01'], fids: ['peer-spec'], raters: ['V01'] }));                    // a hand-picked peer survives opening the round
   ok(HR('roundStatus', { id: 'R2026', status: 'eval' }));
   const load = {};
   for (const e of ev) {

@@ -39,7 +39,7 @@ ok(HR('staffSave', { row: Object.assign(row('S02'), { roles: ['HRASSIST'] }) }))
   assert.ok(b.hr && Array.isArray(b.hr.progress));
   assert.equal(b.results.length, 0);
 }
-ok(S02('peerSet', { emp: 'S01', peers: ['V01'] }));
+ok(S02('evalAdd', { emps: ['S01'], fids: ['peer-spec'], raters: ['V01'] }));
 bad(S02('staffSave', { row: row('S01') }), /ສິດ/);
 bad(S02('roundStatus', { id: 'R2026', status: 'eval' }), /ສິດ/);
 bad(S02('kpiHr', { emp: 'S01', ok: true }), /ສິດ/);

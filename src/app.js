@@ -19,9 +19,6 @@
   const KPI_STEPS = [['draft', 'ຫົວໜ້າຕັ້ງ'], ['hr', 'HR ກວດ'], ['ack', 'ພະນັກງານຮັບຮູ້'], ['appr', 'ຜູ້ອະນຸມັດ'], ['pres', 'ປະທານ'], ['ok', 'ອະນຸມັດແລ້ວ']];
   const ROUND_ST = { setup: 'ໄລຍະຕັ້ງ KPI', eval: 'ໄລຍະປະເມີນ', closed: 'ປິດຮອບແລ້ວ', published: 'ປະກາດຜົນແລ້ວ' };
   const FORM_NAME = { 1: 'ປະເມີນລວມ', 2: 'ປະເມີນດ້ານ II', 3: 'ເພື່ອນປະເມີນ', 4: 'ລູກນ້ອງປະເມີນຫົວໜ້າ' };
-  const RATE = ['ອ່ອນ', 'ຄວນປັບປຸງ', 'ພໍໃຊ້', 'ດີ', 'ດີເລີດ'];
-  const FACE = ['M8 16.6c1.3-1.7 6.7-1.7 8 0', 'M8.5 16.2c1.1-1 5.9-1 7 0', 'M9 16h6', 'M8.5 14.8c1.1 1 5.9 1 7 0', 'M7.8 14c1.3 2.4 6.6 2.4 8.4 0'].map(m =>
-    `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><circle class="eye" cx="9" cy="10" r="1.2"/><circle class="eye" cx="15" cy="10" r="1.2"/><path d="${m}"/></svg>`);
   const ROLE_T = { ADMIN: 'Admin', HR: 'HR', PRESIDENT: 'ປະທານ' };
   const PERM_T = {
     staff: ['ຈັດການພະນັກງານ ແລະ PIN', 'ເພີ່ມ/ແກ້ລາຍຊື່, ນຳເຂົ້າຈາກ Excel, ຕັ້ງ PIN'],
@@ -331,7 +328,7 @@
 
   // ---------- forms ----------
   const FKIND = { 2: 'sup', 3: 'peer', 4: 'team' };
-  const formFor = (g, n, emp) => A.B.config.forms.find(f => f.id === (((A.B.config.pf || {})[emp] || {})[FKIND[n]] || (g.fs || {})[FKIND[n]]));
+  const formFor = (g, n) => A.B.config.forms.find(f => f.id === (g.fs || {})[FKIND[n]]);
   function formSpec(n, e, fid) {
     const g = G(e.group), k = kpiOf(e.code);
     if (n === 1) {
@@ -339,7 +336,7 @@
       return { title: 'ປະເມີນລວມ', items, texts: ['str', 'imp', 'cmt'], groups: [['i', items], ['iii', g.iii]].concat(g.w[3] ? [['iv', g.iv]] : [])
         .concat(g.split.sac ? [['sac', [{ t: 'ຄວາມເສຍສະຫຼະຕໍ່ອົງກອນ', tg: '', w: g.split.sac }]]] : []) };
     }
-    const F = A.B.config.forms.find(f => f.id === fid) || formFor(g, n, e.code);
+    const F = A.B.config.forms.find(f => f.id === fid) || formFor(g, n);
     return { title: n === 2 ? f2Title(g) : n === 3 ? 'ປະເມີນເພື່ອນຮ່ວມງານ' : 'ປະເມີນຫົວໜ້າ', F, texts: ['note'], groups: [['v', F ? F.items : []]] };
   }
   const TEXT_T = { str: 'ຈຸດແຂງ', imp: 'ຈຸດທີ່ຄວນປັບປຸງ', cmt: 'ຄຳເຫັນໂດຍລວມ', note: 'ຄຳເຫັນເພີ່ມເຕີມ (ບໍ່ບັງຄັບ)' };
@@ -485,18 +482,20 @@
 
   // ---------- HR ----------
   // [tab, ຊື່, ສິດທີ່ຕ້ອງມີ]
-  const HR_TABS = [['progress', 'ຄວາມຄືບໜ້າ', 'progress'], ['staff', 'ພະນັກງານ', 'staff'], ['roles', 'ສິດ ແລະ ໜ້າທີ່', 'roles'], ['work', 'ມອບໝາຍ', 'peers'], ['peers', 'ໃຜປະເມີນໃຜ', 'peers'],
-    ['results', 'ຜົນ', 'results'], ['round', 'ຮອບປະເມີນ', 'round'], ['forms', 'ຟອມ', 'config'], ['config', 'ຕັ້ງຄ່າ', 'config']];
+  // ລຳດັບຕາມຄວາມສຳຄັນ/ຂັ້ນຕອນ: ຄວາມຄືບໜ້າ → ພະນັກງານ → ຟອມ → ມອບໝາຍ → ຮອບປະເມີນ → ຜົນ → ສິດ → ຕັ້ງຄ່າ
+  const HR_TABS = [['progress', 'ຄວາມຄືບໜ້າ', 'progress'], ['staff', 'ພະນັກງານ', 'staff'], ['forms', 'ຟອມ', 'config'], ['work', 'ມອບໝາຍ', 'peers'],
+    ['round', 'ຮອບປະເມີນ', 'round'], ['results', 'ຜົນ', 'results'], ['roles', 'ສິດ ແລະ ໜ້າທີ່', 'roles'], ['config', 'ຕັ້ງຄ່າ', 'config']];
   const TAB_IC = { progress: 'pulse', staff: 'users', roles: 'shield', work: 'target', peers: 'users', results: 'chart', round: 'cal', forms: 'file', config: 'gear' };
   const hrTabs = () => HR_TABS.filter(t => can(t[2]));
   function vHr(tab, arg) {
     const tabs = hrTabs();
     if (!tabs.length) return notFound();
     tab = tab || tabs[0][0];
-    const cur = { who: 'progress', import: 'staff', peer: 'peers' }[tab] || tab;
+    if (tab === 'peers' || tab === 'peer') { tab = 'work'; arg = undefined; }   // ໜ້າເກົ່າ "ໃຜປະເມີນໃຜ" ຖືກລວມເຂົ້າ "ມອບໝາຍ"
+    const cur = { who: 'progress', import: 'staff' }[tab] || tab;
     if (!tabs.some(t => t[0] === cur)) return notFound();
     let h = `<h1>ຈັດການລະບົບ (HR)</h1><div class="tabs">${tabs.map(([k, t]) => `<a href="#hr/${k}" class="${cur === k ? 'on' : ''}">${ic(TAB_IC[k] || 'list')} ${t}</a>`).join('')}</div>`;
-    const V = { progress: hrProgress, who: hrWho, staff: arg ? hrStaffEdit : hrStaff, import: hrImport, peers: hrPeers, peer: hrPeer, results: hrResults, round: hrRound, work: hrWork, forms: hrForms, config: hrConfig, roles: arg ? hrRoleEdit : hrRoles }[tab];
+    const V = { progress: hrProgress, who: hrWho, staff: arg ? hrStaffEdit : hrStaff, import: hrImport, results: hrResults, round: hrRound, work: hrWork, forms: hrForms, config: hrConfig, roles: arg ? hrRoleEdit : hrRoles }[tab];
     return h + (V ? V(arg) : '');
   }
   const evaluated = () => A.B.staff.filter(s => s.active !== false && G(s.group));
@@ -628,69 +627,27 @@
         return o;
       });
   }
-  function peerLoad() { const L = {}; for (const p of (A.B.hr ? A.B.hr.peers : [])) L[p.by] = (L[p.by] || 0) + 1; return L; }
-  function peerCands(emp) {
-    const e = S(emp);
-    return A.B.staff.filter(s => s.active !== false && G(s.group) && s.code !== emp && s.code !== e.sup && s.sup !== emp);
-  }
-  function suggestPeers(emp, load) {
-    const e = S(emp);
-    const c = peerCands(emp).map(s => ({ s, r: Math.random() }))
-      .sort((a, b) => (a.s.dept === e.dept) - (b.s.dept === e.dept) || (load[a.s.code] || 0) - (load[b.s.code] || 0) || a.r - b.r);
-    return c.slice(0, peerN() || 3).map(x => x.s.code);
-  }
-  const keyOf = l => (l || []).slice().sort().join();
-  const peerN = () => (A.B.config.peerCount == null ? 4 : A.B.config.peerCount);
-  function hrPeers() {
+  const peerN = () => (A.B.config.peerCount == null ? 4 : A.B.config.peerCount);   // ເພື່ອນຕໍ່ຄົນ (ຕັ້ງຄ່າ)
+  // ສະຫຼຸບການມອບໝາຍ + ແບ່ງເພື່ອນອັດຕະໂນມັດ (ຢູ່ໃນແຖບ "ມອບໝາຍ")
+  function hrPeople() {
     const H = A.B.hr;
-    if (!H || !openRound()) return `<div class="card"><p>ກຳນົດໃຜປະເມີນໃຜ ໄດ້ເມື່ອມີຮອບທີ່ເປີດຢູ່</p></div>`;
-    const short = H.assign.filter(x => x.f[3].length < peerN()), load = peerLoad();
-    let h = `<div class="alert info">ແຕ່ລະຄົນມີຄົນມາໃຫ້ຄະແນນ 3–4 ຟອມ. <b>ກົດຊື່ຄົນ</b> ເພື່ອເລືອກວ່າໃຜຈະປະເມີນແຕ່ລະຟອມ. ຖ້າບໍ່ເລືອກ ລະບົບໃຊ້ຕາມໂຄງສ້າງ (ຫົວໜ້າ ແລະ ລູກນ້ອງ).</div>`;
-    h += `<div class="card"><div class="card-h">${ic('users')}<h3>ແບ່ງເພື່ອນຮ່ວມງານປະເມີນ</h3>${chip('ແຕ່ລະຄົນ ' + peerN() + ' ຄົນ', 'teal')}</div>
-      <p class="muted small">ບໍ່ຕ້ອງເລືອກທີລະຄົນ. ລະບົບແບ່ງໃຫ້ເອງ ຕອນເປີດຮອບປະເມີນ ໂດຍແບ່ງໃຫ້ສະເໝີກັນ ແລະ ບໍ່ເລືອກຫົວໜ້າ/ລູກນ້ອງຂອງຄົນນັ້ນ. ປ່ຽນຈຳນວນໄດ້ໃນ <a href="#hr/config">ຕັ້ງຄ່າ</a>.</p>
+    if (!H || !openRound()) return '';
+    const short = H.assign.filter(x => x.f[3].length < peerN()), load = {};
+    for (const p of H.evals) if (p.form === 3) load[p.by] = (load[p.by] || 0) + 1;
+    let h = `<div class="card"><div class="card-h">${ic('users')}<h3>ແບ່ງເພື່ອນຮ່ວມງານປະເມີນ ອັດຕະໂນມັດ</h3>${chip('ແຕ່ລະຄົນ ' + peerN() + ' ຄົນ', 'teal')}</div>
+      <p class="muted small">ລະບົບແບ່ງໃຫ້ເອງ ຕອນເປີດຮອບປະເມີນ ໂດຍແບ່ງໃຫ້ສະເໝີກັນ ແລະ ບໍ່ເລືອກຫົວໜ້າ/ລູກນ້ອງຂອງຄົນນັ້ນ. ປ່ຽນຈຳນວນໄດ້ໃນ <a href="#hr/config">ຕັ້ງຄ່າ</a>.</p>
       ${short.length && peerN() ? `<div class="alert" style="margin-bottom:10px">${short.length} ຄົນ ຍັງມີເພື່ອນບໍ່ຄົບ ${peerN()} ຄົນ</div>` : ''}
       <div class="btns" style="margin-top:0"><button class="btn pri" data-act="peersAuto">${ic('check')} ແບ່ງໃຫ້ຄົບ (ເຕີມຄົນທີ່ຍັງບໍ່ຄົບ)</button><button class="btn" data-act="peersAutoReset">${ic('pulse')} ແບ່ງໃໝ່ທັງໝົດ</button></div></div>`;
-    h += deptFilter().replace(/<label class="check">.*<\/label>/, '');
-    h += `<div class="card">${H.assign.filter(x => !A.hrDept || S(x.emp).dept === A.hrDept).map(x => {
-      const e = S(x.emp), g = G(e.group), sameSup = x.f[1].length === 1 && keyOf(x.f[1]) === keyOf(x.f[2]);
-      const who = l => (l.length ? l.map(nm).join(', ') : '');
-      const c = [];
-      if (sameSup) c.push(chip('ຫົວໜ້າ: ' + who(x.f[1]), x.custom[1] || x.custom[2] ? 'teal' : ''));
-      else c.push(chip('ປະເມີນລວມ: ' + (who(x.f[1]) || 'ຍັງບໍ່ມີ'), x.f[1].length ? 'teal' : 'warn'), chip('ດ້ານ II: ' + (who(x.f[2]) || 'ຍັງບໍ່ມີ'), x.f[2].length ? 'teal' : 'warn'));
-      c.push(chip('ເພື່ອນ: ' + (x.f[3].length ? x.f[3].length + ' ຄົນ' : 'ຍັງບໍ່ມີ'), x.f[3].length ? '' : 'warn'));
-      if (g && g.split.sub > 0) c.push(chip('ລູກນ້ອງ: ' + x.f[4].length + ' ຄົນ', x.f[4].length ? '' : 'warn'));
-      if (x.f[3].some(b => load[b] > 5)) c.push(chip('ມີຄົນປະເມີນຫຼາຍເກີນໄປ', 'warn'));
-      return `<a class="list-row" href="#hr/peer/${esc(x.emp)}" style="color:inherit;text-decoration:none"><div class="grow"><b>${esc(e.name)}</b> <span class="muted small">${esc(e.dept)} · ${esc(e.pos)}</span>
-        <div class="small" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">${c.join('')}</div></div><span class="btn sm">ແກ້</span></a>`;
-    }).join('')}</div>`;
-    return h;
-  }
-  function asgInit(emp) {
-    const x = A.B.hr.assign.find(q => q.emp === emp);
-    const sel = { 1: x.custom[1] ? x.f[1][0] : '', 2: x.custom[2] ? x.f[2][0] : '', 3: x.f[3].slice(), 4: x.f[4].slice() };
-    A.peerSel = { emp, sel, orig: JSON.stringify(sel) };
-  }
-  function hrPeer(emp) {
-    const e = S(emp), H = A.B.hr;
-    if (!e || !H || !G(e.group)) return notFound();
-    if (!A.peerSel || A.peerSel.emp !== emp) asgInit(emp);
-    const st = A.peerSel, g = G(e.group), load = peerLoad(), o = JSON.parse(st.orig);
-    const def4 = A.B.staff.filter(s => s.sup === emp && s.active !== false).map(s => s.code);
-    const people = A.B.staff.filter(s => s.active !== false && s.code !== emp);
-    const state = (f) => { const auto = f < 3 ? !st.sel[f] : f === 4 ? keyOf(st.sel[4]) === keyOf(def4) : false; return f === 3 ? '' : chip(auto ? 'ອັດຕະໂນມັດ' : 'ຕັ້ງເອງ', auto ? 'grey' : 'teal'); };
-    const single = (f, icon, title, help) => `<div class="card"><div class="card-h">${ic(icon)}<h3>${title}</h3>${state(f)}</div><p class="muted small">${help}</p>
-      <label class="f"><span>ໃຜເປັນຜູ້ໃຫ້ຄະແນນ</span><select class="in asg-s" data-f="${f}"><option value="">ຕາມໂຄງສ້າງ — ${e.sup ? 'ຫົວໜ້າ: ' + esc(nm(e.sup)) : 'ບໍ່ມີຫົວໜ້າ'}</option>
-        ${people.map(s => `<option value="${esc(s.code)}" ${st.sel[f] === s.code ? 'selected' : ''}>${esc(s.name)} · ${esc(s.pos)}</option>`).join('')}</select></label></div>`;
-    const multi = (f, icon, title, help, cands, extra) => `<div class="card"><div class="card-h">${ic(icon)}<h3>${title}</h3>${state(f)}${chip('ເລືອກ ' + st.sel[f].length + ' ຄົນ', st.sel[f].length ? '' : 'warn')}</div>
-      <p class="muted small">${help}</p>${extra}<div class="asglist">${cands.slice().sort((a, b) => (st.sel[f].includes(b.code) - st.sel[f].includes(a.code)) || a.dept.localeCompare(b.dept)).map(s =>
-        `<label class="check" style="border-bottom:1px solid var(--line)"><input type="checkbox" class="asg-c" data-f="${f}" value="${esc(s.code)}" ${st.sel[f].includes(s.code) ? 'checked' : ''}>
-        <span class="grow">${esc(s.name)} <span class="muted small">${esc(s.dept)} · ${esc(s.pos)}</span></span>${f === 3 && load[s.code] ? chip('ປະເມີນ ' + load[s.code] + ' ຄົນ', load[s.code] >= 5 ? 'warn' : 'grey') : ''}</label>`).join('')}</div></div>`;
-    let h = `<a class="back" href="#hr/peers">${ic('back')} ໃຜປະເມີນໃຜ</a><h2>ໃຜຈະໃຫ້ຄະແນນ ${esc(e.name)}?</h2><p class="muted">${esc(e.pos)} · ${esc(e.dept)} · ກຸ່ມ ${esc(g.name)}</p>`;
-    h += single(1, 'target', 'ປະເມີນລວມ', 'ໃຫ້ຄະແນນ KPI ດ້ານ I, ລະບຽບວິໄນ ແລະ ອື່ນໆ — ເລືອກໄດ້ 1 ຄົນ');
-    h += single(2, 'pulse', 'ປະເມີນ' + esc(g.iiName), 'ໃຫ້ຄະແນນດ້ານ II ແລະ ຄວາມເສຍສະຫຼະ — ເລືອກໄດ້ 1 ຄົນ');
-    h += multi(3, 'users', 'ເພື່ອນຮ່ວມງານປະເມີນ', 'ລະບົບແບ່ງໃຫ້ແລ້ວ ' + peerN() + ' ຄົນ. ຢາກປ່ຽນ ຕິກເພີ່ມ/ເອົາອອກໄດ້. ເລືອກຫົວໜ້າ ຫຼື ລູກນ້ອງໂດຍກົງບໍ່ໄດ້.', peerCands(emp), `<button class="btn sm" data-act="peerAuto" style="margin-bottom:8px">${ic('target')} ແນະນຳອັດຕະໂນມັດ</button>`);
-    if (g.split.sub > 0) h += multi(4, 'pulse', 'ລູກນ້ອງປະເມີນຫົວໜ້າ', 'ຄົນທີ່ຈະໃຫ້ຄະແນນ ' + esc(e.name) + '. ຖ້າບໍ່ປ່ຽນ ໃຊ້ລູກນ້ອງໂດຍກົງທັງໝົດ.', people, `<button class="link" data-act="asgDef4">ໃຊ້ລູກນ້ອງໂດຍກົງທັງໝົດ (${def4.length} ຄົນ)</button>`);
-    h += `<div class="fbar no-print"><div class="fb-prog"><div class="t">ເລືອກແລ້ວ ຢ່າລືມກົດ "ບັນທຶກ"</div></div><button class="btn pri" data-act="asgSave">${ic('check')} ບັນທຶກ</button></div>`;
+    h += `<div class="card"><div class="card-h">${ic('list')}<h3>ສະຫຼຸບ: ໃຜປະເມີນໃຜ</h3></div>` + deptFilter().replace(/<label class="check">.*<\/label>/, '')
+      + H.assign.filter(x => !A.hrDept || S(x.emp).dept === A.hrDept).map(x => {
+        const e = S(x.emp), g = G(e.group), who = l => (l.length ? l.map(nm).join(', ') : '');
+        const c = [chip('ປະເມີນລວມ: ' + (who(x.f[1]) || 'ຍັງບໍ່ມີ'), x.f[1].length ? 'teal' : 'warn'), chip('ຫົວໜ້າສາຍງານ: ' + (who(x.f[2]) || 'ຍັງບໍ່ມີ'), x.f[2].length ? 'teal' : 'warn'),
+          chip('ເພື່ອນ: ' + (x.f[3].length ? x.f[3].length + ' ຄົນ' : 'ຍັງບໍ່ມີ'), x.f[3].length ? '' : 'warn')];
+        if (g && g.split.sub > 0) c.push(chip('ລູກນ້ອງ: ' + x.f[4].length + ' ຄົນ', x.f[4].length ? '' : 'warn'));
+        if (x.f[3].some(b => load[b] > 5)) c.push(chip('ມີຄົນປະເມີນຫຼາຍເກີນໄປ', 'warn'));
+        return `<div class="list-row" style="cursor:default"><div class="grow"><b>${esc(e.name)}</b> <span class="muted small">${esc(e.dept)} · ${esc(e.pos)}</span>
+          <div class="small" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">${c.join('')}</div></div></div>`;
+      }).join('') + `</div>`;
     return h;
   }
   function hrResults() {
@@ -779,59 +736,36 @@
     return h;
   }
 
-  // ---------- ມອບໝາຍ ----------
+  // ---------- ມອບໝາຍ (ລຳດັບ: ແບບງ່າຍ → ຕັ້ງຫົວໜ້າ → ແບ່ງເພື່ອນ → ສະຫຼຸບ) ----------
   function hrWork(mode) {
     if (mode === 'easy') return hrEasy();
-    if (!mode) return `<div class="alert info">ເລືອກວິທີມອບໝາຍ. ທຸກວິທີ: ເລືອກຄົນ → ເລືອກຟອມ → ຕິກຊື່ → ບັນທຶກ. ເລືອກຟອມໃດກໍໄດ້ ກັບຄົນໃດກໍໄດ້.</div>
-      <a class="card go" href="#hr/work/easy" style="border:2px solid var(--accent)"><div class="card-h">${ic('check')}<h3>ມອບໝາຍແບບງ່າຍ (ແນະນຳ)</h3>${chip('ໄວສຸດ', 'ok')}</div>
-        <p class="muted small"><b>ຕິກ 3 ຢ່າງ ແລ້ວບັນທຶກ:</b> ໃຜຖືກປະເມີນ → ຟອມ (ຕິກຫຼາຍອັນໄດ້ ຈັດເປັນໂຟເດີ KPI 2026) → ໃຜເປັນຜູ້ປະເມີນ. ຕິກຫຼາຍຄົນ ຫຼາຍຟອມ ພ້ອມກັນໄດ້.</p></a>
-      <a class="card go" href="#hr/work/rater"><div class="card-h">${ic('target')}<h3>ຜູ້ປະເມີນ → ປະເມີນໃຜ</h3></div>
-        <p class="muted small"><b>ພະນັກງານຜູ້ນີ້ ປະເມີນຟອມນີ້ ໃຫ້ຄົນເຫຼົ່ານີ້.</b> ເລືອກຜູ້ປະເມີນ → ເລືອກຟອມ → ຕິກຄົນທີ່ຈະຖືກປະເມີນ. ຕ້ອງມີຮອບທີ່ເປີດຢູ່.</p></a>
-      <a class="card go" href="#hr/work/emp"><div class="card-h">${ic('users')}<h3>ຄົນຖືກປະເມີນ → ໃຜປະເມີນ</h3></div>
-        <p class="muted small"><b>ພະນັກງານຄົນນີ້ ຖືກປະເມີນດ້ວຍຟອມນີ້ ໂດຍຄົນເຫຼົ່ານີ້.</b> ເລືອກຄົນຖືກປະເມີນ → ເລືອກຟອມ → ຕິກຜູ້ປະເມີນ. ຕ້ອງມີຮອບທີ່ເປີດຢູ່.</p></a>
+    if (mode === 'head') return hrHead();
+    if (mode) return notFound();
+    return `<a class="card go" href="#hr/work/easy" style="border:2px solid var(--accent)"><div class="card-h">${ic('check')}<h3>ມອບໝາຍແບບງ່າຍ</h3>${chip('ໃຊ້ອັນນີ້ກ່ອນ', 'ok')}</div>
+        <p class="muted small"><b>ຕິກ 3 ຢ່າງ ແລ້ວບັນທຶກ:</b> ໃຜຖືກປະເມີນ → ຟອມ (ຈັດເປັນໂຟເດີ KPI 2026, ຕິກຫຼາຍອັນໄດ້) → ໃຜເປັນຜູ້ປະເມີນ. ຕິກຫຼາຍຄົນ ຫຼາຍຟອມ ພ້ອມກັນໄດ້. ຕ້ອງມີຮອບທີ່ເປີດຢູ່.</p></a>
       <a class="card go" href="#hr/work/head"><div class="card-h">${ic('shield')}<h3>ຕັ້ງຫົວໜ້າໂດຍກົງ (ໂຄງສ້າງ)</h3></div>
-        <p class="muted small">ເລືອກຫົວໜ້າ → ຕິກພະນັກງານທີ່ຢູ່ໃຕ້. ໃຊ້ຕັ້ງຜັງຫົວໜ້າ ແລະ KPI ໂດຍບໍ່ຕ້ອງມີຮອບ.</p></a>
-      <p class="muted small">ຢາກແກ້ລະອຽດລາຍຄົນ ຫຼື ແບ່ງເພື່ອນອັດຕະໂນມັດ ໄປແຖບ <a href="#hr/peers">ໃຜປະເມີນໃຜ</a>.</p>`;
-    if (!['head', 'rater', 'emp'].includes(mode)) return notFound();
-    const isHead = mode === 'head', C = A.B.config;
-    const W = A.work && A.work.mode === mode ? A.work : (A.work = { mode, who: '', sel: [], fid: '', q: '' });
+        <p class="muted small">ເລືອກຫົວໜ້າ → ຕິກພະນັກງານທີ່ຢູ່ໃຕ້. ໃຊ້ຕັ້ງຜັງຫົວໜ້າ ແລະ KPI ໂດຍບໍ່ຕ້ອງມີຮອບ.</p></a>` + hrPeople();
+  }
+  function hrHead() {
+    const W = A.work && A.work.mode === 'head' ? A.work : (A.work = { mode: 'head', who: '', sel: [], q: '' });
     const people = A.B.staff.filter(s => s.active !== false).slice().sort((x, y) => x.name.localeCompare(y.name));
     const who = W.who ? S(W.who) : null;
-    const TITLE = { head: 'ຕັ້ງຫົວໜ້າໂດຍກົງ', rater: 'ຜູ້ປະເມີນ → ປະເມີນໃຜ', emp: 'ຄົນຖືກປະເມີນ → ໃຜປະເມີນ' };
-    let h = `<a class="back" href="#hr/work">${ic('back')} ມອບໝາຍ</a><h2>${TITLE[mode]}</h2>`;
-    if (!isHead && !openRound()) return h + `<div class="card"><p>ມອບໝາຍໄດ້ເມື່ອມີຮອບທີ່ເປີດຢູ່ (HR › ຮອບປະເມີນ).</p></div>`;
     const step = (n, t) => `<div class="card-h"><span class="snum">${n}</span><h3>${t}</h3></div>`;
-    const whoLabel = { head: 'ເລືອກຫົວໜ້າ', rater: 'ເລືອກຜູ້ປະເມີນ', emp: 'ເລືອກຄົນຖືກປະເມີນ' }[mode];
-    h += `<div class="card">${step(1, whoLabel)}
-      <select class="in" id="w-who"><option value="">— ກົດເລືອກຊື່ —</option>${people.filter(s => mode !== 'emp' || G(s.group)).map(s => `<option value="${esc(s.code)}" ${W.who === s.code ? 'selected' : ''}>${esc(s.name)} · ${esc(s.pos || '')} · ${esc(s.dept || '')}</option>`).join('')}</select></div>`;
+    let h = `<a class="back" href="#hr/work">${ic('back')} ມອບໝາຍ</a><h2>ຕັ້ງຫົວໜ້າໂດຍກົງ</h2>
+      <div class="card">${step(1, 'ເລືອກຫົວໜ້າ')}<select class="in" id="w-who"><option value="">— ກົດເລືອກຊື່ —</option>${people.map(s => `<option value="${esc(s.code)}" ${W.who === s.code ? 'selected' : ''}>${esc(s.name)} · ${esc(s.pos || '')} · ${esc(s.dept || '')}</option>`).join('')}</select></div>`;
     if (!who) return h;
-    if (!isHead) {
-      const optId = id => { const f = id.startsWith('overall:') ? { name: (C.groups[id.slice(8)] || {}).file || id, items: [], kind: 'overall' } : C.forms.find(x => x.id === id); return f ? `<option value="${esc(id)}" ${W.fid === id ? 'selected' : ''}>${esc(f.name)}${f.items.length ? ' (' + f.items.length + ' ຂໍ້)' : ' (KPI ລວມ)'}</option>` : ''; };
-      h += `<div class="card">${step(2, 'ເລືອກຟອມ')}<select class="in" id="w-fid"><option value="">— ກົດເລືອກຟອມ —</option>
-        ${foldersOf(C).map(f => `<optgroup label="${esc(f.name)}">${f.ids.map(optId).join('')}</optgroup>`).join('')}</select>
-        <p class="muted small">ຊື່ຟອມ ແລະ ໂຟເດີ ຕາມໄຟລ໌ KPI 2026. ໄຟລ໌ KPI_..._2026 = ປະເມີນລວມ (ຕັ້ງ KPI ດ້ານ I ແລະ ໃຫ້ຄະແນນຟອມຫຼັກ, 1 ຄົນຕໍ່ພະນັກງານ). ປະເພດຂອງຟອມ ກຳນົດວ່າຄະແນນໄປຢູ່ສ່ວນໃດຂອງດ້ານ II: ຟອມຫົວໜ້າ = ສ່ວນຫົວໜ້າສາຍງານ, ຟອມເພື່ອນ = ສ່ວນເພື່ອນ, ຟອມທີມ = ສ່ວນລູກນ້ອງ (ສະເພາະກຸ່ມຫົວໜ້າ).</p></div>`;
-      if (!W.fid) return h;
-    } else {
-      h += `<div class="card">${step(2, 'ເລືອກຟອມ (ບໍ່ບັງຄັບ)')}<select class="in" id="w-fid"><option value="">ໃຊ້ຟອມຂອງແຕ່ລະກຸ່ມ (ອັດຕະໂນມັດ)</option>
-        ${C.forms.filter(f => f.kind === 'sup').map(f => `<option value="${esc(f.id)}" ${W.fid === f.id ? 'selected' : ''}>${esc(f.name)} (${f.items.length} ຂໍ້)</option>`).join('')}</select></div>`;
-    }
     const q = (W.q || '').trim().toLowerCase();
-    const cands = people.filter(s => s.code !== W.who && (mode !== 'rater' || G(s.group)) && (!q || (s.name + ' ' + s.code + ' ' + (s.dept || '') + ' ' + (s.pos || '')).toLowerCase().includes(q)));
-    const listTitle = { head: 'ຕິກພະນັກງານທີ່ຢູ່ໃຕ້ (ຜູ້ຖືກປະເມີນ)', rater: 'ຕິກຄົນທີ່ ' + who.name + ' ຈະປະເມີນ', emp: 'ຕິກຄົນທີ່ຈະປະເມີນ ' + who.name }[mode];
-    h += `<div class="card">${step(3, listTitle)} ${chip('ເລືອກແລ້ວ ' + W.sel.length + ' ຄົນ', W.sel.length ? 'teal' : 'grey')}
+    const cands = people.filter(s => s.code !== W.who && (!q || (s.name + ' ' + s.code + ' ' + (s.dept || '') + ' ' + (s.pos || '')).toLowerCase().includes(q)));
+    h += `<div class="card">${step(2, 'ຕິກພະນັກງານທີ່ຢູ່ໃຕ້')} ${chip('ເລືອກແລ້ວ ' + W.sel.length + ' ຄົນ', W.sel.length ? 'teal' : 'grey')}
       <input class="in" id="w-q" placeholder="ຄົ້ນຫາຊື່ / ພະແນກ / ຕຳແໜ່ງ" value="${esc(W.q)}" style="margin:8px 0">
       <div class="asglist">${cands.map(s => `<label class="check" style="border-bottom:1px solid var(--line)"><input type="checkbox" class="w-c" value="${esc(s.code)}" ${W.sel.includes(s.code) ? 'checked' : ''}>
         <span class="grow">${esc(s.name)} <span class="muted small">${esc(s.dept || '')} · ${esc(s.pos || '')}</span></span>
-        ${isHead && s.sup && s.sup !== W.who ? chip('ຫົວໜ້າ: ' + nm(s.sup), 'grey') : ''}${isHead && !G(s.group) ? chip('ບໍ່ຖືກປະເມີນ', 'grey') : ''}</label>`).join('') || '<p class="muted">ບໍ່ພົບ</p>'}</div>
-      ${isHead ? '<p class="muted small">ຄົນທີ່ເຄີຍຢູ່ໃຕ້ແລ້ວບໍ່ຕິກ = ເອົາອອກຈາກທີມ.</p>' : '<p class="muted small">ຄົນທີ່ເຄີຍໃຊ້ຟອມນີ້ແລ້ວບໍ່ຕິກ = ເອົາອອກ. ຖ້າບໍ່ເຫຼືອໃຜ ລະບົບກັບໄປໃຊ້ຕາມໂຄງສ້າງ.</p>'}</div>
+        ${s.sup && s.sup !== W.who ? chip('ຫົວໜ້າ: ' + nm(s.sup), 'grey') : ''}${G(s.group) ? '' : chip('ບໍ່ຖືກປະເມີນ', 'grey')}</label>`).join('') || '<p class="muted">ບໍ່ພົບ</p>'}</div>
+      <p class="muted small">ຄົນທີ່ເຄີຍຢູ່ໃຕ້ແລ້ວບໍ່ຕິກ = ເອົາອອກຈາກທີມ.</p></div>
       <div class="fbar no-print"><div class="fb-prog"><div class="t">ຕິກແລ້ວ ຢ່າລືມກົດ "ບັນທຶກ"</div></div><button class="btn pri" data-act="workSave">${ic('check')} ບັນທຶກ</button></div>`;
     return h;
   }
-  const workInit = (mode, who, fid) => {
-    if (mode === 'head') return { sel: A.B.staff.filter(s => s.active !== false && s.sup === who).map(s => s.code), fid: fid || '' };
-    const ev = (A.B.hr && A.B.hr.evals) || [];
-    return { fid: fid || '', sel: fid ? [...new Set(ev.filter(x => x.fid === fid && (mode === 'rater' ? x.by === who : x.emp === who)).map(x => (mode === 'rater' ? x.emp : x.by)))] : [] };
-  };
+  const workInit = who => ({ sel: A.B.staff.filter(s => s.active !== false && s.sup === who).map(s => s.code) });
 
   // ---------- form library (ຄັງຟອມ) ----------
   const fmtItems = its => (its || []).map(i => `${i.t} | ${i.u || '%'} | ${i.tg || ''} | ${i.w}`).join('\n');
@@ -889,8 +823,7 @@
     return items;
   }
   const formUsers = id => {
-    const n = Object.values(A.B.config.pf || {}).filter(m => Object.values(m).includes(id)).length;
-    return Object.values(A.B.config.groups).filter(g => Object.values(g.fs || {}).includes(id)).map(g => g.name).concat(n ? [n + ' ຄົນ (ເລືອກລາຍຄົນ)'] : []);
+    return Object.values(A.B.config.groups).filter(g => Object.values(g.fs || {}).includes(id)).map(g => g.name);
   };
   function hrForms(id) {
     if (id) return hrFormEdit(id);
@@ -1002,7 +935,7 @@
   function crumbs(r, p) {
     const parts = [`<a href="#home">${ic('home')}</a>`];
     if (r === 'hr') {
-      const k = { who: 'progress', import: 'staff', peer: 'peers' }[p[0]] || p[0] || 'progress';
+      const k = { who: 'progress', import: 'staff' }[p[0]] || p[0] || 'progress';
       parts.push(`<a href="#hr">HR</a>`, `<b>${(HR_TABS.find(t => t[0] === k) || [0, ''])[1]}</b>`);
     } else parts.push(`<b>${CRUMB[r] || CRUMB.home}</b>`);
     return `<nav class="crumbs no-print" aria-label="breadcrumb">${parts.join('<span class="sep">›</span>')}</nav>`;
@@ -1018,7 +951,6 @@
       const [r, ...p] = (location.hash.slice(1) || 'home').split('/').map(decodeURIComponent);
       const R = { home: vHome, kpi: vKpi, pres: vPres, form: vForm, res: p.length ? vRes : vResList, print: vPrint, hr: vHr };
       if (r !== 'kpi') A.kedit = null;
-      if (r !== 'hr' || p[0] !== 'peer') A.peerSel = null;
       if (r !== 'hr' || p[0] !== 'forms') A.fdraft = null;
       if (r !== 'hr' || p[0] !== 'work') A.work = null;
       if (r !== 'hr' || p[0] !== 'roles' || !p[1]) { A.rsel = null; A.rq = ''; }
@@ -1040,7 +972,6 @@
       } catch (e) { return toast('ເຊື່ອມຕໍ່ບໍ່ໄດ້ — ກວດລິ້ງອີກຄັ້ງ', 'err'); }
       LSS('kpi_api', url); LSS('kpi_mode', 'live'); A.api = url; A.mode = 'live'; render();
     },
-    demo() { LSS('kpi_mode', 'demo'); A.mode = 'demo'; A.store = makeDemoStore(); render(); },
     resetMode() { LSS('kpi_mode', null); A.mode = null; A.B = null; render(); },
     demoLogin(el) { call('login', { code: el.dataset.code, pin: '1234' }).then(r => { if (r.ok) go('#home'); }); },
     async logout() { await call('logout', {}, { noRender: true }); LSS(tokKey(), null); A.B = null; location.hash = ''; render(); },
@@ -1115,23 +1046,6 @@
       const r = await call('staffImport', { rows: A.imp.map(x => Object.assign({}, x, { roles: x.roles })) }, { noRender: true });
       if (r.ok) { toast(`ນຳເຂົ້າແລ້ວ ${A.imp.length} ຄົນ`, 'ok'); A.imp = null; go('#hr/staff'); } else render();
     },
-    peerAuto() {
-      const load = peerLoad(), st = A.peerSel;
-      for (const c of st.sel[3]) load[c] = Math.max(0, (load[c] || 0) - 1);
-      st.sel[3] = suggestPeers(st.emp, load); render();
-    },
-    asgDef4() { A.peerSel.sel[4] = A.B.staff.filter(s => s.sup === A.peerSel.emp && s.active !== false).map(s => s.code); render(); },
-    async asgSave() {
-      const st = A.peerSel, o = JSON.parse(st.orig), list = [];
-      const def4 = keyOf(A.B.staff.filter(s => s.sup === st.emp && s.active !== false).map(s => s.code));
-      for (const f of [1, 2]) if (st.sel[f] !== o[f]) list.push({ emp: st.emp, form: f, by: st.sel[f] ? [st.sel[f]] : [] });
-      if (keyOf(st.sel[3]) !== keyOf(o[3])) list.push({ emp: st.emp, form: 3, by: st.sel[3] });
-      if (keyOf(st.sel[4]) !== keyOf(o[4])) list.push({ emp: st.emp, form: 4, by: keyOf(st.sel[4]) === def4 ? [] : st.sel[4] });
-      if (!list.length) return toast('ຍັງບໍ່ໄດ້ປ່ຽນຫຍັງ', 'ok');
-      if (st.sel[3].length > 10) return toast('ເລືອກເພື່ອນໄດ້ບໍ່ເກີນ 10 ຄົນ', 'err');
-      const r = await call('assignSet', { list }, { noRender: true });
-      if (r.ok) { toast('ບັນທຶກແລ້ວ', 'ok'); A.peerSel = null; go('#hr/peers'); } else render();
-    },
     async peersAuto(el, ev, reset) {
       if (reset && !confirm('ແບ່ງເພື່ອນໃໝ່ທັງໝົດ? ເພື່ອນທີ່ເລືອກໄວ້ເດີມຈະຖືກແທນທີ່.')) return;
       const r = await call('peersAuto', { reset: !!reset });
@@ -1161,8 +1075,7 @@
     },
     async workSave() {
       const W = A.work;
-      const r = W.mode === 'head' ? await call('workHead', { head: W.who, emps: W.sel, fid: W.fid }, { noRender: true })
-        : await call('evalSet', { mode: W.mode, who: W.who, fid: W.fid, others: W.sel }, { noRender: true });
+      const r = await call('workHead', { head: W.who, emps: W.sel }, { noRender: true });
       if (r.ok) { toast('ບັນທຶກແລ້ວ', 'ok'); go('#hr/work'); } else render();
     },
     async formSave(el) {
@@ -1305,7 +1218,7 @@
     else if (t.id === 'hr-dept') { A.hrDept = t.value; render(); }
     else if (t.id === 'hr-todo') { A.hrTodo = t.checked; render(); }
     else if (t.id === 'f-xlsx') pickXlsx(t);
-    else if (t.id === 'w-who') { Object.assign(A.work, { who: t.value, q: '' }, t.value ? workInit(A.work.mode, t.value, A.work.fid) : { sel: [], fid: '' }); render(); }
+    else if (t.id === 'w-who') { Object.assign(A.work, { who: t.value, q: '' }, t.value ? workInit(t.value) : { sel: [] }); render(); }
     else if (t.classList.contains('w-c')) {
       const l = A.work.sel;
       if (t.checked) { if (!l.includes(t.value)) l.push(t.value); } else l.splice(l.indexOf(t.value), 1);
@@ -1317,18 +1230,12 @@
       render();
     }
     else if (t.id === 'e-remove') { A.work.remove = t.checked; render(); }
-    else if (t.id === 'w-fid') { if (A.work.mode === 'head') A.work.fid = t.value; else { Object.assign(A.work, workInit(A.work.mode, A.work.who, t.value)); render(); } }
     else if (t.classList.contains('rmem')) {
       const l = A.rsel.list;
       if (t.checked) { if (!l.includes(t.value)) l.push(t.value); } else l.splice(l.indexOf(t.value), 1);
       const h3 = $('#rmem-n'); if (h3) h3.textContent = `ຄົນທີ່ມີບົດບາດນີ້ (${l.length})`;
     }
     else if (t.id === 'pres-all') $$('.pres-k').forEach(x => { x.checked = t.checked; });
-    else if (t.classList.contains('asg-c')) {
-      const l = A.peerSel.sel[t.dataset.f];
-      if (t.checked) { if (!l.includes(t.value)) l.push(t.value); } else l.splice(l.indexOf(t.value), 1);
-      render();
-    } else if (t.classList.contains('asg-s')) { A.peerSel.sel[t.dataset.f] = t.value; render(); }
     else if (t.id === 'demo-who') {
       const code = t.value;
       call('logout', {}, { noRender: true }).then(() => call('login', { code, pin: '1234' })).then(r => { if (r.ok) go('#home'); });

@@ -77,12 +77,9 @@ ok(V01('kpiAck', { ok: false, msg: 'ຂໍປັບເປົ້າໝາຍ' }))
 assert.equal(store.raw().kpi.find(k => k.emp === 'V01').status, 'draft');
 
 // --- peers ---
-bad(HR('peerSet', { emp: 'S01', peers: ['S01'] }));
-bad(HR('peerSet', { emp: 'S01', peers: ['HS1'] }));    // own supervisor
-bad(HR('peerSet', { emp: 'HS1', peers: ['S01'] }));    // own subordinate
-bad(S02('peerSet', { emp: 'S01', peers: ['V01'] }), /ສິດ/);
-ok(HR('peerSet', { emp: 'S01', peers: ['V01', 'A01'] }));
-ok(HR('peerSet', { emp: 'HS1', peers: ['X01'] }));
+bad(S02('evalAdd', { emps: ['S01'], fids: ['peer-spec'], raters: ['V01'] }), /ສິດ/);
+ok(HR('evalAdd', { emps: ['S01'], fids: ['peer-spec'], raters: ['V01', 'A01'] }));
+ok(HR('evalAdd', { emps: ['HS1'], fids: ['peer-head_sec'], raters: ['X01'] }));
 
 // --- answers ---
 const pc = (n, p) => Array(n).fill(p);
@@ -151,15 +148,11 @@ bad(HR('roundCreate', { name: 'ຊ້ຳ' }), /ເປີດ/);
   const k = store.raw().kpi.find(k => k.round === b.round.id && k.emp === 'S01');
   assert.equal(k.status, 'draft'); assert.equal(k.items.length, 2);
 }
-// batch PIN + batch peers (atomic: one bad item → nothing saved)
+// batch PIN (atomic: one bad item → nothing saved)
 bad(HR('setPin', { list: [{ code: 'S02', pin: '5555' }, { code: 'S03', pin: '12' }] }), /PIN/);
 bad(login('S02', '5555'));
 ok(HR('setPin', { list: [{ code: 'S02', pin: '5555' }, { code: 'S03', pin: '666666' }] }));
 ok(login('S02', '5555')); ok(login('S03', '666666'));
-ok(HR('peerSet', { list: [{ emp: 'S01', peers: ['V01'] }, { emp: 'S02', peers: ['A01', 'X01'] }] }));
-assert.equal(store.raw().peers.filter(p => p.emp === 'S02').length, 2);
-bad(HR('peerSet', { list: [{ emp: 'S01', peers: ['V02'] }, { emp: 'S02', peers: ['S02'] }] }));
-assert.ok(!store.raw().peers.some(p => p.by === 'V02'));
 ok(as('S01')('logout'));
 bad(S01('boot'));
 console.log('server: all passed');

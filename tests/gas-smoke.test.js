@@ -60,11 +60,11 @@ const rs = post({ a: 'roleSave', t, role: { code: 'HRASSIST', name: 'ຜູ້�
 assert.equal(rs.ok, true, rs.err);
 assert.deepEqual(post({ a: 'boot', t }).boot.roles.find(r => r.code === 'HRASSIST').perms, ['peers']);
 assert.equal(sheets['ສິດ']._data()[0][0], 'ລະຫັດບົດບາດ');
-// hand-picked evaluator for form 4 round-trips through the ເພື່ອນ tab (new `form` column) and old 3-column rows still read as form 3
-const as1 = post({ a: 'assignSet', t, emp: 'HD9', form: 4, by: ['007'] });
+// a hand-picked rater with a chosen form round-trips through the ເພື່ອນ tab (columns incl. fid) and shows up in HR's effective pairs
+const as1 = post({ a: 'evalAdd', t, emps: ['HD9'], fids: ['team-head_dept'], raters: ['007'] });
 assert.equal(as1.ok, true, as1.err);
-const ent = post({ a: 'boot', t }).boot.hr.assign.find(x => x.emp === 'HD9');
-assert.deepEqual(ent.f[4], ['007']); assert.equal(ent.custom[4], true);
-assert.equal(sheets['ເພື່ອນ']._data()[0][3], 'ຟອມ (1-4)');
+const ent = post({ a: 'boot', t }).boot.hr.evals.find(x => x.emp === 'HD9' && x.form === 4);
+assert.deepEqual([ent.by, ent.fid], ['007', 'team-head_dept']);
+assert.equal(sheets['ເພື່ອນ']._data()[0][3], 'ຟອມ (1-4)'); assert.equal(sheets['ເພື່ອນ']._data()[0][4], 'ລະຫັດຟອມ');
 assert.equal(JSON.parse(ctx.doPost({ postData: { contents: '{bad' } }).body).ok, false);
 console.log('gas-smoke: all passed');
