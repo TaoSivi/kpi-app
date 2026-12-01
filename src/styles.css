@@ -450,3 +450,42 @@ label.f > span { font-weight: 700; color: var(--head); }
 .rate label > span { flex: 1; justify-content: flex-start; }
 
 .asglist { max-height: 340px; overflow-y: auto; border: 2px solid var(--line); border-radius: 14px; padding: 0 10px; }
+
+/* ---------- polish 2026-12: forms, tabs, lists, login ---------- */
+.auth { max-width: 480px; margin: 0 auto; }
+.fnote > span { min-width: 0; line-height: 1.55; }
+/* "% ທີ່ໄດ້" rows: one row of six quick picks; on desktop the input sits beside them */
+.quick { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.quick button { min-width: 0; min-height: 44px; padding: 0; }
+@media (min-width: 900px) {
+  .qrow { grid-template-columns: minmax(0, 1fr) 430px; }
+  .kin { flex-direction: row; align-items: center; gap: 14px; }
+  .kin .qlabel { display: none; }
+  .kin .quick { flex: 1; }
+}
+/* the sticky "send" bar takes less room on phones */
+@media (max-width: 640px) {
+  .fbar { flex-wrap: nowrap; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 22px; }
+  .fb-prog { min-width: 0; }
+  .fb-prog .t { font-size: 13px; line-height: 1.35; }
+  .fb-prog .bar { margin-top: 4px !important; }
+  .fbar > .btn { flex: 0 0 auto; min-height: 48px; padding: 6px 16px; max-width: none; }
+  .asglist { max-height: none; }
+}
+/* HR tabs wrap on wide screens instead of hiding behind a scrollbar */
+@media (min-width: 900px) { .tabs { flex-wrap: wrap; width: auto; border-radius: 26px; overflow: visible; } }
+.tabs { scrollbar-width: thin; }
+/* small buttons are pills, not circles */
+.btn.sm { min-width: 68px; }
+.frow { display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.frow:last-of-type { border-bottom: 0; }
+.frow .grow { flex: 1 1 260px; min-width: 0; }
+.frow .acts { display: flex; gap: 8px; flex: none; }
+/* link cards that open a page */
+a.card.go { position: relative; padding-right: 52px; display: block; }
+a.card.go::after { content: "›"; position: absolute; right: 20px; top: 50%; transform: translateY(-50%); font-size: 32px; line-height: 1; color: var(--pri); }
+a.card.go:hover::after { transform: translateY(-50%) translateX(3px); }
+.auth-brand { display: flex; align-items: center; gap: 12px; margin: 26px 0 14px; }
+.auth-brand .mark { width: 52px; height: 52px; border-radius: 17px; background: var(--pri); color: var(--lime); display: grid; place-items: center; box-shadow: 0 10px 22px -12px rgba(11,79,73,.8); }
+.auth-brand .mark svg.i { width: 28px; height: 28px; stroke-width: 2.1; }
+.auth-brand b { font-size: 20px; color: var(--head); }

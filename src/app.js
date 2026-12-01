@@ -172,13 +172,13 @@
         A.store.load().staff.map(s => `<div class="list-row" data-act="demoLogin" data-code="${esc(s.code)}"><div class="grow"><b>${esc(s.name)}</b>
           <div class="muted">${esc(s.pos)} · ${esc(s.dept)}${(s.roles || []).map(r => ' · ' + (ROLE_T[r] || r)).join('')}</div></div><span class="chip">${esc(s.code)}</span></div>`).join('') + `</div>`;
     }
-    return `<h1 style="margin-top:24px">ເຂົ້າລະບົບ</h1>
+    return `<div class="auth"><div class="auth-brand"><span class="mark">${ic('target')}</span><div><b>ປະເມີນ KPI</b><div class="muted small">ກຸ່ມບໍລິສັດ ລາວໃຕ້</div></div></div><h1>ເຂົ້າລະບົບ</h1>
     <form class="card" data-submit="login">
       <label class="f"><span>ລະຫັດພະນັກງານ</span><input id="lg-code" class="in" autocomplete="username" autocapitalize="characters" required></label>
       <label class="f"><span>PIN <span class="muted small">(ພະນັກງານທົ່ວໄປບໍ່ຕ້ອງໃສ່)</span></span><input id="lg-pin" class="in" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6"></label>
       <button class="btn pri block">ເຂົ້າລະບົບ ${ic('go')}</button>
       <p class="muted" style="margin-top:8px">ໃສ່ແຕ່ລະຫັດພະນັກງານກໍເຂົ້າໄດ້. ຖ້າມີ PIN ໃຫ້ໃສ່ PIN ນຳ. ລືມ PIN? ຕິດຕໍ່ HR</p></form>
-    ${demo}<button class="link" data-act="resetMode">ປ່ຽນການເຊື່ອມຕໍ່</button>`;
+    ${demo}<button class="link" data-act="resetMode">ປ່ຽນການເຊື່ອມຕໍ່</button></div>`;
   }
 
   // ---------- home ----------
@@ -358,8 +358,8 @@
       <h1>${esc(e.name)}</h1><div class="muted">${esc(e.pos)} · ${esc(e.dept)} · ກຸ່ມ ${esc(g.name)}</div></div>${done ? chip('ສົ່ງແລ້ວ ' + fdate(prev.at), 'ok') : ''}</div>`;
     if (done) h += `<div class="alert ok" style="margin:14px 0 0">ທ່ານສົ່ງຟອມນີ້ແລ້ວ. ຖ້າຕ້ອງແກ້ ໃຫ້ຕິດຕໍ່ HR.</div>`;
     else {
-      h += `<div class="fnote" style="margin-top:12px">${ic('target')} ໃສ່ <b>% ທີ່ໄດ້</b> (0–100) ຂອງແຕ່ລະຂໍ້. ກົດຕົວເລກສີດຳດ້ານລຸ່ມເພື່ອເລືອກໄວ. ເປົ້າໝາຍຂອງແຕ່ລະຂໍ້ສະແດງໃຫ້ເຫັນ.</div>`;
-      if (n >= 3) h += `<div class="fnote">${ic('shield')} ຊື່ຂອງທ່ານ ຈະບໍ່ສະແດງໃຫ້ຜູ້ຖືກປະເມີນ ຫຼື ຫົວໜ້າເຫັນ</div>`;
+      h += `<div class="fnote" style="margin-top:12px">${ic('target')} <span>ໃສ່ <b>% ທີ່ໄດ້</b> (0–100) ຂອງແຕ່ລະຂໍ້. ກົດຕົວເລກດ້ານລຸ່ມເພື່ອເລືອກໄວ. ເປົ້າໝາຍຂອງແຕ່ລະຂໍ້ສະແດງໃຫ້ເຫັນ.</span></div>`;
+      if (n >= 3) h += `<div class="fnote">${ic('shield')} <span>ຊື່ຂອງທ່ານ ຈະບໍ່ສະແດງໃຫ້ຜູ້ຖືກປະເມີນ ຫຼື ຫົວໜ້າເຫັນ</span></div>`;
       if (n === 1) h += `<div class="ftiles-h muted small">ຄະແນນທີ່ທ່ານໃຫ້ຕອນນີ້ · ດ້ານ II ມາຈາກຄະແນນທີ່ຄົນອື່ນໃຫ້</div><div id="live" class="ftiles"></div>`;
     }
     if (noForm) h += `<div class="alert" style="margin-top:12px">ກຸ່ມນີ້ຍັງບໍ່ໄດ້ເລືອກຟອມ. ໃຫ້ HR ເລືອກໃນ ໜ້າ HR › ຟອມ ກ່ອນ.</div>`;
@@ -724,9 +724,9 @@
   // ---------- ມອບໝາຍ: ຫົວໜ້າ → ພະນັກງານ → ຟອມ ----------
   function hrWork(mode) {
     if (!mode) return `<div class="alert info">ເລືອກວິທີມອບໝາຍ. ທັງສອງວິທີ: ເລືອກຄົນ → ຕິກຊື່ພະນັກງານ → ເລືອກຟອມ → ບັນທຶກ.</div>
-      <a class="card" href="#hr/work/head" style="display:block;text-decoration:none;color:inherit"><div class="card-h">${ic('target')}<h3>ຫົວໜ້າ ປະເມີນລູກນ້ອງ</h3></div>
+      <a class="card go" href="#hr/work/head"><div class="card-h">${ic('target')}<h3>ຫົວໜ້າ ປະເມີນລູກນ້ອງ</h3></div>
         <p class="muted small">ເລືອກຫົວໜ້າ → ຕິກພະນັກງານທີ່ຢູ່ໃຕ້ (ຜູ້ຖືກປະເມີນ) → ເລືອກຟອມ. ຫົວໜ້າຄົນນີ້ຈະຕັ້ງ KPI, ປະເມີນລວມ ແລະ ໃຫ້ຄະແນນຟອມຫົວໜ້າສາຍງານ ຂອງຄົນທີ່ຕິກ.</p></a>
-      <a class="card" href="#hr/work/raters" style="display:block;text-decoration:none;color:inherit"><div class="card-h">${ic('users')}<h3>ພະນັກງານ ມາປະເມີນຫົວໜ້າ</h3></div>
+      <a class="card go" href="#hr/work/raters"><div class="card-h">${ic('users')}<h3>ພະນັກງານ ມາປະເມີນຫົວໜ້າ</h3></div>
         <p class="muted small">ເລືອກຫົວໜ້າ (ຜູ້ຖືກປະເມີນ) → ຕິກພະນັກງານທີ່ຈະໃຫ້ຄະແນນລາວ → ເລືອກຟອມ (ລູກນ້ອງປະເມີນຫົວໜ້າ ຫຼື ເພື່ອນ). ຕ້ອງມີຮອບທີ່ເປີດຢູ່.</p></a>
       <p class="muted small">ຢາກແກ້ລະອຽດລາຍຄົນ ຫຼື ແບ່ງເພື່ອນອັດຕະໂນມັດ ໄປແຖບ <a href="#hr/peers">ໃຜປະເມີນໃຜ</a>.</p>`;
     if (!['head', 'raters'].includes(mode)) return notFound();
@@ -830,9 +830,9 @@
     h += `<div class="card"><div class="card-h">${ic('file')}<h3>ຄັງຟອມ (${C.forms.length})</h3></div>`
       + C.forms.map(f => {
         const u = formUsers(f.id);
-        return `<div class="list-row"><div class="grow"><b>${esc(f.name)}</b><div class="muted small">${esc(FORM_KINDS[f.kind])} · ${f.items.length} ຂໍ້ · ນ້ຳໜັກລວມ ${wsumOf(f.items)}</div>
+        return `<div class="frow"><div class="grow"><b>${esc(f.name)}</b><div class="muted small">${esc(FORM_KINDS[f.kind])} · ${f.items.length} ຂໍ້ · ນ້ຳໜັກລວມ ${wsumOf(f.items)}</div>
           <div style="margin-top:4px">${u.length ? u.map(x => chip(x, 'teal')).join(' ') : chip('ບໍ່ມີກຸ່ມໃດໃຊ້', 'grey')}</div></div>
-          <a class="btn sm" href="#hr/forms/${esc(f.id)}">ແກ້</a> <button class="btn sm" data-act="formDel" data-id="${esc(f.id)}" ${locked ? 'disabled' : ''}>ລຶບ</button></div>`;
+          <span class="acts"><a class="btn sm" href="#hr/forms/${esc(f.id)}">ແກ້</a> <button class="btn sm bad" data-act="formDel" data-id="${esc(f.id)}" ${locked ? 'disabled' : ''}>ລຶບ</button></span></div>`;
       }).join('')
       + `<div class="btns"><label class="btn pri" ${locked ? 'style="opacity:.5;pointer-events:none"' : ''}>${ic('down')} ເພີ່ມຟອມຈາກໄຟລ໌ Excel<input type="file" id="f-xlsx" accept=".xlsx" hidden></label>
         <a class="btn" href="#hr/forms/new">+ ເພີ່ມຟອມເປົ່າ</a></div></div>`;
