@@ -85,26 +85,31 @@ ok(HR('peerSet', { emp: 'S01', peers: ['V01', 'A01'] }));
 ok(HR('peerSet', { emp: 'HS1', peers: ['X01'] }));
 
 // --- answers ---
-const f1S01 = { i: [90, 80], iii: [4, 4, 4, 4, 4, 4], iv: [5, 5, 5], str: 'ຂະຫຍັນ', imp: '', cmt: '' };
+const pc = (n, p) => Array(n).fill(p);
+const f1S01 = { i: [90, 80], iii: pc(5, 80), iv: pc(3, 100), sac: 100, str: 'ຂະຫຍັນ', imp: '', cmt: '' };
 bad(HS1('answerSubmit', { form: 1, emp: 'S01', ans: f1S01 }), /ປະເມີນ/);   // round still setup
 bad(S01('roundStatus', { id: 'R2026', status: 'eval' }), /ສິດ/);
 ok(HR('peerCountSet', { n: 0 }));                         // peers in this test are hand-picked
 ok(HR('roundStatus', { id: 'R2026', status: 'eval' }));
 bad(HS1('answerSubmit', { form: 1, emp: 'S02', ans: f1S01 }), /KPI/);       // S02 KPI not approved
-bad(HS1('answerSubmit', { form: 1, emp: 'S01', ans: Object.assign({}, f1S01, { iii: [4, 4] }) }));
+bad(HS1('answerSubmit', { form: 1, emp: 'S01', ans: Object.assign({}, f1S01, { iii: [80, 80] }) }));
 bad(HS1('answerSubmit', { form: 1, emp: 'S01', ans: Object.assign({}, f1S01, { i: [101, 80] }) }));
+bad(HS1('answerSubmit', { form: 1, emp: 'S01', ans: Object.assign({}, f1S01, { sac: undefined }) }));   // sacrifice % is required
+bad(HS1('answerSubmit', { form: 1, emp: 'S01', ans: Object.assign({}, f1S01, { iii: pc(5, 120) }) }));
 ok(HS1('answerSubmit', { form: 1, emp: 'S01', ans: f1S01 }));
 bad(HS1('answerSubmit', { form: 1, emp: 'S01', ans: f1S01 }), /ແລ້ວ/);       // double submit
 assert.equal(store.raw().answers.filter(a => a.form === 1 && a.emp === 'S01').length, 1);
-ok(HS1('answerSubmit', { form: 2, emp: 'S01', ans: { q: [4, 4, 4, 4, 4], s: [5, 5] } }));
-bad(S02('answerSubmit', { form: 3, emp: 'S01', ans: { q: fives(5) } }), /ສິດ/);  // not assigned
-ok(V01('answerSubmit', { form: 3, emp: 'S01', ans: { q: [3, 3, 3, 3, 3] } }));
-bad(S01('answerSubmit', { form: 4, emp: 'HS1', ans: { q: [3, 3, 3] } }));     // wrong length
-ok(S01('answerSubmit', { form: 4, emp: 'HS1', ans: { q: [3, 3, 3, 3, 3, 3] } }));
-bad(HS1('answerSubmit', { form: 4, emp: 'S03', ans: { q: fives(6) } }), /ສິດ/); // S03 is not HS1's supervisor
+ok(HS1('answerSubmit', { form: 2, emp: 'S01', ans: { v: pc(8, 80) } }));
+assert.equal(store.raw().answers.find(a => a.form === 2 && a.emp === 'S01').ans.f, 'sup-spec');   // the group's chosen form is recorded with its weights
+assert.equal(store.raw().answers.find(a => a.form === 2 && a.emp === 'S01').ans.w.length, 8);
+bad(S02('answerSubmit', { form: 3, emp: 'S01', ans: { v: pc(6, 100) } }), /ສິດ/);  // not assigned
+ok(V01('answerSubmit', { form: 3, emp: 'S01', ans: { v: pc(6, 60) } }));
+bad(S01('answerSubmit', { form: 4, emp: 'HS1', ans: { v: [60, 60, 60] } }));     // wrong length
+ok(S01('answerSubmit', { form: 4, emp: 'HS1', ans: { v: pc(7, 60) } }));
+bad(HS1('answerSubmit', { form: 4, emp: 'S03', ans: { v: pc(7, 100) } }), /ສິດ/); // S03 is not HS1's supervisor
 // HEAD_SEC HS1: sup HD2 fills f1/f2
-ok(HD2('answerSubmit', { form: 1, emp: 'HS1', ans: { i: [100], iii: fives(6), iv: fives(3) } }));
-ok(HD2('answerSubmit', { form: 2, emp: 'HS1', ans: { q: fives(6), s: fives(2) } }));
+ok(HD2('answerSubmit', { form: 1, emp: 'HS1', ans: { i: [100], iii: pc(6, 100), iv: pc(3, 100), sac: 100 } }));
+ok(HD2('answerSubmit', { form: 2, emp: 'HS1', ans: { v: pc(8, 100) } }));
 
 // anonymity: S01 never receives others' f3/f4 rows
 {

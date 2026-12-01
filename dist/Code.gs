@@ -1,53 +1,234 @@
 /* ===== scoring.js ===== */
-// ສູດຄິດໄລ່ KPI ຕາມຄູ່ມື ຂໍ້ 13–14. ໃຊ້ຮ່ວມກັນ: Apps Script, browser, node tests.
-const III_STD = ['ວິໄນ ເວລາເຮັດວຽກ', 'ການປະຕິບັດຕາມລະບຽບ ແລະ ຄຳສັ່ງພາຍໃນ', 'ການປະຕິບັດຕາມຂັ້ນຕອນ ແລະ ມາດຕະຖານວຽກ',
-  'ຄວາມຊື່ສັດ ແລະ ຈັນຍາບັນ', 'ຮັກສາຄວາມລັບທຸລະກິດ-ຄູ່ຮ່ວມມື', 'ການເປັນແບບຢ່າງ, ການເຂົ້າຮ່ວມກິດຈະກຳ ແລະ ສົ່ງເສີມວັດທະນະທຳອົງກອນ'];
-const IV_STD = ['ການສ້າງ ແລະ ຮັກສາສາຍພົວພັນກັບພາກລັດ', 'ການຕິດຕາມ ແລະ ວິເຄາະສະພາບເສດຖະກິດ-ການເມືອງ', 'ຄວາມຮັບຜິດຊອບຕໍ່ສັງຄົມ'];
+// ສູດຄິດໄລ່ KPI ຕາມຄູ່ມື ຂໍ້ 13–14 ແລະ ຟອມ KPI 2026. ໃຊ້ຮ່ວມກັນ: Apps Script, browser, node tests.
+// ທຸກຟອມ = ລາຍການ {t: ຫົວຂໍ້, u: ຫົວໜ່ວຍ, tg: ເປົ້າໝາຍ, w: ນ້ຳໜັກ}. ຜູ້ປະເມີນໃສ່ "% ທີ່ໄດ້" (0–100) ແຕ່ລະຂໍ້; ຄະແນນ = Σ(% × ນ້ຳໜັກ) / Σ ນ້ຳໜັກ.
 const LEAD = 'ພາວະຄວາມເປັນຜູ້ນຳ';
 const SPLIT_HEAD = { sup: 50, sub: 30, peer: 10, sac: 10 };
 const SPLIT_STD = { sup: 80, sub: 0, peer: 10, sac: 10 };
 
+// ຄັງຟອມ: ໂຫຼດຈາກໄຟລ໌ KPI 2026 (HR ເພີ່ມ/ລຶບ/ແກ້ໄດ້ໃນ ໜ້າ HR › ຟອມ). kind: sup = ຫົວໜ້າສາຍງານປະເມີນ, peer = ເພື່ອນ, team = ລູກນ້ອງປະເມີນຫົວໜ້າ
+const DEFAULT_FORMS = [
+  { id: "sup-spec", name: "ຫົວໜ້າສາຍງານປະເມີນພາວະຜູ້ນຳ — ວິຊາການ", kind: "sup", items: [
+    { t: "ຄວາມຄິດລິເລີ່ມ & ອາສາ: ອາສາຮັບວຽກ, ສະເໜີໄອເດຍ ແລະ ລົງມືກ່ອນຖືກສັ່ງ", u: "%", tg: "≥ 80%", w: 18 },
+    { t: "ການວາງແຜນ & ຈັດລຳດັບຄວາມສຳຄັນ: ວາງແຜນວຽກ, ຈັດລຳດັບກ່ອນ-ຫຼັງ ແລະ ບໍລິຫານເວລາໄດ້ດີ", u: "%", tg: "≥ 80%", w: 14 },
+    { t: "ຄວາມໜ້າເຊື່ອຖື & ຮັບຜິດຊອບ: ຮັບຜິດຊອບໜ້າວຽກ ໃຫ້ສຳເລັດ ໂດຍບໍ່ຕ້ອງຄວບຄຸມໃກ້ຊິດ", u: "%", tg: "≥ 80%", w: 14 },
+    { t: "ການຮ່ວມມື & ຊ່ວຍເຫຼືອທີມ: ຊ່ວຍ, ສອນ ແລະ ເປັນທີ່ເພິ່ງພາ ຂອງເພື່ອນຮ່ວມງານ", u: "%", tg: "≥ 80%", w: 14 },
+    { t: "ຈັນຍາບັນ & ເປັນແບບຢ່າງ: ຊື່ສັດ, ໂປ່ງໃສ ແລະ ວາງຕົວເປັນຕົວຢ່າງ", u: "%", tg: "≥ 80%", w: 12 },
+    { t: "ການແກ້ບັນຫາ & ຄິດເປັນລະບົບ: ວິເຄາະ ແລະ ແກ້ບັນຫາ ດ້ວຍເຫດຜົນ", u: "%", tg: "≥ 80%", w: 12 },
+    { t: "ຄວາມກະຕືລືລົ້ນຮຽນຮູ້ & ພັດທະນາຕົນ: ຮຽນຮູ້ໄວ, ຮັບ Feedback ແລະ ພັດທະນາຕົນ (ລວມ AI)", u: "%", tg: "≥ 80%", w: 10 },
+    { t: "ການປັບຕົວ & ຮັບມືການປ່ຽນແປງ: ຢືດຢຸ່ນ, ບໍ່ຍ່ອທໍ້ ຕໍ່ວຽກຍາກ ຫຼື ການປ່ຽນແປງ", u: "%", tg: "≥ 80%", w: 6 }
+  ] },
+  { id: "sup-senior", name: "ຫົວໜ້າສາຍງານປະເມີນພາວະຜູ້ນຳ — ວິຊາການຂັ້ນສູງ", kind: "sup", items: [
+    { t: "ຄວາມຄິດລິເລີ່ມ & ອາສາ: ອາສາຮັບວຽກ, ສະເໜີໄອເດຍ ແລະ ລົງມືກ່ອນຖືກສັ່ງ", u: "%", tg: "≥ 80%", w: 18 },
+    { t: "ການແກ້ບັນຫາ & ຄິດເປັນລະບົບ: ວິເຄາະ ແລະ ແກ້ບັນຫາ ດ້ວຍເຫດຜົນ", u: "%", tg: "≥ 80%", w: 14 },
+    { t: "ຄວາມໜ້າເຊື່ອຖື & ຮັບຜິດຊອບ: ຮັບຜິດຊອບໜ້າວຽກ ໃຫ້ສຳເລັດ ໂດຍບໍ່ຕ້ອງຄວບຄຸມໃກ້ຊິດ", u: "%", tg: "≥ 80%", w: 14 },
+    { t: "ການຮ່ວມມື & ຊ່ວຍເຫຼືອທີມ: ຊ່ວຍ, ສອນ ແລະ ເປັນທີ່ເພິ່ງພາ ຂອງເພື່ອນຮ່ວມງານ", u: "%", tg: "≥ 80%", w: 14 },
+    { t: "ຈັນຍາບັນ & ເປັນແບບຢ່າງ: ຊື່ສັດ, ໂປ່ງໃສ ແລະ ວາງຕົວເປັນຕົວຢ່າງ", u: "%", tg: "≥ 80%", w: 12 },
+    { t: "ການສື່ສານ & ໂນ້ມນ້າວ: ນຳສະເໜີ, ອະທິບາຍ ແລະ ໂນ້ມນ້າວ ໄດ້ຊັດເຈນ", u: "%", tg: "≥ 80%", w: 12 },
+    { t: "ຄວາມກະຕືລືລົ້ນຮຽນຮູ້ & ພັດທະນາຕົນ: ຮຽນຮູ້ໄວ, ຮັບ Feedback ແລະ ພັດທະນາຕົນ (ລວມ AI)", u: "%", tg: "≥ 80%", w: 10 },
+    { t: "ການປັບຕົວ & ຮັບມືການປ່ຽນແປງ: ຢືດຢຸ່ນ, ບໍ່ຫຍໍ້ທໍ້ ຕໍ່ວຽກຍາກ ຫຼື ການປ່ຽນແປງ", u: "%", tg: "≥ 80%", w: 6 }
+  ] },
+  { id: "sup-service", name: "ຫົວໜ້າສາຍງານປະເມີນພາວະຜູ້ນຳ — ບໍລິການ ແລະ ສະໜັບສະໜູນ", kind: "sup", items: [
+    { t: "ຄວາມຮັບຜິດຊອບຕໍ່ໜ້າວຽກ: ຮັບຜິດຊອບໜ້າວຽກຂອງຕົນ ໃຫ້ສຳເລັດຄົບຖ້ວນ ແລະ ທັນເວລາ", u: "%", tg: "≥ 80%", w: 18 },
+    { t: "ຄຸນນະພາບ & ຄວາມຖືກຕ້ອງ: ເຮັດວຽກ ຖືກຕ້ອງ, ຄົບຖ້ວນ, ຂໍ້ຜິດພາດໜ້ອຍ", u: "%", tg: "≥ 80%", w: 14 },
+    { t: "ການເຮັດວຽກເປັນທີມ: ຮ່ວມມື, ຊ່ວຍເຫຼືອ ແລະ ແບ່ງປັນກັບເພື່ອນຮ່ວມງານ", u: "%", tg: "≥ 80%", w: 14 },
+    { t: "ຄວາມຕັ້ງໃຈ & ຄວາມກະຕືລືລົ້ນ: ຕັ້ງໃຈ, ອາສາຮັບວຽກ ແລະ ແກ້ບັນຫາດ້ວຍຕົນເອງ", u: "%", tg: "≥ 80%", w: 14 },
+    { t: "ຈັນຍາບັນ & ຄວາມຊື່ສັດ: ຊື່ສັດ, ໂປ່ງໃສ ແລະ ຮັກສາຄວາມລັບ", u: "%", tg: "≥ 80%", w: 12 },
+    { t: "ການຮຽນຮູ້ & ພັດທະນາຕົນເອງ: ຮຽນຮູ້ສິ່ງໃໝ່ ແລະ ພັດທະນາທັກສະ (ລວມທັງ AI)", u: "%", tg: "≥ 80%", w: 12 },
+    { t: "ຄວາມກະຕືລືລົ້ນຮຽນຮູ້ & ພັດທະນາຕົນ: ຮຽນຮູ້ໄວ, ຮັບ Feedback ແລະ ພັດທະນາຕົນ (ລວມ AI)", u: "%", tg: "≥ 80%", w: 10 },
+    { t: "ການປັບຕົວ: ຢືດຢຸ່ນ, ຮັບມືວຽກຮີບດ່ວນ ແລະ ການປ່ຽນແປງ", u: "%", tg: "≥ 80%", w: 6 }
+  ] },
+  { id: "sup-head_sec", name: "ຫົວໜ້າສາຍງານປະເມີນພາວະຜູ້ນຳ — ຫົວໜ້າຂະແໜງ", kind: "sup", items: [
+    { t: "ວິໄສທັດ & ວາງແຜນໜ້າວຽກ: ຜັນຂະຫຍາຍແຜນພະແນກ ເປັນແຜນປະຕິບັດຂອງຂະແໜງ ທີ່ວັດໄດ້", u: "%", tg: "≥ 80%", w: 18 },
+    { t: "ການຕັດສິນໃຈ: ຕັດສິນໃຈໃນສະພາບກົດດັນ/ຂໍ້ມູນບໍ່ຄົບ ແລະ ຮັບຜິດຊອບຜົນ", u: "%", tg: "≥ 80%", w: 14 },
+    { t: "ນຳພາ & ພັດທະນາທີມ: ຊີ້ນຳ, ສອນງານ ແລະ ພັດທະນາພະນັກງານໃນຂະແໜງ", u: "%", tg: "≥ 80%", w: 14 },
+    { t: "ຄວາມຮັບຜິດຊອບ & ຜົນງານ: ຮັບຜິດຊອບເປົ້າໝາຍ ແລະ ຜົນງານ ຂອງຂະແໜງ", u: "%", tg: "≥ 80%", w: 14 },
+    { t: "ຈັນຍາບັນ & ຄວາມໂປ່ງໃສ: ຊື່ສັດ, ກວດສອບໄດ້, ຫຼີກລ້ຽງພຶດຕິກຳສະແຫວງຫາຜົນປະໂຫຍດສ່ວນຕົວ ທີ່ກະທົບຕໍ່ບໍລິສັດ", u: "%", tg: "≥ 80%", w: 12 },
+    { t: "ການສື່ສານ & ປະສານງານ: ສື່ສານຊັດເຈນ, ປະສານທີມ ແລະ ຂະແໜງກ່ຽວຂ້ອງ", u: "%", tg: "≥ 80%", w: 12 },
+    { t: "ປັບຕົວ & ຮັບມືການປ່ຽນແປງ: ຢືດຢຸ່ນ, ຮັບມືວຽກຮີບດ່ວນ ແລະ ການປ່ຽນແປງ", u: "%", tg: "≥ 80%", w: 10 },
+    { t: "ຄວບຄຸມຄຸນນະພາບ & ຄວາມສ່ຽງ: ຄວບຄຸມຄຸນນະພາບໜ້າວຽກ ແລະ ເຝົ້າລະວັງຄວາມສ່ຽງໃນຂະແໜງ", u: "%", tg: "≥ 80%", w: 6 }
+  ] },
+  { id: "sup-head_dept", name: "ຫົວໜ້າສາຍງານປະເມີນພາວະຜູ້ນຳ — ຫົວໜ້າ/ຮອງພະແນກ", kind: "sup", items: [
+    { t: "ວິໄສທັດ & ຄິດຍຸດທະສາດ: ວາງທິດ, ຜັນຂະຫຍາຍແຜນຝ່າຍ ລົງສູ່ພະແນກ ເປັນຜົນທີ່ວັດໄດ້", u: "%", tg: "≥ 80%", w: 18 },
+    { t: "ການຕັດສິນໃຈ: ຕັດສິນໃຈໃນສະພາບກົດດັນ/ຂໍ້ມູນບໍ່ຄົບ ແລະ ຮັບຜິດຊອບຜົນ", u: "%", tg: "≥ 80%", w: 14 },
+    { t: "ນຳພາ & ພັດທະນາທີມ: ສ້າງທີມ, ແຜນການສ້າງຜູ້ສືບທອດ, ຮັກສາຄົນເກັ່ງ", u: "%", tg: "≥ 80%", w: 14 },
+    { t: "ຄວາມຮັບຜິດຊອບ & ຜົນງານ: ຮັບຜິດຊອບເປົ້າໝາຍ ແລະ ຜົນງານ ຂອງພະແນກ", u: "%", tg: "≥ 80%", w: 14 },
+    { t: "ຈັນຍາບັນ & ຄວາມໂປ່ງໃສ: ຊື່ສັດ, ກວດສອບໄດ້, ຫຼີກລ້ຽງພຶດຕິກຳສະແຫວງຫາຜົນປະໂຫຍດສ່ວນຕົວ ທີ່ກະທົບຕໍ່ບໍລິສັດ", u: "%", tg: "≥ 80%", w: 12 },
+    { t: "ອິດທິພົນ & ການເຈລະຈາ: ປະສານ ແລະ ເຈລະຈາລະດັບປະຕິບັດ, ໂນ້ມນ້າວທີມ ແລະ ພະແນກກ່ຽວຂ້ອງ", u: "%", tg: "≥ 80%", w: 12 },
+    { t: "ປັບຕົວ & ຂ້າມວັດທະນະທຳ: ເຮັດວຽກຫຼາຍສັນຊາດ, ຮັບມືການປ່ຽນແປງ", u: "%", tg: "≥ 80%", w: 10 },
+    { t: "ບໍລິຫານຄວາມສ່ຽງ: ຄາດຄະເນ ແລະ ຮັບມືຄວາມສ່ຽງ ລະດັບໜ້າວຽກ/ພະແນກ ລ່ວງໜ້າ", u: "%", tg: "≥ 80%", w: 6 }
+  ] },
+  { id: "peer-std", name: "ເພື່ອນຮ່ວມງານປະເມີນ (ທົ່ວໄປ)", kind: "peer", items: [
+    { t: "ການຮ່ວມມືຂ້າມຝ່າຍ: ຮ່ວມມື, ສະໜັບສະໜູນ ແລະ ປະສານງານກັບຝ່າຍອື່ນ ຢ່າງດີ", u: "%", tg: "≥ 80%", w: 20 },
+    { t: "ການສື່ສານ ແລະ ແບ່ງປັນຂໍ້ມູນ: ສື່ສານຊັດເຈນ, ໃຫ້ຂໍ້ມູນທັນເວລາ, ບໍ່ປິດບັງ", u: "%", tg: "≥ 80%", w: 20 },
+    { t: "ຄວາມເປັນມືອາຊີບ ແລະ ໜ້າເຊື່ອຖື: ຮັກສາຄຳໝັ້ນສັນຍາ, ໜ້າໄວ້ວາງໃຈ ໃນການເຮັດວຽກຮ່ວມ", u: "%", tg: "≥ 80%", w: 15 },
+    { t: "ການແກ້ໄຂຄວາມຂັດແຍ້ງ ຢ່າງສ້າງສັນ: ຈັດການຄວາມເຫັນຕ່າງ ດ້ວຍເຫດຜົນ, ບໍ່ໃຊ້ອາລົມ", u: "%", tg: "≥ 80%", w: 15 },
+    { t: "ການເຄົາລົບ ແລະ ມາລະຍາດ: ໃຫ້ກຽດເພື່ອນຮ່ວມງານ, ຮັບຟັງຄວາມເຫັນຜູ້ອື່ນ", u: "%", tg: "≥ 80%", w: 15 },
+    { t: "ການເປັນແບບຢ່າງ ໃນອົງກອນ: ເປັນຕົວຢ່າງດ້ານຈັນຍາບັນ ແລະ ວັດທະນະທຳອົງກອນ", u: "%", tg: "≥ 80%", w: 15 }
+  ] },
+  { id: "peer-headdept", name: "ເພື່ອນຮ່ວມງານປະເມີນ — ຫົວໜ້າ/ຮອງພະແນກ", kind: "peer", items: [
+    { t: "ການຮ່ວມມືຂ້າມຝ່າຍ (Collaboration): ຮ່ວມມື, ສະໜັບສະໜູນ ແລະ ປະສານງານກັບຝ່າຍອື່ນ ຢ່າງດີ", u: "%", tg: "≥ 80%", w: 20 },
+    { t: "ການສື່ສານ ແລະ ແບ່ງປັນຂໍ້ມູນ: ສື່ສານຊັດເຈນ, ໃຫ້ຂໍ້ມູນທັນເວລາ, ບໍ່ປິດບັງ", u: "%", tg: "≥ 80%", w: 20 },
+    { t: "ຄວາມເປັນມືອາຊີບ ແລະ ໜ້າເຊື່ອຖື: ຮັກສາຄຳໝັ້ນສັນຍາ, ໜ້າໄວ້ວາງໃຈ ໃນການເຮັດວຽກຮ່ວມ", u: "%", tg: "≥ 80%", w: 15 },
+    { t: "ການແກ້ໄຂຄວາມຂັດແຍ້ງ ຢ່າງສ້າງສັນ: ຈັດການຄວາມເຫັນຕ່າງ ດ້ວຍເຫດຜົນ, ບໍ່ໃຊ້ອາລົມ", u: "%", tg: "≥ 80%", w: 15 },
+    { t: "ການເຄົາລົບ ແລະ ມາລະຍາດ: ໃຫ້ກຽດເພື່ອນຮ່ວມງານ, ຮັບຟັງຄວາມເຫັນຜູ້ອື່ນ", u: "%", tg: "≥ 80%", w: 15 },
+    { t: "ການເປັນແບບຢ່າງ ໃນອົງກອນ: ເປັນຕົວຢ່າງດ້ານຈັນຍາບັນ ແລະ ວັດທະນະທຳອົງກອນ", u: "%", tg: "≥ 80%", w: 15 }
+  ] },
+  { id: "team-head", name: "ທີມໃຕ້ບັງຄັບບັນຊາປະເມີນຫົວໜ້າ", kind: "team", items: [
+    { t: "ວິໄສທັດ ແລະ ການວາງທິດທາງ: ກຳນົດເປົ້າໝາຍທີ່ຊັດເຈນ, ສື່ສານທິດທາງໃຫ້ທີມເຂົ້າໃຈ, ຄິດລ່ວງໜ້າ ບໍ່ພຽງແກ້ບັນຫາສະເພາະໜ້າ", u: "%", tg: "≥ 80%", w: 15 },
+    { t: "ການຕັດສິນໃຈ: ຕັດສິນໃຈຢູ່ບົນຂໍ້ມູນ, ກ້າຕັດສິນໃຈໃນເວລາຈຳກັດ, ຮັບຜິດຊອບຜົນ", u: "%", tg: "≥ 80%", w: 15 },
+    { t: "ການພັດທະນາ ແລະ ໃຫ້ອຳນາດລູກນ້ອງ: ໂຄ້ຊ/ສອນວຽກ, ມອບໝາຍວຽກເປັນ, ສ້າງຄົນຮຸ່ນຕໍ່ໄປ", u: "%", tg: "≥ 80%", w: 15 },
+    { t: "ການສື່ສານ ແລະ ໂນ້ມນ້າວ: ຟັງເປັນ, ອະທິບາຍຊັດເຈນ, ໃຫ້ Feedback ຢ່າງສ້າງສັນ", u: "%", tg: "≥ 80%", w: 15 },
+    { t: "ຈັນຍາບັນ & ຄວາມໂປ່ງໃສ: ໂປ່ງໃສ, ຮັກສາຄຳໝັ້ນສັນຍາ, ເປັນແບບຢ່າງ, ບໍ່ໃຊ້ອຳນາດເພື່ອຕົນ", u: "%", tg: "≥ 80%", w: 15 },
+    { t: "ການບໍລິຫານທີມ ແລະ ຄວາມຂັດແຍ້ງ: ສ້າງທີມສາມັກຄີ, ຈັດການຄວາມຂັດແຍ້ງໄດ້", u: "%", tg: "≥ 80%", w: 15 },
+    { t: "ການປັບຕົວ ແລະ ຮັບມືການປ່ຽນແປງ: ຢືດຢຸ່ນ, ນຳພາທີມຜ່ານການປ່ຽນແປງ, ຮຽນຮູ້ສິ່ງໃໝ່", u: "%", tg: "≥ 80%", w: 10 }
+  ] }
+];
+
 const DEFAULT_CONFIG = {
   orgName: 'ກຸ່ມບໍລິສັດ ລາວໃຕ້ ການຄ້າ ແລະ ການລົງທຶນ ຈຳກັດ',
   peerCount: 4,   // ແຕ່ລະຄົນຖືກເພື່ອນປະເມີນຈັກຄົນ (0 = ບໍ່ແບ່ງອັດຕະໂນມັດ)
+  forms: DEFAULT_FORMS,
   groups: {
-    HEAD_DEPT: { name: 'ຫົວໜ້າ/ຮອງພະແນກ', w: [60, 20, 15, 5], split: SPLIT_HEAD, iiName: LEAD, q2: 'lead', iii: III_STD, iv: IV_STD },
-    HEAD_SEC: { name: 'ຫົວໜ້າຂະແໜງ', w: [65, 15, 15, 5], split: SPLIT_HEAD, iiName: LEAD, q2: 'lead', iii: III_STD, iv: IV_STD },
-    SENIOR: { name: 'ວິຊາການຂັ້ນສູງ', w: [70, 12, 15, 3], split: SPLIT_STD, iiName: LEAD, q2: 'lead', iii: III_STD, iv: IV_STD },
-    SPEC: { name: 'ວິຊາການ', w: [75, 7, 15, 3], split: SPLIT_STD, iiName: LEAD, q2: 'staff', iii: III_STD, iv: IV_STD },
+    HEAD_DEPT: {
+      name: "ຫົວໜ້າ/ຮອງພະແນກ", w: [60, 20, 15, 5], split: SPLIT_HEAD, iiName: LEAD,
+      fs: {"sup": "sup-head_dept", "peer": "peer-headdept", "team": "team-head"},
+      iii: [
+        { t: "ການປະຕິບັດ ລະບຽບ ໂມງເວລາ ໂມງເຂົ້າການ ອີງຕາມ ບົດລາຍງານຂອງຝ່າຍ HR", u: "%", tg: "≥ 90%", w: 4 },
+        { t: "ຄວາມທັນເວລາ ແລະ ຄົບຖ້ວນ ຂອງລາຍງານ (ເດືອນ/ໄຕມາດ/ປີ)", u: "%", tg: "≥ 95%", w: 3 },
+        { t: "ການປະຕິບັດຕາມລະບຽບ ແລະ ຄຳສັ່ງພາຍໃນ", u: "%", tg: "≥ 95%", w: 2 },
+        { t: "ການປະຕິບັດຕາມຂັ້ນຕອນ ແລະ ມາດຕະຖານວຽກ", u: "%", tg: "≥ 95%", w: 2 },
+        { t: "ຄວາມຊື່ສັດ ແລະ ຈັນຍາບັນ ແລະ ຮັກສາຄວາມລັບທຸລະກິດ-ຄູ່ຮ່ວມມື", u: "ກໍລະນີ", tg: "0 ກໍລະນີ", w: 2 },
+        { t: "ການເປັນແບບຢ່າງ, ການເຂົ້າຮ່ວມກິດຈະກຳ ແລະ ສົ່ງເສີມວັດທະນະທຳອົງກອນ", u: "%", tg: "≥ 70%", w: 2 }
+      ],
+      iv: [
+        { t: "ຕິດຕາມ ແລະ ວິເຄາະສະພາບການເຄື່ອນໄຫວດ້ານເສດຖະກິດ-ການເມືອງ ພາຍໃນປະເທດຂອງຕົນ - ອາຊຽນ ແລະ ລະດັບສາກົນ.", u: "%", tg: "≥ 80%", w: 3 },
+        { t: "ການສ້າງ & ຮັກສາສາຍພົວພັນກັບພາກລັດ ແລະ ຄູ່ຮ່ວມທຸລະກິດ ຢ່າງຕໍ່ເນື່ອງ", u: "%", tg: "≥ 80%", w: 1 },
+        { t: "ຄວາມຮັບຜິດຊອບຕໍ່ສັງຄົມ", u: "%", tg: "≥ 80%", w: 1 }
+      ]
+    },
+    HEAD_SEC: {
+      name: "ຫົວໜ້າຂະແໜງ", w: [65, 15, 15, 5], split: SPLIT_HEAD, iiName: LEAD,
+      fs: {"sup": "sup-head_sec", "peer": "peer-std", "team": "team-head"},
+      iii: [
+        { t: "ການປະຕິບັດ ລະບຽບ ໂມງເວລາ ໂມງເຂົ້າການ ອີງຕາມ ບົດລາຍງານຂອງຝ່າຍ HR", u: "%", tg: "≥ 90%", w: 4 },
+        { t: "ຄວາມທັນເວລາ ແລະ ຄົບຖ້ວນ ຂອງລາຍງານ (ເດືອນ/ໄຕມາດ/ປີ)", u: "%", tg: "≥ 95%", w: 3 },
+        { t: "ການປະຕິບັດຕາມລະບຽບ ແລະ ຄຳສັ່ງພາຍໃນ", u: "%", tg: "≥ 95%", w: 2 },
+        { t: "ການປະຕິບັດຕາມຂັ້ນຕອນ ແລະ ມາດຕະຖານວຽກ", u: "%", tg: "≥ 95%", w: 2 },
+        { t: "ຄວາມຊື່ສັດ ແລະ ຈັນຍາບັນ ແລະ ຮັກສາຄວາມລັບທຸລະກິດ-ຄູ່ຮ່ວມມື", u: "ກໍລະນີ", tg: "0 ກໍລະນີ", w: 2 },
+        { t: "ການເປັນແບບຢ່າງ, ການເຂົ້າຮ່ວມກິດຈະກຳ ແລະ ສົ່ງເສີມວັດທະນະທຳອົງກອນ", u: "%", tg: "≥ 70%", w: 2 }
+      ],
+      iv: [
+        { t: "ຕິດຕາມ ແລະ ວິເຄາະສະພາບການເຄື່ອນໄຫວດ້ານເສດຖະກິດ-ການເມືອງ ພາຍໃນປະເທດຂອງຕົນ - ອາຊຽນ ແລະ ລະດັບສາກົນ.", u: "%", tg: "≥ 80%", w: 3 },
+        { t: "ການສ້າງ & ຮັກສາສາຍພົວພັນກັບພາກລັດ ແລະ ຄູ່ຮ່ວມທຸລະກິດ ຢ່າງຕໍ່ເນື່ອງ", u: "%", tg: "≥ 80%", w: 1 },
+        { t: "ຄວາມຮັບຜິດຊອບຕໍ່ສັງຄົມ", u: "%", tg: "≥ 80%", w: 1 }
+      ]
+    },
+    SENIOR: {
+      name: "ວິຊາການຂັ້ນສູງ", w: [70, 12, 15, 3], split: SPLIT_STD, iiName: LEAD,
+      fs: {"sup": "sup-senior", "peer": "peer-std"},
+      iii: [
+        { t: "ການປະຕິບັດ ລະບຽບ ໂມງເວລາ ໂມງເຂົ້າການ ອີງຕາມ ບົດລາຍງານຂອງຝ່າຍ HR", u: "%", tg: "≥ 90%", w: 4 },
+        { t: "ຄວາມທັນເວລາ ແລະ ຄົບຖ້ວນ ຂອງລາຍງານ (ເດືອນ/ໄຕມາດ/ປີ)", u: "%", tg: "≥ 95%", w: 3 },
+        { t: "ການປະຕິບັດຕາມລະບຽບ ແລະ ຄຳສັ່ງພາຍໃນ", u: "%", tg: "≥ 95%", w: 2 },
+        { t: "ການປະຕິບັດຕາມຂັ້ນຕອນ ແລະ ມາດຕະຖານວຽກ", u: "%", tg: "≥ 95%", w: 2 },
+        { t: "ຄວາມຊື່ສັດ ແລະ ຈັນຍາບັນ ແລະ ຮັກສາຄວາມລັບທຸລະກິດ-ຄູ່ຮ່ວມມື", u: "ກໍລະນີ", tg: "0 ກໍລະນີ", w: 2 },
+        { t: "ການເປັນແບບຢ່າງ, ການເຂົ້າຮ່ວມກິດຈະກຳ ແລະ ສົ່ງເສີມວັດທະນະທຳອົງກອນ", u: "%", tg: "≥ 70%", w: 2 }
+      ],
+      iv: [
+        { t: "ຕິດຕາມ ແລະ ວິເຄາະສະພາບການເຄື່ອນໄຫວດ້ານເສດຖະກິດ-ການເມືອງ ພາຍໃນປະເທດຂອງຕົນ - ອາຊຽນ ແລະ ລະດັບສາກົນ.", u: "%", tg: "≥ 80%", w: 1 },
+        { t: "ການສ້າງ & ຮັກສາສາຍພົວພັນກັບພາກລັດ ແລະ ຄູ່ຮ່ວມທຸລະກິດ ຢ່າງຕໍ່ເນື່ອງ", u: "%", tg: "≥ 80%", w: 1 },
+        { t: "ຄວາມຮັບຜິດຊອບຕໍ່ສັງຄົມ", u: "%", tg: "≥ 80%", w: 1 }
+      ]
+    },
+    SPEC: {
+      name: "ວິຊາການ", w: [75, 7, 15, 3], split: SPLIT_STD, iiName: LEAD,
+      fs: {"sup": "sup-spec", "peer": "peer-std"},
+      iii: [
+        { t: "ການປະຕິບັດ ລະບຽບ ໂມງເວລາ ໂມງເຂົ້າການ ອີງຕາມ ບົດລາຍງານຂອງຝ່າຍ HR", u: "%", tg: "≥ 90%", w: 5 },
+        { t: "ການປະຕິບັດຕາມລະບຽບ ແລະ ຄຳສັ່ງພາຍໃນ", u: "%", tg: "≥ 95%", w: 3 },
+        { t: "ການປະຕິບັດຕາມຂັ້ນຕອນ ແລະ ມາດຕະຖານວຽກ", u: "%", tg: "≥ 95%", w: 3 },
+        { t: "ຄວາມຊື່ສັດ ແລະ ຈັນຍາບັນ", u: "ກໍລະນີ", tg: "0 ກໍລະນີ", w: 2 },
+        { t: "ການເປັນແບບຢ່າງ, ການເຂົ້າຮ່ວມກິດຈະກຳ ແລະ ສົ່ງເສີມວັດທະນະທຳອົງກອນ", u: "%", tg: "≥ 70%", w: 2 }
+      ],
+      iv: [
+        { t: "ຕິດຕາມ ແລະ ວິເຄາະສະພາບການເຄື່ອນໄຫວດ້ານເສດຖະກິດ-ການເມືອງ ພາຍໃນປະເທດຂອງຕົນ - ອາຊຽນ ແລະ ລະດັບສາກົນ.", u: "%", tg: "≥ 80%", w: 1 },
+        { t: "ການສ້າງ & ຮັກສາສາຍພົວພັນກັບພາກລັດ ແລະ ຄູ່ຮ່ວມທຸລະກິດ ຢ່າງຕໍ່ເນື່ອງ", u: "%", tg: "≥ 80%", w: 1 },
+        { t: "ຄວາມຮັບຜິດຊອບຕໍ່ສັງຄົມ", u: "%", tg: "≥ 80%", w: 1 }
+      ]
+    },
     SERVICE: {
-      name: 'ບໍລິການ ແລະ ສະໜັບສະໜູນ', w: [80, 5, 15, 0], split: SPLIT_STD, iiName: 'ດ້ານທັດສະນະຄະຕິ', q2: 'staff',
-      iii: III_STD.slice(0, 5).concat('ການເຂົ້າຮ່ວມກິດຈະກຳ ແລະ ສົ່ງເສີມວັດທະນະທຳອົງກອນ'), iv: []
+      name: "ບໍລິການ ແລະ ສະໜັບສະໜູນ", w: [80, 5, 15, 0], split: SPLIT_STD, iiName: 'ດ້ານທັດສະນະຄະຕິ',
+      fs: {"sup": "sup-service", "peer": "peer-std"},
+      iii: [
+        { t: "ການປະຕິບັດ ລະບຽບ ໂມງເວລາ ໂມງເຂົ້າການ ອີງຕາມ ບົດລາຍງານຂອງຝ່າຍ HR", u: "%", tg: "≥ 90%", w: 5 },
+        { t: "ການປະຕິບັດຕາມລະບຽບ ແລະ ຄຳສັ່ງພາຍໃນ", u: "%", tg: "≥ 95%", w: 3 },
+        { t: "ການປະຕິບັດຕາມຂັ້ນຕອນ ແລະ ມາດຕະຖານວຽກ", u: "%", tg: "≥ 95%", w: 3 },
+        { t: "ຄວາມຊື່ສັດ ແລະ ຈັນຍາບັນ", u: "ກໍລະນີ", tg: "0 ກໍລະນີ", w: 2 },
+        { t: "ການເປັນແບບຢ່າງ, ການເຂົ້າຮ່ວມກິດຈະກຳ ແລະ ສົ່ງເສີມວັດທະນະທຳອົງກອນ", u: "%", tg: "≥ 70%", w: 2 }
+      ],
+      iv: []
     },
+    // ກຸ່ມທີ່ຍັງບໍ່ມີໄຟລ໌ KPI 2026: ໃຊ້ຟອມໃກ້ຄຽງໄປກ່ອນ — HR ປ່ຽນໄດ້ໃນ ໜ້າ HR › ຟອມ
     AUDIT: {
-      name: 'ຄະນະກວດສອບພາຍໃນ', w: [60, 20, 15, 5], split: SPLIT_STD, iiName: 'ຄວາມເປັນອິດສະຫຼະ ແລະ ຈັນຍາບັນ', q2: 'audit',
-      iii: [III_STD[0], III_STD[1], 'ການປະຕິບັດຕາມຂັ້ນຕອນ ແລະ ມາດຕະຖານການກວດສອບ', III_STD[5]], iv: IV_STD
+      name: 'ຄະນະກວດສອບພາຍໃນ', w: [60, 20, 15, 5], split: SPLIT_STD, iiName: 'ຄວາມເປັນອິດສະຫຼະ ແລະ ຈັນຍາບັນ',
+      fs: {"sup": "sup-spec", "peer": "peer-std"},
+      iii: [
+        { t: "ວິໄນ ເວລາເຮັດວຽກ", u: '%', tg: '', w: 1 },
+        { t: "ການປະຕິບັດຕາມລະບຽບ ແລະ ຄຳສັ່ງພາຍໃນ", u: '%', tg: '', w: 1 },
+        { t: "ການປະຕິບັດຕາມຂັ້ນຕອນ ແລະ ມາດຕະຖານການກວດສອບ", u: '%', tg: '', w: 1 },
+        { t: "ການເປັນແບບຢ່າງ, ການເຂົ້າຮ່ວມກິດຈະກຳ ແລະ ສົ່ງເສີມວັດທະນະທຳອົງກອນ", u: '%', tg: '', w: 1 }
+      ],
+      iv: [
+        { t: "ຕິດຕາມ ແລະ ວິເຄາະສະພາບການເຄື່ອນໄຫວດ້ານເສດຖະກິດ-ການເມືອງ ພາຍໃນປະເທດຂອງຕົນ - ອາຊຽນ ແລະ ລະດັບສາກົນ.", u: '%', tg: '', w: 1 },
+        { t: "ການສ້າງ & ຮັກສາສາຍພົວພັນກັບພາກລັດ ແລະ ຄູ່ຮ່ວມທຸລະກິດ ຢ່າງຕໍ່ເນື່ອງ", u: '%', tg: '', w: 1 },
+        { t: "ຄວາມຮັບຜິດຊອບຕໍ່ສັງຄົມ", u: '%', tg: '', w: 1 }
+      ]
     },
-    SECRET: { name: 'ຄະນະກອງເລຂາ', w: [50, 20, 25, 5], split: SPLIT_STD, iiName: LEAD, q2: 'lead', iii: [III_STD[0], III_STD[1], III_STD[2], III_STD[5]], iv: IV_STD }
+    SECRET: {
+      name: 'ຄະນະກອງເລຂາ', w: [50, 20, 25, 5], split: SPLIT_STD, iiName: LEAD,
+      fs: {"sup": "sup-senior", "peer": "peer-std"},
+      iii: [
+        { t: "ວິໄນ ເວລາເຮັດວຽກ", u: '%', tg: '', w: 1 },
+        { t: "ການປະຕິບັດຕາມລະບຽບ ແລະ ຄຳສັ່ງພາຍໃນ", u: '%', tg: '', w: 1 },
+        { t: "ການປະຕິບັດຕາມຂັ້ນຕອນ ແລະ ມາດຕະຖານວຽກ", u: '%', tg: '', w: 1 },
+        { t: "ການເປັນແບບຢ່າງ, ການເຂົ້າຮ່ວມກິດຈະກຳ ແລະ ສົ່ງເສີມວັດທະນະທຳອົງກອນ", u: '%', tg: '', w: 1 }
+      ],
+      iv: [
+        { t: "ຕິດຕາມ ແລະ ວິເຄາະສະພາບການເຄື່ອນໄຫວດ້ານເສດຖະກິດ-ການເມືອງ ພາຍໃນປະເທດຂອງຕົນ - ອາຊຽນ ແລະ ລະດັບສາກົນ.", u: '%', tg: '', w: 1 },
+        { t: "ການສ້າງ & ຮັກສາສາຍພົວພັນກັບພາກລັດ ແລະ ຄູ່ຮ່ວມທຸລະກິດ ຢ່າງຕໍ່ເນື່ອງ", u: '%', tg: '', w: 1 },
+        { t: "ຄວາມຮັບຜິດຊອບຕໍ່ສັງຄົມ", u: '%', tg: '', w: 1 }
+      ]
+    }
   },
-  // ຄຳຖາມຖືກລ້າງ — HR ໃສ່ຟອມໃໝ່ໃນ ຕັ້ງຄ່າ › ຄຳຖາມ (ໜຶ່ງແຖວ = ໜຶ່ງຂໍ້)
-  questions: { lead: [], staff: [], audit: [], sac: [], peer: [], sub: [] },
   iTemplate: ['ໜ້າທີ່ຮັບຜິດຊອບ', 'ໜ້າທີ່ຮັບຜິດຊອບເພີ່ມ (ຖ້າມີ)', 'ຄວາມຮູ້ດ້ານວິຊາສະເພາະ', 'ຄວາມຮູ້ນຳໃຊ້ເຄື່ອງມືດ້ານເທັກໂນໂລຊີທັນສະໄຫມເຂົ້າໃນການເຮັດວຽກ (AI)']
 };
 
 const GRADES = [[95, 'A', 'ຜົນງານເກີນເປົ້າໝາຍ'], [85, 'B', 'ບັນລຸເປົ້າໝາຍຄົບຖ້ວນ'], [75, 'C', 'ຢູ່ໃນເກນມາດຕະຖານ (ຕ້ອງພັດທະນາຕື່ມ)'],
   [65, 'D', 'ຫຼຸດມາດຕະຖານ'], [-1, 'E', 'ບໍ່ຜ່ານມາດຕະຖານ']];
 
-function pct15(arr) { return arr && arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length / 5 * 100 : null; }
+// ຄະແນນສະເລ່ຍຖ່ວງນ້ຳໜັກ: v = [% 0–100], w = [ນ້ຳໜັກ]
+function wavg(v, w) {
+  if (!v || !v.length) return null;
+  let s = 0, t = 0;
+  v.forEach((x, i) => { const k = Number(w[i]) || 0; s += (Number(x) || 0) * k; t += k; });
+  return t ? s / t : null;
+}
+const weights = items => items.map(i => i.w);
 function round1(x) { return Math.round((x + 1e-9) * 10) / 10; }
 function grade(total) { return total == null ? null : GRADES.find(g => total >= g[0])[1]; }
 function gradeText(g) { const r = GRADES.find(x => x[1] === g); return r ? r[2] : ''; }
 function hasSub(cfg, code) { const g = cfg.groups[code]; return !!g && g.split.sub > 0; }
 function avg(list) { return list.length ? list.reduce((a, b) => a + b, 0) / list.length : null; }
 
-// items: KPI ດ້ານ I [{w}], f1 = {i:[% ບັນລຸ], iii:[1-5], iv:[1-5]}, f2 = {q:[1-5], s:[1-5]}, f3list/f4list = [{q:[1-5]}]
+// items: KPI ດ້ານ I [{w}], f1 = {i:[% ບັນລຸ], iii:[%], iv:[%], sac:%}, f2/f3list/f4list = [{v:[%], w:[ນ້ຳໜັກ]}]
 function score(cfg, code, items, f1, f2, f3list, f4list) {
   const g = cfg.groups[code], w = g.w, sp = g.split;
+  const form = a => (a ? wavg(a.v, a.w) : null);
   const parts = {
-    sup: f2 ? pct15(f2.q) : null,
-    sac: f2 ? pct15(f2.s) : null,
-    peer: avg((f3list || []).map(a => pct15(a.q))),
-    sub: sp.sub > 0 ? avg((f4list || []).map(a => pct15(a.q))) : null
+    sup: form(f2),
+    sac: f1 && sp.sac ? f1.sac : null,
+    peer: avg((f3list || []).map(form).filter(x => x != null)),
+    sub: sp.sub > 0 ? avg((f4list || []).map(form).filter(x => x != null)) : null
   };
   let num = 0, den = 0, redistributed = false;
   for (const k of ['sup', 'sub', 'peer', 'sac']) {
@@ -59,26 +240,46 @@ function score(cfg, code, items, f1, f2, f3list, f4list) {
   const n = { peer: (f3list || []).length, sub: (f4list || []).length };
   if (!f1) return { complete: false, I: null, II, III: null, IV: null, total: null, grade: null, parts, n, redistributed };
   const I = items.reduce((s, it, idx) => s + (Number(f1.i[idx]) || 0) * it.w / 100, 0);
-  const III = (pct15(f1.iii) || 0) * w[2] / 100;
-  const IV = w[3] ? (pct15(f1.iv) || 0) * w[3] / 100 : 0;
+  const III = (wavg(f1.iii, weights(g.iii)) || 0) * w[2] / 100;
+  const IV = w[3] ? (wavg(f1.iv, weights(g.iv)) || 0) * w[3] / 100 : 0;
   const total = round1(I + II + III + IV);
   return { complete: true, I, II, III, IV, total, grade: grade(total), parts, n, redistributed };
 }
 
+const FORM_KINDS = { sup: 'ຫົວໜ້າສາຍງານປະເມີນ', peer: 'ເພື່ອນຮ່ວມງານປະເມີນ', team: 'ລູກນ້ອງປະເມີນຫົວໜ້າ' };
+function checkItems(items, label, errs, min) {
+  if (!Array.isArray(items) || items.length < (min || 0)) { errs.push(`${label}: ຕ້ອງມີຢ່າງໜ້ອຍ ${min} ຂໍ້`); return; }
+  items.forEach((it, i) => {
+    if (!String(it.t || '').trim()) errs.push(`${label} ຂໍ້ ${i + 1}: ບໍ່ມີຫົວຂໍ້`);
+    if (!(Number(it.w) > 0)) errs.push(`${label} ຂໍ້ ${i + 1}: ນ້ຳໜັກຕ້ອງຫຼາຍກວ່າ 0`);
+  });
+}
 function validateConfig(cfg) {
   const errs = [];
   if (cfg.peerCount != null && !(Number.isInteger(cfg.peerCount) && cfg.peerCount >= 0 && cfg.peerCount <= 10)) errs.push('ຈຳນວນເພື່ອນຕ້ອງເປັນເລກ 0–10');
+  const forms = cfg.forms || [], ids = new Set();
+  for (const f of forms) {
+    if (!f.id || ids.has(f.id)) errs.push(`ຟອມ "${f.name}": ລະຫັດຊ້ຳ`);
+    ids.add(f.id);
+    if (!String(f.name || '').trim()) errs.push('ມີຟອມທີ່ບໍ່ມີຊື່');
+    if (!FORM_KINDS[f.kind]) errs.push(`ຟອມ "${f.name}": ປະເພດບໍ່ຖືກ`);
+    checkItems(f.items, `ຟອມ "${f.name}"`, errs, 1);
+  }
   for (const [k, g] of Object.entries(cfg.groups || {})) {
     if (g.w.reduce((a, b) => a + Number(b), 0) !== 100) errs.push(`ກຸ່ມ ${g.name}: ນ້ຳໜັກ 4 ດ້ານ ລວມຕ້ອງ = 100`);
     if (Object.values(g.split).reduce((a, b) => a + Number(b), 0) !== 100) errs.push(`ກຸ່ມ ${g.name}: ສັດສ່ວນດ້ານ II ລວມຕ້ອງ = 100`);
-    if (!g.iii.length) errs.push(`ກຸ່ມ ${g.name}: ຕ້ອງມີລາຍການດ້ານ III`);
-    if (g.w[3] > 0 && !g.iv.length) errs.push(`ກຸ່ມ ${g.name}: ຕ້ອງມີລາຍການດ້ານ IV`);
-    if (!cfg.questions[g.q2]) errs.push(`ກຸ່ມ ${g.name}: ບໍ່ພົບຊຸດຄຳຖາມ ${g.q2}`);
+    checkItems(g.iii, `ກຸ່ມ ${g.name} ດ້ານ III`, errs, 1);
+    checkItems(g.iv, `ກຸ່ມ ${g.name} ດ້ານ IV`, errs, g.w[3] > 0 ? 1 : 0);
+    const need = { sup: g.split.sup > 0, peer: g.split.peer > 0, team: g.split.sub > 0 };
+    for (const kind of Object.keys(FORM_KINDS)) {
+      const f = forms.find(x => x.id === (g.fs || {})[kind]);
+      if (need[kind] && (!f || f.kind !== kind)) errs.push(`ກຸ່ມ ${g.name}: ຍັງບໍ່ໄດ້ເລືອກຟອມ "${FORM_KINDS[kind]}"`);
+    }
   }
   return errs;
 }
 
-if (typeof module !== 'undefined') module.exports = { DEFAULT_CONFIG, GRADES, pct15, round1, grade, gradeText, hasSub, score, validateConfig };
+if (typeof module !== 'undefined') module.exports = { DEFAULT_CONFIG, GRADES, FORM_KINDS, wavg, round1, grade, gradeText, hasSub, score, validateConfig };
 
 
 /* ===== server.js ===== */
@@ -115,7 +316,7 @@ function run(req, store) {
   if (!db.roles.length) db.roles = clone(DEFAULT_ROLES);
   const adm = db.roles.find(r => r.code === 'ADMIN');
   if (adm) adm.perms = PERMS.slice(); else db.roles.unshift(clone(DEFAULT_ROLES[0]));
-  const X = ctx(db, db.config || clone(SC.DEFAULT_CONFIG), store);
+  const X = ctx(db, loadConfig(db.config), store);
   if (req.a === 'login') return login(X, req);
   const fn = ACTIONS[req.a];
   if (!fn) throw E('ບໍ່ຮູ້ຈັກຄຳສັ່ງ');
@@ -123,6 +324,15 @@ function run(req, store) {
   fn(X, u, req);
   if (X.ch.size) store.save(db, [...X.ch]);
   return { ok: true, boot: boot(X, u, req) };
+}
+
+// ການຕັ້ງຄ່າເກົ່າ (ກ່ອນມີຄັງຟອມ) ໃຊ້ບໍ່ໄດ້ແລ້ວ — ໃຊ້ຄ່າໃໝ່ ແຕ່ເກັບຊື່ບໍລິສັດ/ຈຳນວນເພື່ອນ/ແມ່ແບບດ້ານ I ໄວ້
+function loadConfig(saved) {
+  const d = clone(SC.DEFAULT_CONFIG);
+  if (!saved) return d;
+  if (Array.isArray(saved.forms)) return saved;
+  for (const k of ['orgName', 'peerCount', 'iTemplate']) if (saved[k] != null) d[k] = saved[k];
+  return d;
 }
 
 function ctx(db, cfg, store) {
@@ -260,23 +470,28 @@ function canEval(X, u, form, e, r) {
   return [1, 2, 3, 4].includes(form) && evaluators(X, r, e, form).includes(u.code);
 }
 function cleanAns(X, form, e, k, a) {
-  const g = X.cfg.groups[e.group], Q = X.cfg.questions;
-  const r15 = (arr, n) => {
-    if (!Array.isArray(arr) || arr.length !== n || !arr.every(v => Number.isInteger(v) && v >= 1 && v <= 5))
-      throw E('ກະລຸນາໃຫ້ຄະແນນຄົບທຸກຂໍ້');
+  const g = X.cfg.groups[e.group];
+  const r100 = (arr, n) => {
+    if (!Array.isArray(arr) || arr.length !== n || !arr.every(v => typeof v === 'number' && v >= 0 && v <= 100))
+      throw E('ກະລຸນາໃສ່ % (0–100) ໃຫ້ຄົບທຸກຂໍ້');
     return arr;
   };
   const txt = v => String(v || '').slice(0, 2000);
-  const main = form === 2 ? Q[g.q2] : form === 3 ? Q.peer : form === 4 ? Q.sub : [1];
-  if (!(main || []).length) throw E('ຟອມນີ້ຍັງບໍ່ມີຄຳຖາມ — ໃຫ້ HR ໃສ່ຄຳຖາມໃນ ຕັ້ງຄ່າ ກ່ອນ');
   if (form === 1) {
     const i = a.i;
     if (!Array.isArray(i) || i.length !== k.items.length || !i.every(v => typeof v === 'number' && v >= 0 && v <= 100))
       throw E('ກະລຸນາໃສ່ % ບັນລຸ (0–100) ທຸກຕົວຊີ້ວັດ');
-    return { i, iii: r15(a.iii, g.iii.length), iv: r15(a.iv || [], g.w[3] ? g.iv.length : 0), str: txt(a.str), imp: txt(a.imp), cmt: txt(a.cmt) };
+    return { i, iii: r100(a.iii, g.iii.length), iv: r100(a.iv || [], g.w[3] ? g.iv.length : 0), sac: g.split.sac ? r100([a.sac], 1)[0] : null, str: txt(a.str), imp: txt(a.imp), cmt: txt(a.cmt) };
   }
-  if (form === 2) return { q: r15(a.q, Q[g.q2].length), s: r15(a.s, Q.sac.length), note: txt(a.note) };
-  return { q: r15(a.q, Q[form === 3 ? 'peer' : 'sub'].length), note: txt(a.note) };
+  const F = formOf(X, g, form);
+  return { f: F.id, v: r100(a.v, F.items.length), w: F.items.map(it => it.w), note: txt(a.note) };
+}
+// ຟອມ 2 = ຫົວໜ້າສາຍງານປະເມີນ, 3 = ເພື່ອນ, 4 = ລູກນ້ອງປະເມີນຫົວໜ້າ — ແຕ່ລະກຸ່ມເລືອກຟອມຈາກຄັງຟອມ
+const FORM_KIND = { 2: 'sup', 3: 'peer', 4: 'team' };
+function formOf(X, g, form) {
+  const F = X.cfg.forms.find(f => f.id === (g.fs || {})[FORM_KIND[form]]);
+  if (!F || !F.items.length) throw E('ກຸ່ມນີ້ຍັງບໍ່ໄດ້ເລືອກຟອມ — ໃຫ້ HR ເລືອກໃນ ໜ້າ HR › ຟອມ');
+  return F;
 }
 function answerSubmit(X, u, req) {
   const r = X.openRound();
@@ -498,18 +713,23 @@ function configSave(X, u, req) {
   X.need(X.can(u, 'config'));
   if (X.db.rounds.some(r => r.status === 'eval')) throw E('ກຳລັງປະເມີນຢູ່ — ແກ້ການຕັ້ງຄ່າບໍ່ໄດ້');
   const n = req.config || {}, cfg = clone(X.cfg), strs = a => (Array.isArray(a) ? a : []).map(s => String(s).trim()).filter(Boolean);
+  const items = a => (Array.isArray(a) ? a : []).map(o => ({ t: String(o.t || '').trim().slice(0, 300), u: String(o.u || '%').trim().slice(0, 20) || '%', tg: String(o.tg == null ? '' : o.tg).trim().slice(0, 40), w: Number(o.w) }))
+    .filter(o => o.t || o.w);
   for (const [k, g] of Object.entries(cfg.groups)) {
     const ng = (n.groups || {})[k]; if (!ng) continue;
-    g.w = (ng.w || g.w).map(Number);
-    for (const s of ['sup', 'sub', 'peer', 'sac']) g.split[s] = Number((ng.split || g.split)[s]) || 0;
-    g.iii = strs(ng.iii); g.iv = strs(ng.iv);
+    if (ng.w) g.w = ng.w.map(Number);
+    if (ng.split) for (const s of ['sup', 'sub', 'peer', 'sac']) g.split[s] = Number(ng.split[s]) || 0;
+    if (ng.iii) g.iii = items(ng.iii);
+    if (ng.iv) g.iv = items(ng.iv);
+    if (ng.fs) g.fs = { sup: String(ng.fs.sup || ''), peer: String(ng.fs.peer || ''), team: String(ng.fs.team || '') };
     if (ng.iiName) g.iiName = String(ng.iiName);
   }
-  for (const q of Object.keys(cfg.questions)) if (n.questions && n.questions[q]) cfg.questions[q] = strs(n.questions[q]);
+  if (Array.isArray(n.forms)) cfg.forms = n.forms.slice(0, 60).map(f => ({ id: String(f.id || '').slice(0, 40), name: String(f.name || '').trim().slice(0, 120), kind: f.kind, items: items(f.items).slice(0, 60) }));
   if (n.iTemplate) cfg.iTemplate = strs(n.iTemplate);
   if (n.orgName != null) cfg.orgName = String(n.orgName).trim().slice(0, 120);
   const errs = SC.validateConfig(cfg);
   if (errs.length) throw E(errs.join('\n'));
+  if (JSON.stringify(cfg).length > 45000) throw E('ການຕັ້ງຄ່າໃຫຍ່ເກີນໄປ — ລຶບຟອມທີ່ບໍ່ໃຊ້ອອກ');
   X.db.config = cfg; X.cfg = cfg; X.ch.add('config');
 }
 function roleSave(X, u, req) {

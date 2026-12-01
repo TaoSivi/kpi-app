@@ -33,7 +33,7 @@ ok(HR('assignSet', { emp: 'S01', form: 2, by: ['D01'] }));
 assert.deepEqual(entry('H01', 'S01').f[2], ['D01']); assert.equal(entry('H01', 'S01').custom[2], true);
 assert.ok(duty('D01', 'f2', 'S01') && !duty('HS1', 'f2', 'S01'));
 assert.ok(duty('HS1', 'f1', 'S01'));                                           // form ① untouched
-const f2 = { q: [4, 4, 4, 4, 4], s: [5, 5] };
+const f2 = { v: Array(8).fill(80) };
 bad(HS1('answerSubmit', { form: 2, emp: 'S01', ans: f2 }), /ສິດ/);
 ok(D01('answerSubmit', { form: 2, emp: 'S01', ans: f2 }));
 

@@ -28,7 +28,7 @@
     roles: ['ກຳນົດສິດ ແລະ ບົດບາດ', 'ສ້າງບົດບາດ, ເລືອກສິດ, ມອບບົດບາດໃຫ້ພະນັກງານ'],
     round: ['ຈັດການຮອບປະເມີນ', 'ສ້າງຮອບ, ເປີດປະເມີນ, ປິດຮອບ, ປະກາດຜົນ'],
     peers: ['ກຳນົດໃຜປະເມີນໃຜ', 'ເລືອກວ່າໃຜຈະໃຫ້ຄະແນນແຕ່ລະຟອມ: ຫົວໜ້າ, ເພື່ອນ, ລູກນ້ອງ'],
-    config: ['ຕັ້ງຄ່ານ້ຳໜັກ ແລະ ຄຳຖາມ', 'ແກ້ນ້ຳໜັກ 4 ດ້ານ ແລະ ຄຳຖາມຂອງຟອມ'],
+    config: ['ຕັ້ງຄ່ານ້ຳໜັກ ແລະ ຟອມ', 'ແກ້ນ້ຳໜັກ 4 ດ້ານ, ເພີ່ມ/ລຶບຟອມ, ເລືອກຟອມຂອງແຕ່ລະກຸ່ມ'],
     kpiReview: ['ກວດ KPI (ຂັ້ນ HR)', 'ຜ່ານ ຫຼື ສົ່ງກັບ KPI, ປົດລັອກ KPI'],
     kpiFinal: ['ອະນຸມັດ KPI ສຸດທ້າຍ', 'ຂັ້ນປະທານ — ອະນຸມັດທັງໝົດໄດ້ດ້ວຍປຸ່ມດຽວ'],
     progress: ['ເບິ່ງຄວາມຄືບໜ້າ', 'ເຫັນວ່າໃຜກອກຟອມໃດແລ້ວ, ເປີດຟອມຄືນໃຫ້ແກ້'],
@@ -327,11 +327,17 @@
   }
 
   // ---------- forms ----------
+  const FKIND = { 2: 'sup', 3: 'peer', 4: 'team' };
+  const formFor = (g, n) => A.B.config.forms.find(f => f.id === (g.fs || {})[FKIND[n]]);
   function formSpec(n, e) {
-    const g = G(e.group), Q = A.B.config.questions, k = kpiOf(e.code);
-    if (n === 1) return { title: 'ປະເມີນລວມ', groups: [['iii', g.iii]].concat(g.w[3] ? [['iv', g.iv]] : []), items: k ? k.items : [], texts: ['str', 'imp', 'cmt'] };
-    if (n === 2) return { title: f2Title(g), groups: [['q', Q[g.q2]], ['s', Q.sac]], texts: ['note'] };
-    return { title: n === 3 ? 'ປະເມີນເພື່ອນຮ່ວມງານ' : 'ປະເມີນຫົວໜ້າ', groups: [['q', Q[n === 3 ? 'peer' : 'sub']]], texts: ['note'] };
+    const g = G(e.group), k = kpiOf(e.code);
+    if (n === 1) {
+      const items = k ? k.items : [];
+      return { title: 'ປະເມີນລວມ', items, texts: ['str', 'imp', 'cmt'], groups: [['i', items], ['iii', g.iii]].concat(g.w[3] ? [['iv', g.iv]] : [])
+        .concat(g.split.sac ? [['sac', [{ t: 'ຄວາມເສຍສະຫຼະຕໍ່ອົງກອນ', tg: '', w: g.split.sac }]]] : []) };
+    }
+    const F = formFor(g, n);
+    return { title: n === 2 ? f2Title(g) : n === 3 ? 'ປະເມີນເພື່ອນຮ່ວມງານ' : 'ປະເມີນຫົວໜ້າ', F, texts: ['note'], groups: [['v', F ? F.items : []]] };
   }
   const TEXT_T = { str: 'ຈຸດແຂງ', imp: 'ຈຸດທີ່ຄວນປັບປຸງ', cmt: 'ຄຳເຫັນໂດຍລວມ', note: 'ຄຳເຫັນເພີ່ມເຕີມ (ບໍ່ບັງຄັບ)' };
   const draftKey = (n, emp) => `kpi_draft_${A.B.round ? A.B.round.id : ''}_${n}_${emp}`;
@@ -344,41 +350,42 @@
     let st = prev ? prev.ans : null;
     if (!done) { try { st = JSON.parse(LSG(draftKey(n, emp)) || 'null') || st; } catch (x) { /* ignore */ } }
     st = st || {};
+    const sv = name => (name === 'sac' && st.sac != null && !Array.isArray(st.sac) ? [st.sac] : st[name]);
+    const noForm = n > 1 && !sp.F;
     const kind = { 1: 'ປະເມີນລວມ', 2: f2Title(g), 3: 'ປະເມີນເພື່ອນຮ່ວມງານ', 4: 'ປະເມີນຫົວໜ້າ' }[n];
     let h = `<a class="back" href="#home">${ic('back')} ກັບຄືນ</a><div class="card fhead"><div class="fh-top"><div class="avatar lg" aria-hidden="true">${esc(initial(e.name))}</div>
       <div class="grow"><div class="fh-kind"><span class="chip fkind">${esc(kind)}</span></div>
       <h1>${esc(e.name)}</h1><div class="muted">${esc(e.pos)} · ${esc(e.dept)} · ກຸ່ມ ${esc(g.name)}</div></div>${done ? chip('ສົ່ງແລ້ວ ' + fdate(prev.at), 'ok') : ''}</div>`;
     if (done) h += `<div class="alert ok" style="margin:14px 0 0">ທ່ານສົ່ງຟອມນີ້ແລ້ວ. ຖ້າຕ້ອງແກ້ ໃຫ້ຕິດຕໍ່ HR.</div>`;
     else {
-      h += `<div class="scale" aria-label="ຄວາມໝາຍຂອງຄະແນນ">${RATE.map((t, i) => `<span><i style="background:var(--g${i + 1})"></i>${i + 1} ${t}</span>`).join('')}</div>`;
+      h += `<div class="fnote" style="margin-top:12px">${ic('target')} ໃສ່ <b>% ທີ່ໄດ້</b> (0–100) ຂອງແຕ່ລະຂໍ້. ກົດຕົວເລກສີດຳດ້ານລຸ່ມເພື່ອເລືອກໄວ. ເປົ້າໝາຍຂອງແຕ່ລະຂໍ້ສະແດງໃຫ້ເຫັນ.</div>`;
       if (n >= 3) h += `<div class="fnote">${ic('shield')} ຊື່ຂອງທ່ານ ຈະບໍ່ສະແດງໃຫ້ຜູ້ຖືກປະເມີນ ຫຼື ຫົວໜ້າເຫັນ</div>`;
       if (n === 1) h += `<div class="ftiles-h muted small">ຄະແນນທີ່ທ່ານໃຫ້ຕອນນີ້ · ດ້ານ II ມາຈາກຄະແນນທີ່ຄົນອື່ນໃຫ້</div><div id="live" class="ftiles"></div>`;
     }
+    if (noForm) h += `<div class="alert" style="margin-top:12px">ກຸ່ມນີ້ຍັງບໍ່ໄດ້ເລືອກຟອມ. ໃຫ້ HR ເລືອກໃນ ໜ້າ HR › ຟອມ ກ່ອນ.</div>`;
     h += `</div><div id="fm" data-n="${n}" data-emp="${esc(emp)}">`;
     const sec = (key, num, title, sub, weight, rows) => `<section class="card fsec" data-sec="${key}"><div class="fsec-h"><span class="snum">${num}</span>
       <div class="grow"><h2>${title}</h2>${sub ? `<div class="muted small">${sub}</div>` : ''}</div>${weight ? chip(weight) : ''}${done ? '' : '<span class="sprog">0/0</span>'}</div><div class="qlist">${rows}</div></section>`;
-    const rrow = (name, i, text, val) => `<div class="qrow" role="radiogroup" aria-labelledby="q-${name}-${i}" data-q="${name}.${i}"><div class="qt"><span class="qn">${i + 1}</span><span class="qtx" id="q-${name}-${i}">${esc(text)}</span></div>
-      <div class="rate">${[1, 2, 3, 4, 5].map(v => `<label><input type="radio" name="${name}.${i}" value="${v}" ${val === v ? 'checked' : ''} ${done ? 'disabled' : ''}><span><i class="face" aria-hidden="true">${FACE[v - 1]}</i><b>${v}</b><small>${RATE[v - 1]}</small></span></label>`).join('')}</div></div>`;
-    if (n === 1) {
-      h += sec('i', 'I', 'ວຽກງານວິຊາສະເພາະ', 'ໃສ່ % ທີ່ບັນລຸເປົ້າໝາຍ (0–100) ຂອງແຕ່ລະຕົວຊີ້ວັດ', g.w[0] + '%', sp.items.map((it, i) =>
-        `<div class="qrow krow" data-pitem="${i}"><div class="qt"><span class="qn">${i + 1}</span><div class="qtx"><b>${esc(it.t)}</b> ${chip(it.w + '%')}
-          ${it.target ? `<div class="muted small">ເປົ້າໝາຍ: ${esc(it.target)}</div>` : ''}</div></div>
-          <div class="kin"><div class="pin"><input class="in" type="number" inputmode="decimal" min="0" max="100" data-p="${i}" aria-label="% ບັນລຸ ${esc(it.t)}"
-            value="${st.i && st.i[i] != null ? st.i[i] : ''}" ${done ? 'disabled' : ''}><span>%</span></div>
-          ${done ? '' : `<div class="qlabel">ກົດເລືອກໄວ:</div><div class="quick">${[100, 90, 80, 70, 60, 50].map(v => `<button type="button" data-act="setPct" data-i="${i}" data-v="${v}" aria-label="ຕັ້ງ ${v}%">${v}</button>`).join('')}</div>`}</div></div>`).join(''));
-    }
-    const HINT = 'ໃຫ້ຄະແນນ 1–5 ແຕ່ລະຂໍ້';
-    const SEC = {
-      iii: ['III', 'ລະບຽບວິໄນ', HINT, g.w[2] + '%'], iv: ['IV', 'ເສດຖະກິດ ການເມືອງ-ສັງຄົມ', HINT, g.w[3] + '%'],
-      q: [n === 2 ? 'II' : ic(n === 3 ? 'users' : 'pulse'), n === 2 ? g.iiName : n === 3 ? 'ການຮ່ວມມື' : 'ພາວະຜູ້ນຳ ຂອງຫົວໜ້າ', HINT, ''],
-      s: ['II', 'ຄວາມເສຍສະຫຼະຕໍ່ອົງກອນ', HINT, '']
+    const prow = (name, i, it, val) => {
+      const tg = it.tg != null && it.tg !== '' ? it.tg : it.target;
+      return `<div class="qrow krow" data-pitem="${name}.${i}"><div class="qt"><span class="qn">${i + 1}</span><div class="qtx"><b>${esc(it.t)}</b> ${chip(it.w + '%')}
+        ${tg ? `<div class="muted small">ເປົ້າໝາຍ: ${esc(tg)}</div>` : ''}</div></div>
+        <div class="kin"><div class="pin"><input class="in" type="number" inputmode="decimal" min="0" max="100" data-p="${name}.${i}" aria-label="% ທີ່ໄດ້ ${esc(it.t)}"
+          value="${val != null ? val : ''}" ${done ? 'disabled' : ''}><span>%</span></div>
+        ${done ? '' : `<div class="qlabel">ກົດເລືອກໄວ:</div><div class="quick">${[100, 90, 80, 70, 60, 50].map(v => `<button type="button" data-act="setPct" data-k="${name}.${i}" data-v="${v}" aria-label="ຕັ້ງ ${v}%">${v}</button>`).join('')}</div>`}</div></div>`;
     };
-    const noQ = n > 1 && !sp.groups[0][1].length;
-    if (noQ) h += `<div class="alert">ຟອມນີ້ຍັງບໍ່ມີຄຳຖາມ. ໃຫ້ HR ໃສ່ຄຳຖາມໃນ ຕັ້ງຄ່າ › ຄຳຖາມ ກ່ອນ.</div>`;
-    for (const [name, qs] of sp.groups) if (qs.length) h += sec(name, ...SEC[name], qs.map((q, i) => rrow(name, i, q, st[name] && st[name][i])).join(''));
-    if (!noQ) h += `<section class="card fsec"><div class="fsec-h"><span class="snum">${ic('file')}</span><div class="grow"><h2>ຄຳເຫັນ</h2></div></div><div class="tgrid">${sp.texts.map(t =>
-      `<label class="f${t === 'cmt' || sp.texts.length === 1 ? ' wide' : ''}"><span>${TEXT_T[t]}</span><textarea class="in" data-t="${t}" maxlength="2000" ${done ? 'disabled' : ''}>${esc(st[t])}</textarea></label>`).join('')}</div></section></div>`;
-    if (!done && !noQ) {
+    const HINT = 'ໃສ່ % ທີ່ໄດ້ (0–100) ແຕ່ລະຂໍ້';
+    const SEC = {
+      i: ['I', 'ວຽກງານວິຊາສະເພາະ', 'ໃສ່ % ທີ່ບັນລຸເປົ້າໝາຍ (0–100) ຂອງແຕ່ລະຕົວຊີ້ວັດ', g.w[0] + '%'],
+      iii: ['III', 'ລະບຽບວິໄນ', HINT, g.w[2] + '%'], iv: ['IV', 'ເສດຖະກິດ ການເມືອງ-ສັງຄົມ', HINT, g.w[3] + '%'],
+      sac: ['II', 'ຄວາມເສຍສະຫຼະຕໍ່ອົງກອນ', 'ສ່ວນໜຶ່ງຂອງດ້ານ II ' + esc(g.iiName), ''],
+      v: [n === 2 ? 'II' : ic(n === 3 ? 'users' : 'pulse'), sp.F ? esc(sp.F.name) : '', HINT, '']
+    };
+    for (const [name, its] of sp.groups) if (its.length) h += sec(name, ...SEC[name], its.map((it, i) => prow(name, i, it, sv(name) && sv(name)[i])).join(''));
+    if (!noForm) h += `<section class="card fsec"><div class="fsec-h"><span class="snum">${ic('file')}</span><div class="grow"><h2>ຄຳເຫັນ</h2></div></div><div class="tgrid">${sp.texts.map(t =>
+      `<label class="f${t === 'cmt' || sp.texts.length === 1 ? ' wide' : ''}"><span>${TEXT_T[t]}</span><textarea class="in" data-t="${t}" maxlength="2000" ${done ? 'disabled' : ''}>${esc(st[t])}</textarea></label>`).join('')}</div></section>`;
+    h += `</div>`;
+    if (!done && !noForm) {
       h += `<div class="fbar no-print"><div class="fb-prog"><div class="t" id="fmiss"></div><div class="bar" style="margin-top:6px"><i id="fbar"></i></div></div>
         <button id="fsub" class="btn pri" data-act="formSubmit">${ic('send')} ສົ່ງຟອມ</button></div>`;
       A.after = updLive;
@@ -388,26 +395,24 @@
   function collectForm() {
     const fm = $('#fm'); if (!fm) return null;
     const n = Number(fm.dataset.n), e = S(fm.dataset.emp), sp = formSpec(n, e), ans = {};
-    if (n === 1) ans.i = sp.items.map((_, i) => { const v = $(`[data-p="${i}"]`, fm).value; return v === '' ? null : Number(v); });
-    for (const [name, qs] of sp.groups) ans[name] = qs.map((_, i) => { const r = $(`input[name="${name}.${i}"]:checked`, fm); return r ? Number(r.value) : null; });
+    for (const [name, its] of sp.groups) ans[name] = its.map((_, i) => { const v = $(`[data-p="${name}.${i}"]`, fm).value; return v === '' ? null : Number(v); });
     for (const t of sp.texts) ans[t] = $(`[data-t="${t}"]`, fm).value;
     return { n, e, sp, ans };
   }
   function missing(c) {
     const miss = [];
-    if (c.n === 1) c.ans.i.forEach((v, i) => { if (v == null || isNaN(v) || v < 0 || v > 100) miss.push(`[data-pitem="${i}"]`); });
-    for (const [name] of c.sp.groups) c.ans[name].forEach((v, i) => { if (v == null) miss.push(`[data-q="${name}.${i}"]`); });
+    for (const [name] of c.sp.groups) c.ans[name].forEach((v, i) => { if (v == null || isNaN(v) || v < 0 || v > 100) miss.push(`[data-pitem="${name}.${i}"]`); });
     return miss;
   }
   function updLive() {
     const c = collectForm(); if (!c) return;
     LSS(draftKey(c.n, c.e.code), JSON.stringify(c.ans));
-    const miss = missing(c), total = c.sp.groups.reduce((a, [, qs]) => a + qs.length, 0) + (c.n === 1 ? c.sp.items.length : 0), got = total - miss.length;
+    const miss = missing(c), total = c.sp.groups.reduce((a, [, its]) => a + its.length, 0), got = total - miss.length;
     const t = $('#fmiss'); if (t) t.textContent = miss.length ? `ຕອບແລ້ວ ${got} ຈາກ ${total} ຂໍ້ · ຍັງເຫຼືອ ${miss.length} ຂໍ້` : `ຕອບຄົບແລ້ວ! ກົດ "ສົ່ງຟອມ" ໄດ້ເລີຍ`;
     const bar = $('#fbar'); if (bar) bar.style.width = (total ? got / total * 100 : 0) + '%';
     const sub = $('#fsub'); if (sub) sub.classList.toggle('ready', !miss.length);
     $$('#fm .qrow').forEach(el => {
-      const ok = el.dataset.q ? !!$('input:checked', el) : (() => { const v = $('[data-p]', el).value; return v !== '' && Number(v) >= 0 && Number(v) <= 100; })();
+      const v = $('[data-p]', el).value, ok = v !== '' && Number(v) >= 0 && Number(v) <= 100;
       el.classList.toggle('ans', ok); if (ok) el.classList.remove('miss');
     });
     $$('#fm .fsec[data-sec]').forEach(sec => {
@@ -416,7 +421,8 @@
     });
     const live = $('#live'); if (!live) return;
     const g = G(c.e.group), I = c.sp.items.reduce((s, it, i) => s + (c.ans.i[i] || 0) * it.w / 100, 0);
-    const p3 = c.ans.iii.includes(null) ? null : pct15(c.ans.iii), p4 = !g.w[3] ? 100 : c.ans.iv.includes(null) ? null : pct15(c.ans.iv);
+    const part = (arr, items) => (arr.includes(null) ? null : wavg(arr, items.map(x => x.w)));
+    const p3 = part(c.ans.iii, g.iii), p4 = !g.w[3] ? 100 : part(c.ans.iv, g.iv);
     const tile = (l, v, m) => `<div class="ftile"><small>${l}</small><b>${v}<span> / ${m}</span></b></div>`;
     live.innerHTML = tile('ດ້ານ I', f1d(I), g.w[0]) + tile('ດ້ານ III', p3 == null ? '—' : f1d(p3 * g.w[2] / 100), g.w[2]) + (g.w[3] ? tile('ດ້ານ IV', p4 == null ? '—' : f1d(p4 * g.w[3] / 100), g.w[3]) : '');
   }
@@ -438,7 +444,7 @@
   function resBody(r) {
     const g = G(r.group), sp = g.split, P = r.parts;
     const part = (k, t) => sp[k] ? `<tr><td style="padding-left:20px">${t} (${sp[k]}%)</td><td></td><td class="n">${P[k] != null ? f1d(P[k]) + '%' : (r.few[k] ? '<span class="muted">ຂໍ້ມູນໜ້ອຍເກີນໄປ</span>' : '<span class="muted">ບໍ່ມີຂໍ້ມູນ</span>')}</td></tr>` : '';
-    const listRows = (key, names) => names.map((n, i) => `<tr><td style="padding-left:20px">${esc(n)}</td><td></td><td class="n">${r.f1 && r.f1[key] && r.f1[key][i] != null ? r.f1[key][i] + '/5' : '—'}</td></tr>`).join('');
+    const listRows = (key, its) => its.map((it, i) => `<tr><td style="padding-left:20px">${esc(it.t)}</td><td class="n">${it.w}%</td><td class="n">${r.f1 && r.f1[key] && r.f1[key][i] != null ? r.f1[key][i] + '%' : '—'}</td></tr>`).join('');
     let h = `<div class="scroll"><table class="tbl"><thead><tr><th>ດ້ານ</th><th class="n">ນ້ຳໜັກ</th><th class="n">ຄະແນນ</th></tr></thead><tbody>
       <tr><td><b>I. ວຽກງານວິຊາສະເພາະ</b></td><td class="n">${g.w[0]}%</td><td class="n"><b>${f1d(r.I)}</b></td></tr>
       ${r.items.map((it, i) => `<tr><td style="padding-left:20px">${esc(it.t)}</td><td class="n">${it.w}%</td><td class="n">${r.f1 ? r.f1.i[i] + '%' : '—'}</td></tr>`).join('')}
@@ -476,8 +482,8 @@
   // ---------- HR ----------
   // [tab, ຊື່, ສິດທີ່ຕ້ອງມີ]
   const HR_TABS = [['progress', 'ຄວາມຄືບໜ້າ', 'progress'], ['staff', 'ພະນັກງານ', 'staff'], ['roles', 'ສິດ ແລະ ໜ້າທີ່', 'roles'], ['peers', 'ໃຜປະເມີນໃຜ', 'peers'],
-    ['results', 'ຜົນ', 'results'], ['round', 'ຮອບປະເມີນ', 'round'], ['config', 'ຕັ້ງຄ່າ', 'config']];
-  const TAB_IC = { progress: 'pulse', staff: 'users', roles: 'shield', peers: 'users', results: 'chart', round: 'cal', config: 'gear' };
+    ['results', 'ຜົນ', 'results'], ['round', 'ຮອບປະເມີນ', 'round'], ['forms', 'ຟອມ', 'config'], ['config', 'ຕັ້ງຄ່າ', 'config']];
+  const TAB_IC = { progress: 'pulse', staff: 'users', roles: 'shield', peers: 'users', results: 'chart', round: 'cal', forms: 'file', config: 'gear' };
   const hrTabs = () => HR_TABS.filter(t => can(t[2]));
   function vHr(tab, arg) {
     const tabs = hrTabs();
@@ -486,7 +492,7 @@
     const cur = { who: 'progress', import: 'staff', peer: 'peers' }[tab] || tab;
     if (!tabs.some(t => t[0] === cur)) return notFound();
     let h = `<h1>ຈັດການລະບົບ (HR)</h1><div class="tabs">${tabs.map(([k, t]) => `<a href="#hr/${k}" class="${cur === k ? 'on' : ''}">${ic(TAB_IC[k] || 'list')} ${t}</a>`).join('')}</div>`;
-    const V = { progress: hrProgress, who: hrWho, staff: arg ? hrStaffEdit : hrStaff, import: hrImport, peers: hrPeers, peer: hrPeer, results: hrResults, round: hrRound, config: hrConfig, roles: arg ? hrRoleEdit : hrRoles }[tab];
+    const V = { progress: hrProgress, who: hrWho, staff: arg ? hrStaffEdit : hrStaff, import: hrImport, peers: hrPeers, peer: hrPeer, results: hrResults, round: hrRound, forms: hrForms, config: hrConfig, roles: arg ? hrRoleEdit : hrRoles }[tab];
     return h + (V ? V(arg) : '');
   }
   const evaluated = () => A.B.staff.filter(s => s.active !== false && G(s.group));
@@ -715,12 +721,105 @@
       `<div class="list-row" data-act="roundSel" data-id="${esc(x.id)}"><span class="grow">${esc(x.name)}</span>${chip(ROUND_ST[x.status])}${r && x.id === r.id ? ' ' + chip('ກຳລັງເບິ່ງ', 'ok') : ''}</div>`).join('')}</div>`;
     return h;
   }
+  // ---------- form library (ຄັງຟອມ) ----------
+  const fmtItems = its => (its || []).map(i => `${i.t} | ${i.u || '%'} | ${i.tg || ''} | ${i.w}`).join('\n');
+  const parseItems = text => text.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+    const p = l.split('|').map(x => x.trim());
+    if (p.length < 4) return { t: l, u: '%', tg: '', w: NaN };
+    const [u, tg, w] = p.slice(-3);
+    return { t: p.slice(0, -3).join(' | '), u: u || '%', tg, w: w === '' ? NaN : Number(w) };
+  });
+  const wsumOf = its => Math.round(its.reduce((s, i) => s + (Number(i.w) || 0), 0) * 100) / 100;
+  async function readXlsx(file) {
+    const buf = new Uint8Array(await file.arrayBuffer()), dv = new DataView(buf.buffer), td = new TextDecoder();
+    let e = buf.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error('zip');
+    const cnt = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const files = {};
+    for (let k = 0; k < cnt; k++) {
+      const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+      files[td.decode(buf.subarray(p + 46, p + 46 + nl))] = [dv.getUint16(p + 10, true), dv.getUint32(p + 20, true), dv.getUint32(p + 42, true)];
+      p += 46 + nl + xl + cl;
+    }
+    const get = async name => {
+      const f = files[name]; if (!f) return null;
+      const [m, cs, off] = f, st = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true), raw = buf.subarray(st, st + cs);
+      return td.decode(m === 0 ? raw : await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    };
+    const xml = async name => { const t = await get(name); return t ? new DOMParser().parseFromString(t, 'application/xml') : null; };
+    const sst = await xml('xl/sharedStrings.xml');
+    const strs = sst ? [...sst.getElementsByTagName('si')].map(si => [...si.getElementsByTagName('t')].map(t => t.textContent).join('')) : [];
+    const sheet = Object.keys(files).filter(f => /^xl\/worksheets\/sheet\d+\.xml$/.test(f)).sort()[0];
+    const sh = sheet && await xml(sheet); if (!sh) throw new Error('sheet');
+    const colNo = ref => { let c = 0; for (const ch of ref.replace(/\d+/g, '')) c = c * 26 + ch.charCodeAt(0) - 64; return c; };
+    const rows = [...sh.getElementsByTagName('row')].map(r => {
+      const o = {};
+      for (const c of r.getElementsByTagName('c')) {
+        const v = c.getElementsByTagName('v')[0], t = c.getAttribute('t'); let val = null;
+        if (t === 's' && v) val = strs[Number(v.textContent)];
+        else if (t === 'inlineStr') val = [...c.getElementsByTagName('t')].map(x => x.textContent).join('');
+        else if (v) val = t === 'str' ? v.textContent : Number(v.textContent);
+        if (val != null && val !== '') o[colNo(c.getAttribute('r'))] = val;
+      }
+      return o;
+    });
+    const has = (o, s) => Object.values(o).some(v => typeof v === 'string' && v.includes(s));
+    const hi = rows.findIndex(o => has(o, 'ນ້ຳໜັກ') && has(o, 'ຕົວຊີ້ວັດ'));
+    if (hi < 0) throw new Error('header');
+    const cols = {};
+    for (const [c, v] of Object.entries(rows[hi])) {
+      if (typeof v !== 'string') continue;
+      if (v.includes('ລ/ດ')) cols.n = c; else if (v.includes('ຕົວຊີ້ວັດ')) cols.t = c; else if (v.includes('ຫົວໜ່ວຍ')) cols.u = c;
+      else if (v.includes('ເປົ້າໝາຍ')) cols.tg = c; else if (v.includes('ນ້ຳໜັກ')) cols.w = c;
+    }
+    const items = rows.slice(hi + 1).filter(o => typeof o[cols.n] === 'number' && o[cols.t]).map(o => ({
+      t: String(o[cols.t]).replace(/\s+/g, ' ').trim(), u: String(o[cols.u] || '%'), tg: o[cols.tg] == null ? '' : String(o[cols.tg]), w: Number(o[cols.w]) || 0 }));
+    if (items.length && wsumOf(items) <= 1.5) items.forEach(i => { i.w = Math.round(i.w * 10000) / 100; });   // Excel keeps 0.18 for 18%
+    return items;
+  }
+  const formUsers = id => Object.values(A.B.config.groups).filter(g => Object.values(g.fs || {}).includes(id)).map(g => g.name);
+  function hrForms(id) {
+    if (id) return hrFormEdit(id);
+    const C = A.B.config, locked = A.B.rounds.some(r => r.status === 'eval');
+    let h = locked ? `<div class="alert">ກຳລັງປະເມີນຢູ່ — ແກ້ຟອມບໍ່ໄດ້ຈົນກວ່າຈະປິດຮອບ</div>` :
+      `<div class="alert info">ຟອມ = ລາຍການຂໍ້ ພ້ອມນ້ຳໜັກ. ຜູ້ປະເມີນໃສ່ <b>% ທີ່ໄດ້</b> ແຕ່ລະຂໍ້. ເພີ່ມຟອມຈາກໄຟລ໌ Excel ໄດ້ ແລ້ວຕິກເລືອກວ່າກຸ່ມໃດໃຊ້ຟອມໃດ.</div>`;
+    h += `<div class="card"><div class="card-h">${ic('file')}<h3>ຄັງຟອມ (${C.forms.length})</h3></div>`
+      + C.forms.map(f => {
+        const u = formUsers(f.id);
+        return `<div class="list-row"><div class="grow"><b>${esc(f.name)}</b><div class="muted small">${esc(FORM_KINDS[f.kind])} · ${f.items.length} ຂໍ້ · ນ້ຳໜັກລວມ ${wsumOf(f.items)}</div>
+          <div style="margin-top:4px">${u.length ? u.map(x => chip(x, 'teal')).join(' ') : chip('ບໍ່ມີກຸ່ມໃດໃຊ້', 'grey')}</div></div>
+          <a class="btn sm" href="#hr/forms/${esc(f.id)}">ແກ້</a> <button class="btn sm" data-act="formDel" data-id="${esc(f.id)}" ${locked ? 'disabled' : ''}>ລຶບ</button></div>`;
+      }).join('')
+      + `<div class="btns"><label class="btn pri" ${locked ? 'style="opacity:.5;pointer-events:none"' : ''}>${ic('down')} ເພີ່ມຟອມຈາກໄຟລ໌ Excel<input type="file" id="f-xlsx" accept=".xlsx" hidden></label>
+        <a class="btn" href="#hr/forms/new">+ ເພີ່ມຟອມເປົ່າ</a></div></div>`;
+    h += `<fieldset id="fsel" ${locked ? 'disabled' : ''} style="border:0;padding:0;margin:0"><div class="card"><div class="card-h">${ic('target')}<h3>ແຕ່ລະກຸ່ມ ໃຊ້ຟອມໃດ</h3></div>
+      <p class="muted small">ຕິກເລືອກຟອມຂອງແຕ່ລະກຸ່ມ. ຄົນໃນກຸ່ມນັ້ນຈະຖືກປະເມີນດ້ວຍຟອມທີ່ເລືອກ. ເລືອກວ່າໃຜເປັນຜູ້ປະເມີນ ໃນແຖບ "ໃຜປະເມີນໃຜ".</p>`
+      + Object.entries(C.groups).map(([gk, g]) => `<details data-gk="${gk}" open style="margin-bottom:8px"><summary><b>${esc(g.name)}</b></summary>`
+        + ['sup', 'peer'].concat(g.split.sub > 0 ? ['team'] : []).map(k => `<div class="f"><span>${esc(FORM_KINDS[k])}</span>`
+          + (C.forms.filter(f => f.kind === k).map(f => `<label class="check"><input type="radio" name="fs-${gk}-${k}" value="${esc(f.id)}" ${(g.fs || {})[k] === f.id ? 'checked' : ''}><span class="grow">${esc(f.name)}</span></label>`).join('')
+            || '<span class="muted small">ຍັງບໍ່ມີຟອມປະເພດນີ້ — ເພີ່ມຟອມກ່ອນ</span>') + '</div>').join('') + '</details>').join('')
+      + `<button class="btn pri block" data-act="fsSave">${ic('check')} ບັນທຶກການເລືອກ</button></div></fieldset>`;
+    return h;
+  }
+  function hrFormEdit(id) {
+    const C = A.B.config, locked = A.B.rounds.some(r => r.status === 'eval');
+    const F = A.fdraft && A.fdraft.id === id ? A.fdraft : id === 'new' ? { id: 'new', name: '', kind: 'sup', items: [] } : C.forms.find(f => f.id === id);
+    if (!F) return notFound();
+    const users = id === 'new' ? [] : formUsers(F.id);
+    return `<a class="back" href="#hr/forms">${ic('back')} ຄັງຟອມ</a><h2>${id === 'new' ? 'ເພີ່ມຟອມໃໝ່' : 'ແກ້ຟອມ'}</h2>
+      ${locked ? '<div class="alert">ກຳລັງປະເມີນຢູ່ — ແກ້ຟອມບໍ່ໄດ້ຈົນກວ່າຈະປິດຮອບ</div>' : ''}
+      <fieldset ${locked ? 'disabled' : ''} style="border:0;padding:0;margin:0"><div class="card">
+      <label class="f"><span>ຊື່ຟອມ</span><input class="in" id="f-name" value="${esc(F.name)}"></label>
+      <label class="f"><span>ປະເພດຟອມ</span><select class="in" id="f-kind">${Object.entries(FORM_KINDS).map(([k, t]) => `<option value="${k}" ${F.kind === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+      <label class="f"><span>ລາຍການຂໍ້ (ໜຶ່ງແຖວ = ໜຶ່ງຂໍ້): ຫົວຂໍ້ | ຫົວໜ່ວຍ | ເປົ້າໝາຍ | ນ້ຳໜັກ</span><textarea class="in" id="f-items" rows="14">${esc(fmtItems(F.items))}</textarea></label>
+      <p class="muted small">ນ້ຳໜັກລວມ: <b id="f-wsum">${wsumOf(F.items)}</b> (ຄວນເປັນ 100 ສຳລັບຟອມຄະແນນ). ຕົວຢ່າງ: <code>ການຮ່ວມມື: ຊ່ວຍເຫຼືອທີມ | % | ≥ 80% | 20</code></p>
+      ${users.length ? `<p class="muted small">ກຳລັງໃຊ້ໂດຍ: ${users.map(esc).join(', ')}</p>` : ''}
+      <button class="btn pri block" data-act="formSave" data-id="${esc(id)}">${ic('check')} ບັນທຶກຟອມ</button></div></fieldset>`;
+  }
   function hrConfig() {
     const C = A.B.config, locked = A.B.rounds.some(r => r.status === 'eval');
     const lines = a => esc((a || []).join('\n'));
-    const QT = { lead: 'ຫົວໜ້າປະເມີນ — ກຸ່ມຫົວໜ້າ', staff: 'ຫົວໜ້າປະເມີນ — ກຸ່ມວິຊາການ/ບໍລິການ', audit: 'ຫົວໜ້າປະເມີນ — ກວດສອບພາຍໃນ', sac: 'ຫົວໜ້າປະເມີນ — ຄວາມເສຍສະຫຼະ', peer: 'ເພື່ອນຮ່ວມງານປະເມີນ', sub: 'ລູກນ້ອງປະເມີນຫົວໜ້າ' };
     const num = (k, i, v) => `<input class="in" type="number" min="0" max="100" data-c="${k}" data-ci="${i}" value="${v}" style="min-height:40px;padding:4px 6px" aria-label="${i}">`;
-    let h = locked ? `<div class="alert">ກຳລັງປະເມີນຢູ່ — ແກ້ການຕັ້ງຄ່າບໍ່ໄດ້ຈົນກວ່າຈະປິດຮອບ</div>` : `<div class="alert info">ໜຶ່ງແຖວ = ໜຶ່ງຂໍ້. ນ້ຳໜັກ 4 ດ້ານ ແລະ ສັດສ່ວນດ້ານ II ຕ້ອງລວມ = 100.</div>`;
+    let h = locked ? `<div class="alert">ກຳລັງປະເມີນຢູ່ — ແກ້ການຕັ້ງຄ່າບໍ່ໄດ້ຈົນກວ່າຈະປິດຮອບ</div>` : `<div class="alert info">ໜຶ່ງແຖວ = ໜຶ່ງຂໍ້. ນ້ຳໜັກ 4 ດ້ານ ແລະ ສັດສ່ວນດ້ານ II ຕ້ອງລວມ = 100. ດ້ານ III/IV ຂຽນເປັນ: ຫົວຂໍ້ | ຫົວໜ່ວຍ | ເປົ້າໝາຍ | ນ້ຳໜັກ.</div>`;
     h += `<div class="card"><div class="card-h">${ic('users')}<h3>ເພື່ອນຮ່ວມງານປະເມີນ</h3></div>
       <p class="muted small">ບໍ່ຕ້ອງກຳນົດວ່າໃຜປະເມີນໃຜ. ໃສ່ພຽງຈຳນວນ ແລ້ວລະບົບແບ່ງເພື່ອນໃຫ້ແຕ່ລະຄົນເອງ ຕອນເປີດຮອບປະເມີນ. (ໃສ່ 0 = ບໍ່ແບ່ງອັດຕະໂນມັດ)</p>
       <div class="row"><label class="f grow" style="margin:0"><span>ແຕ່ລະຄົນຖືກເພື່ອນປະເມີນ ຈັກຄົນ</span><input class="in" id="c-peerN" type="number" inputmode="numeric" min="0" max="10" value="${peerN()}"></label>
@@ -733,10 +832,10 @@
         <div class="scroll"><table class="tbl"><tr><th>ດ້ານ I</th><th>II</th><th>III</th><th>IV</th></tr><tr>${g.w.map((v, i) => `<td>${num('w', i, v)}</td>`).join('')}</tr>
         <tr><th>ຫົວໜ້າ</th><th>ລູກນ້ອງ</th><th>ເພື່ອນ</th><th>ເສຍສະຫຼະ</th></tr><tr>${['sup', 'sub', 'peer', 'sac'].map(s => `<td>${num('sp', s, g.split[s])}</td>`).join('')}</tr></table></div>
         <label class="f"><span>ຊື່ດ້ານ II</span><input class="in" data-c="iiName" value="${esc(g.iiName)}"></label>
-        <label class="f"><span>ລາຍການດ້ານ III (ລະບຽບວິໄນ)</span><textarea class="in" data-c="iii" rows="5">${lines(g.iii)}</textarea></label>
-        <label class="f"><span>ລາຍການດ້ານ IV</span><textarea class="in" data-c="iv" rows="3">${lines(g.iv)}</textarea></label></details>`;
+        <label class="f"><span>ລາຍການດ້ານ III (ລະບຽບວິໄນ) — ຫົວຂໍ້ | ຫົວໜ່ວຍ | ເປົ້າໝາຍ | ນ້ຳໜັກ</span><textarea class="in" data-c="iii" rows="7">${esc(fmtItems(g.iii))}</textarea></label>
+        <label class="f"><span>ລາຍການດ້ານ IV — ຫົວຂໍ້ | ຫົວໜ່ວຍ | ເປົ້າໝາຍ | ນ້ຳໜັກ</span><textarea class="in" data-c="iv" rows="4">${esc(fmtItems(g.iv))}</textarea></label></details>`;
     }
-    h += `<div class="card"><h3>ຄຳຖາມ</h3>${Object.entries(QT).map(([q, t]) => `<label class="f"><span>${t}</span><textarea class="in" data-q="${q}" rows="5">${lines(C.questions[q])}</textarea></label>`).join('')}</div>
+    h += `<p class="muted small">ຟອມຄຳຖາມ ຂອງຫົວໜ້າສາຍງານ/ເພື່ອນ/ລູກນ້ອງ ຕັ້ງຢູ່ແຖບ <a href="#hr/forms">ຟອມ</a>.</p>
       <button class="btn pri block" data-act="cfgSave">ບັນທຶກການຕັ້ງຄ່າ</button></fieldset>`;
     return h;
   }
@@ -805,6 +904,7 @@
       const R = { home: vHome, kpi: vKpi, pres: vPres, form: vForm, res: p.length ? vRes : vResList, print: vPrint, hr: vHr };
       if (r !== 'kpi') A.kedit = null;
       if (r !== 'hr' || p[0] !== 'peer') A.peerSel = null;
+      if (r !== 'hr' || p[0] !== 'forms') A.fdraft = null;
       if (r !== 'hr' || p[0] !== 'roles' || !p[1]) { A.rsel = null; A.rq = ''; }
       html = crumbs(r, p) + (R[r] || vHome)(...p);
     }
@@ -863,7 +963,7 @@
       const r = await call('kpiPres', { emps, ok: true }, { noRender: true });
       if (r.ok) { toast('ອະນຸມັດແລ້ວ ' + emps.length + ' ຄົນ', 'ok'); go('#home'); } else render();
     },
-    setPct(el) { const i = $(`[data-p="${el.dataset.i}"]`); i.value = el.dataset.v; updLive(); },
+    setPct(el) { const i = $(`[data-p="${el.dataset.k}"]`); i.value = el.dataset.v; updLive(); },
     async formSubmit() {
       const c = collectForm(), miss = missing(c);
       $$('.qrow.miss').forEach(x => x.classList.remove('miss'));
@@ -873,7 +973,8 @@
         return toast(`ຍັງຕອບບໍ່ຄົບ ${miss.length} ຂໍ້ (ໝາຍສີແດງ)`, 'err');
       }
       if (!confirm('ສົ່ງຟອມນີ້? ສົ່ງແລ້ວຈະແກ້ໄຂບໍ່ໄດ້.')) return;
-      const r = await call('answerSubmit', { form: c.n, emp: c.e.code, ans: c.ans }, { noRender: true });
+      const ans = Object.assign({}, c.ans); if (ans.sac) ans.sac = ans.sac[0];
+      const r = await call('answerSubmit', { form: c.n, emp: c.e.code, ans }, { noRender: true });
       if (r.ok) { LSS(draftKey(c.n, c.e.code), null); toast('ສົ່ງແລ້ວ ຂອບໃຈ!', 'ok'); go('#home'); } else render();
     },
     print() { window.print(); },
@@ -932,6 +1033,32 @@
     },
     async roundMove(el) { if (confirm(el.dataset.t + '?')) await call('roundStatus', { id: el.dataset.id, status: el.dataset.s }); },
     async roundSel(el) { A.roundSel = el.dataset.id || null; await call('boot'); },
+    async formSave(el) {
+      const id = el.dataset.id, C = JSON.parse(JSON.stringify(A.B.config));
+      const row = { id: id === 'new' ? 'f' + Date.now().toString(36) : id, name: $('#f-name').value.trim(), kind: $('#f-kind').value, items: parseItems($('#f-items').value) };
+      const i = C.forms.findIndex(f => f.id === id);
+      if (i >= 0) C.forms[i] = row; else C.forms.push(row);
+      const errs = validateConfig(C);
+      if (errs.length) return toast(errs.join('\n'), 'err');
+      const r = await call('configSave', { config: { forms: C.forms } }, { noRender: true });
+      if (r.ok) { toast('ບັນທຶກຟອມແລ້ວ', 'ok'); go('#hr/forms'); } else render();
+    },
+    async formDel(el) {
+      const f = A.B.config.forms.find(x => x.id === el.dataset.id), u = formUsers(el.dataset.id);
+      if (u.length) return toast('ຟອມນີ້ກຳລັງຖືກໃຊ້ໂດຍ ' + u.join(', ') + ' — ປ່ຽນໄປເລືອກຟອມອື່ນກ່ອນ', 'err');
+      if (!confirm(`ລຶບຟອມ "${f.name}"?`)) return;
+      const r = await call('configSave', { config: { forms: A.B.config.forms.filter(x => x.id !== el.dataset.id) } });
+      if (r.ok) toast('ລຶບແລ້ວ', 'ok');
+    },
+    async fsSave() {
+      const groups = {};
+      for (const d of $$('#fsel details[data-gk]')) {
+        const fs = {}; $$('input[type=radio]:checked', d).forEach(r => { fs[r.name.split('-').pop()] = r.value; });
+        groups[d.dataset.gk] = { fs };
+      }
+      const r = await call('configSave', { config: { groups } });
+      if (r.ok) toast('ບັນທຶກແລ້ວ', 'ok');
+    },
     async cfgSave() {
       const C = JSON.parse(JSON.stringify(A.B.config)), lines = v => v.split('\n').map(x => x.trim()).filter(Boolean);
       C.orgName = $('#c-org').value; C.iTemplate = lines($('#c-itpl').value);
@@ -939,9 +1066,8 @@
         const g = C.groups[d.dataset.g];
         $$('[data-c="w"]', d).forEach(i => { g.w[Number(i.dataset.ci)] = Number(i.value); });
         $$('[data-c="sp"]', d).forEach(i => { g.split[i.dataset.ci] = Number(i.value); });
-        g.iiName = $('[data-c="iiName"]', d).value; g.iii = lines($('[data-c="iii"]', d).value); g.iv = lines($('[data-c="iv"]', d).value);
+        g.iiName = $('[data-c="iiName"]', d).value; g.iii = parseItems($('[data-c="iii"]', d).value); g.iv = parseItems($('[data-c="iv"]', d).value);
       }
-      $$('#cfg textarea[data-q]').forEach(t => { C.questions[t.dataset.q] = lines(t.value); });
       const errs = validateConfig(C);
       if (errs.length) return toast(errs.join('\n'), 'err');
       const r = await call('configSave', { config: C });
@@ -999,6 +1125,19 @@
     document.body.appendChild(a); a.click(); a.remove();
   }
 
+  async function pickXlsx(t) {
+    const file = t.files[0]; t.value = '';
+    if (!file) return;
+    try {
+      const items = await readXlsx(file);
+      if (!items.length) return toast('ບໍ່ພົບລາຍການຂໍ້ໃນໄຟລ໌ນີ້', 'err');
+      const nm = file.name.replace(/\.(xlsx|docx)+/gi, '').replace(/\.+$/, '');
+      A.fdraft = { id: 'new', name: nm, kind: /ທີມ/.test(nm) ? 'team' : /ເພື່ອນ/.test(nm) ? 'peer' : 'sup', items };
+      toast(`ອ່ານໄດ້ ${items.length} ຂໍ້ — ກວດຊື່/ປະເພດ ແລ້ວກົດ "ບັນທຶກຟອມ"`, 'ok');
+      go('#hr/forms/new');
+    } catch (x) { toast('ອ່ານໄຟລ໌ບໍ່ໄດ້ — ຕ້ອງເປັນໄຟລ໌ Excel (.xlsx) ທີ່ມີຖັນ ຕົວຊີ້ວັດ ແລະ ນ້ຳໜັກ', 'err'); }
+  }
+
   document.addEventListener('click', e => {
     const go2 = e.target.closest('[data-go]');
     if (go2 && !e.target.closest('a,button')) return go(go2.dataset.go);
@@ -1016,6 +1155,7 @@
     const t = e.target;
     if (t.dataset.kf && A.kedit) { A.kedit.items[Number(t.dataset.i)][t.dataset.kf] = t.value; updWsum(); }
     else if (t.closest('#fm')) updLive();
+    else if (t.id === 'f-items') { const s = $('#f-wsum'); if (s) s.textContent = wsumOf(parseItems(t.value).map(i => ({ w: i.w }))); }
     else if (t.id === 'rq') { A.rq = t.value; render(); const q = $('#rq'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     else if (t.id === 'hr-q') { A.hrQ = t.value; render(); const q = $('#hr-q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
   });
@@ -1024,6 +1164,7 @@
     if (t.closest('#fm')) updLive();
     else if (t.id === 'hr-dept') { A.hrDept = t.value; render(); }
     else if (t.id === 'hr-todo') { A.hrTodo = t.checked; render(); }
+    else if (t.id === 'f-xlsx') pickXlsx(t);
     else if (t.classList.contains('rmem')) {
       const l = A.rsel.list;
       if (t.checked) { if (!l.includes(t.value)) l.push(t.value); } else l.splice(l.indexOf(t.value), 1);

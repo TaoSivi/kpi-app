@@ -5,7 +5,7 @@ const R = __dirname + '/../';
 const { handle } = require(R + 'src/server.js');
 const SC = require(R + 'src/scoring.js');
 const { memStore } = require(R + 'tests/helpers.js');
-const C = require(R + 'tests/helpers.js').testConfig();
+const C = SC.DEFAULT_CONFIG;
 const hash = s => crypto.createHash('sha256').update('salt' + s).digest('hex');
 const mk = (code, group, sup, roles = [], dept = 'ບໍລິຫານ') => ({ code, name: 'ຄົນ ' + code, dept, div: '', pos: group || 'ຜູ້ບໍລິຫານ', group, sup, appr: '', roles, active: true, pin: hash('1234'), fails: 0, lockUntil: 0 });
 const staff = [
@@ -54,15 +54,16 @@ for (const e of evald) {
   else { assert.equal(n[4].length, 0); assert.equal(types.length, 3); }
 }
 
-// 4) submit every form with MAX answers (and check question counts per group)
-const rate = n => Array(n).fill(5);
+// 4) submit every form with 100% on every item, using the form the group was given in the library
+const pc = n => Array(n).fill(100);
+const formOf = (g, kind) => C.forms.find(f => f.id === g.fs[kind]);
 for (const e of evald) {
-  const g = C.groups[e.group], Q = C.questions;
-  const f1 = { i: [100, 100], iii: rate(g.iii.length), iv: g.w[3] ? rate(g.iv.length) : [], str: 'ດີ', imp: '', cmt: '' };
+  const g = C.groups[e.group];
+  const f1 = { i: [100, 100], iii: pc(g.iii.length), iv: g.w[3] ? pc(g.iv.length) : [], sac: 100, str: 'ດີ', imp: '', cmt: '' };
   ok(as(e.sup)('answerSubmit', { form: 1, emp: e.code, ans: f1 }));
-  ok(as(e.sup)('answerSubmit', { form: 2, emp: e.code, ans: { q: rate(Q[g.q2].length), s: rate(Q.sac.length) } }));
-  for (const by of need[e.code][3]) ok(as(by)('answerSubmit', { form: 3, emp: e.code, ans: { q: rate(Q.peer.length) } }));
-  for (const by of need[e.code][4]) ok(as(by)('answerSubmit', { form: 4, emp: e.code, ans: { q: rate(Q.sub.length) } }));
+  ok(as(e.sup)('answerSubmit', { form: 2, emp: e.code, ans: { v: pc(formOf(g, 'sup').items.length) } }));
+  for (const by of need[e.code][3]) ok(as(by)('answerSubmit', { form: 3, emp: e.code, ans: { v: pc(formOf(g, 'peer').items.length) } }));
+  for (const by of need[e.code][4]) ok(as(by)('answerSubmit', { form: 4, emp: e.code, ans: { v: pc(formOf(g, 'team').items.length) } }));
 }
 ok(HR('roundStatus', { id: 'R1', status: 'closed' }));
 const res = ok(HR('boot')).boot.results;

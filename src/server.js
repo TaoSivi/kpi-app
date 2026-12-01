@@ -31,7 +31,7 @@ function run(req, store) {
   if (!db.roles.length) db.roles = clone(DEFAULT_ROLES);
   const adm = db.roles.find(r => r.code === 'ADMIN');
   if (adm) adm.perms = PERMS.slice(); else db.roles.unshift(clone(DEFAULT_ROLES[0]));
-  const X = ctx(db, db.config || clone(SC.DEFAULT_CONFIG), store);
+  const X = ctx(db, loadConfig(db.config), store);
   if (req.a === 'login') return login(X, req);
   const fn = ACTIONS[req.a];
   if (!fn) throw E('ບໍ່ຮູ້ຈັກຄຳສັ່ງ');
@@ -39,6 +39,15 @@ function run(req, store) {
   fn(X, u, req);
   if (X.ch.size) store.save(db, [...X.ch]);
   return { ok: true, boot: boot(X, u, req) };
+}
+
+// ການຕັ້ງຄ່າເກົ່າ (ກ່ອນມີຄັງຟອມ) ໃຊ້ບໍ່ໄດ້ແລ້ວ — ໃຊ້ຄ່າໃໝ່ ແຕ່ເກັບຊື່ບໍລິສັດ/ຈຳນວນເພື່ອນ/ແມ່ແບບດ້ານ I ໄວ້
+function loadConfig(saved) {
+  const d = clone(SC.DEFAULT_CONFIG);
+  if (!saved) return d;
+  if (Array.isArray(saved.forms)) return saved;
+  for (const k of ['orgName', 'peerCount', 'iTemplate']) if (saved[k] != null) d[k] = saved[k];
+  return d;
 }
 
 function ctx(db, cfg, store) {
@@ -176,23 +185,28 @@ function canEval(X, u, form, e, r) {
   return [1, 2, 3, 4].includes(form) && evaluators(X, r, e, form).includes(u.code);
 }
 function cleanAns(X, form, e, k, a) {
-  const g = X.cfg.groups[e.group], Q = X.cfg.questions;
-  const r15 = (arr, n) => {
-    if (!Array.isArray(arr) || arr.length !== n || !arr.every(v => Number.isInteger(v) && v >= 1 && v <= 5))
-      throw E('ກະລຸນາໃຫ້ຄະແນນຄົບທຸກຂໍ້');
+  const g = X.cfg.groups[e.group];
+  const r100 = (arr, n) => {
+    if (!Array.isArray(arr) || arr.length !== n || !arr.every(v => typeof v === 'number' && v >= 0 && v <= 100))
+      throw E('ກະລຸນາໃສ່ % (0–100) ໃຫ້ຄົບທຸກຂໍ້');
     return arr;
   };
   const txt = v => String(v || '').slice(0, 2000);
-  const main = form === 2 ? Q[g.q2] : form === 3 ? Q.peer : form === 4 ? Q.sub : [1];
-  if (!(main || []).length) throw E('ຟອມນີ້ຍັງບໍ່ມີຄຳຖາມ — ໃຫ້ HR ໃສ່ຄຳຖາມໃນ ຕັ້ງຄ່າ ກ່ອນ');
   if (form === 1) {
     const i = a.i;
     if (!Array.isArray(i) || i.length !== k.items.length || !i.every(v => typeof v === 'number' && v >= 0 && v <= 100))
       throw E('ກະລຸນາໃສ່ % ບັນລຸ (0–100) ທຸກຕົວຊີ້ວັດ');
-    return { i, iii: r15(a.iii, g.iii.length), iv: r15(a.iv || [], g.w[3] ? g.iv.length : 0), str: txt(a.str), imp: txt(a.imp), cmt: txt(a.cmt) };
+    return { i, iii: r100(a.iii, g.iii.length), iv: r100(a.iv || [], g.w[3] ? g.iv.length : 0), sac: g.split.sac ? r100([a.sac], 1)[0] : null, str: txt(a.str), imp: txt(a.imp), cmt: txt(a.cmt) };
   }
-  if (form === 2) return { q: r15(a.q, Q[g.q2].length), s: r15(a.s, Q.sac.length), note: txt(a.note) };
-  return { q: r15(a.q, Q[form === 3 ? 'peer' : 'sub'].length), note: txt(a.note) };
+  const F = formOf(X, g, form);
+  return { f: F.id, v: r100(a.v, F.items.length), w: F.items.map(it => it.w), note: txt(a.note) };
+}
+// ຟອມ 2 = ຫົວໜ້າສາຍງານປະເມີນ, 3 = ເພື່ອນ, 4 = ລູກນ້ອງປະເມີນຫົວໜ້າ — ແຕ່ລະກຸ່ມເລືອກຟອມຈາກຄັງຟອມ
+const FORM_KIND = { 2: 'sup', 3: 'peer', 4: 'team' };
+function formOf(X, g, form) {
+  const F = X.cfg.forms.find(f => f.id === (g.fs || {})[FORM_KIND[form]]);
+  if (!F || !F.items.length) throw E('ກຸ່ມນີ້ຍັງບໍ່ໄດ້ເລືອກຟອມ — ໃຫ້ HR ເລືອກໃນ ໜ້າ HR › ຟອມ');
+  return F;
 }
 function answerSubmit(X, u, req) {
   const r = X.openRound();
@@ -414,18 +428,23 @@ function configSave(X, u, req) {
   X.need(X.can(u, 'config'));
   if (X.db.rounds.some(r => r.status === 'eval')) throw E('ກຳລັງປະເມີນຢູ່ — ແກ້ການຕັ້ງຄ່າບໍ່ໄດ້');
   const n = req.config || {}, cfg = clone(X.cfg), strs = a => (Array.isArray(a) ? a : []).map(s => String(s).trim()).filter(Boolean);
+  const items = a => (Array.isArray(a) ? a : []).map(o => ({ t: String(o.t || '').trim().slice(0, 300), u: String(o.u || '%').trim().slice(0, 20) || '%', tg: String(o.tg == null ? '' : o.tg).trim().slice(0, 40), w: Number(o.w) }))
+    .filter(o => o.t || o.w);
   for (const [k, g] of Object.entries(cfg.groups)) {
     const ng = (n.groups || {})[k]; if (!ng) continue;
-    g.w = (ng.w || g.w).map(Number);
-    for (const s of ['sup', 'sub', 'peer', 'sac']) g.split[s] = Number((ng.split || g.split)[s]) || 0;
-    g.iii = strs(ng.iii); g.iv = strs(ng.iv);
+    if (ng.w) g.w = ng.w.map(Number);
+    if (ng.split) for (const s of ['sup', 'sub', 'peer', 'sac']) g.split[s] = Number(ng.split[s]) || 0;
+    if (ng.iii) g.iii = items(ng.iii);
+    if (ng.iv) g.iv = items(ng.iv);
+    if (ng.fs) g.fs = { sup: String(ng.fs.sup || ''), peer: String(ng.fs.peer || ''), team: String(ng.fs.team || '') };
     if (ng.iiName) g.iiName = String(ng.iiName);
   }
-  for (const q of Object.keys(cfg.questions)) if (n.questions && n.questions[q]) cfg.questions[q] = strs(n.questions[q]);
+  if (Array.isArray(n.forms)) cfg.forms = n.forms.slice(0, 60).map(f => ({ id: String(f.id || '').slice(0, 40), name: String(f.name || '').trim().slice(0, 120), kind: f.kind, items: items(f.items).slice(0, 60) }));
   if (n.iTemplate) cfg.iTemplate = strs(n.iTemplate);
   if (n.orgName != null) cfg.orgName = String(n.orgName).trim().slice(0, 120);
   const errs = SC.validateConfig(cfg);
   if (errs.length) throw E(errs.join('\n'));
+  if (JSON.stringify(cfg).length > 45000) throw E('ການຕັ້ງຄ່າໃຫຍ່ເກີນໄປ — ລຶບຟອມທີ່ບໍ່ໃຊ້ອອກ');
   X.db.config = cfg; X.cfg = cfg; X.ch.add('config');
 }
 function roleSave(X, u, req) {
