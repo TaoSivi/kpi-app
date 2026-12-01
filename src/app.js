@@ -707,7 +707,7 @@
     if (extra.length) out.push({ name: 'ຟອມອື່ນໆ', ids: extra });
     return out;
   }
-  // ---------- ມອບໝາຍແບບງ່າຍ: ໃຜຖືກປະເມີນ + ຟອມ (ໂຟເດີ KPI 2026) + ຜູ້ປະເມີນ ----------
+  // ---------- ມອບໝາຍແບບງ່າຍ: ຜູ້ປະເມີນ → ຜູ້ຖືກປະເມີນ → ຟອມ (ໂຟເດີ KPI 2026) ----------
   function hrEasy() {
     const C = A.B.config;
     const W = A.work && A.work.mode === 'easy' ? A.work : (A.work = { mode: 'easy', emps: [], fids: [], raters: [], q1: '', q3: '', remove: false });
@@ -718,14 +718,18 @@
     const step = (n, t, cnt, clr) => `<div class="card-h"><span class="snum">${n}</span><h3>${t}</h3>${chip(cnt + ' ຄົນ/ອັນ', cnt ? 'teal' : 'grey')}${cnt ? `<button class="link" data-act="easyClear" data-w="${clr}">ລ້າງ</button>` : ''}</div>`;
     const person = (cls, sel, s) => `<label class="check" style="border-bottom:1px solid var(--line)"><input type="checkbox" class="${cls}" value="${esc(s.code)}" ${sel.includes(s.code) ? 'checked' : ''}>
       <span class="grow">${esc(s.name)} <span class="muted small">${esc(s.dept || '')} · ${esc(s.pos || '')}</span></span>${G(s.group) ? '' : chip('ບໍ່ຖືກປະເມີນ', 'grey')}</label>`;
-    // 1) ໃຜຖືກປະເມີນ
+    // 1) ຜູ້ປະເມີນ
+    h += `<div class="card">${step(1, 'ຜູ້ປະເມີນ (ໃຜເປັນຄົນປະເມີນ)', W.raters.length, 'raters')}
+      <input class="in" id="e-q3" placeholder="ຄົ້ນຫາຊື່ / ພະແນກ / ຕຳແໜ່ງ" value="${esc(W.q3)}" style="margin:0 0 8px">
+      <div class="asglist">${all.filter(s => match(s, W.q3)).map(s => person('e-rater', W.raters, s)).join('') || '<p class="muted">ບໍ່ພົບ</p>'}</div></div>`;
+    // 2) ຜູ້ຖືກປະເມີນ
     const evaluatedPeople = all.filter(s => G(s.group));
-    h += `<div class="card">${step(1, 'ໃຜຖືກປະເມີນ', W.emps.length, 'emps')}
+    h += `<div class="card">${step(2, 'ຜູ້ຖືກປະເມີນ (ປະເມີນໃຜ)', W.emps.length, 'emps')}
       <div class="chips-row">${Object.entries(C.groups).map(([k, g]) => { const ps = evaluatedPeople.filter(s => s.group === k); const full = ps.length && ps.every(s => W.emps.includes(s.code));
         return ps.length ? `<button class="chip-btn ${full ? 'on' : ''}" data-act="easyGroup" data-g="${k}">${full ? '✓ ' : ''}${esc(g.name)} (${ps.length})</button>` : ''; }).join('')}</div>
       <input class="in" id="e-q1" placeholder="ຄົ້ນຫາຊື່ / ພະແນກ / ຕຳແໜ່ງ" value="${esc(W.q1)}" style="margin:8px 0">
       <div class="asglist">${evaluatedPeople.filter(s => match(s, W.q1)).map(s => person('e-emp', W.emps, s)).join('') || '<p class="muted">ບໍ່ພົບ</p>'}</div></div>`;
-    // 2) ຟອມ — ຈັດເປັນໂຟເດີ ຄືໃນ KPI 2026
+    // 3) ຟອມ — ຈັດເປັນໂຟເດີ ຄືໃນ KPI 2026
     const KS = { sup: 'ຫົວໜ້າ', peer: 'ເພື່ອນ', team: 'ລູກນ້ອງ' };
     const folders = foldersOf(C);
     const frow = id => {
@@ -735,16 +739,12 @@
         ${f.kind === 'overall' ? chip('KPI ລວມ', 'ok') : chip(KS[f.kind], 'teal') + chip(f.items.length + ' ຂໍ້', 'grey')}</label>`;
     };
     const folder = (name, ids) => `<details class="folder" open><summary>${ic('file')} <b>${esc(name)}</b>${ids.filter(i => W.fids.includes(i)).length ? ' ' + chip('ຕິກ ' + ids.filter(i => W.fids.includes(i)).length, 'teal') : ''}</summary>${ids.map(frow).join('')}</details>`;
-    h += `<div class="card">${step(2, 'ຟອມ (ຕິກໄດ້ຫຼາຍອັນ)', W.fids.length, 'fids')}
+    h += `<div class="card">${step(3, 'ເລືອກຟອມ (ຕິກໄດ້ຫຼາຍອັນ)', W.fids.length, 'fids')}
       <p class="muted small" style="margin:0 0 8px">ຊື່ຟອມ ແລະ ໂຟເດີ ຕາມໄຟລ໌ KPI 2026 ທຸກຢ່າງ. ໄຟລ໌ KPI_..._2026 = ປະເມີນລວມ (ຕັ້ງ KPI + ໃຫ້ຄະແນນລວມ) ຂອງກຸ່ມນັ້ນ ໃຊ້ໄດ້ສະເພາະຄົນໃນກຸ່ມນັ້ນ.</p>
       ${folders.map(f => folder(f.name, f.ids)).join('')}</div>`;
-    // 3) ຜູ້ປະເມີນ
-    h += `<div class="card">${step(3, 'ໃຜເປັນຜູ້ປະເມີນ', W.raters.length, 'raters')}
-      <input class="in" id="e-q3" placeholder="ຄົ້ນຫາຊື່ / ພະແນກ / ຕຳແໜ່ງ" value="${esc(W.q3)}" style="margin:0 0 8px">
-      <div class="asglist">${all.filter(s => match(s, W.q3)).map(s => person('e-rater', W.raters, s)).join('') || '<p class="muted">ບໍ່ພົບ</p>'}</div></div>`;
     const n = W.emps.length * W.fids.length * W.raters.length;
     h += `<div class="card"><label class="check"><input type="checkbox" id="e-remove" ${W.remove ? 'checked' : ''}> <span>ເອົາອອກ (ແທນການເພີ່ມ)</span></label></div>
-      <div class="fbar no-print"><div class="fb-prog"><div class="t">${W.emps.length} ຄົນ × ${W.fids.length} ຟອມ × ${W.raters.length} ຜູ້ປະເມີນ = <b>${n}</b> ລາຍການ</div></div>
+      <div class="fbar no-print"><div class="fb-prog"><div class="t">${W.raters.length} ຜູ້ປະເມີນ × ${W.emps.length} ຄົນ × ${W.fids.length} ຟອມ = <b>${n}</b> ລາຍການ</div></div>
       <button class="btn pri ${n ? 'ready' : ''}" data-act="easySave" ${n ? '' : 'disabled'}>${ic('check')} ${W.remove ? 'ເອົາອອກ' : 'ບັນທຶກ'}</button></div>`;
     return h;
   }
@@ -756,7 +756,7 @@
     if (mode === 'io') return hrIO();
     if (mode) return notFound();
     return `<a class="card go" href="#hr/work/easy" style="border:2px solid var(--accent)"><div class="card-h">${ic('check')}<h3>ມອບໝາຍແບບງ່າຍ</h3>${chip('ໃຊ້ອັນນີ້ກ່ອນ', 'ok')}</div>
-        <p class="muted small"><b>ຕິກ 3 ຢ່າງ ແລ້ວບັນທຶກ:</b> ໃຜຖືກປະເມີນ → ຟອມ (ຈັດເປັນໂຟເດີ KPI 2026, ຕິກຫຼາຍອັນໄດ້) → ໃຜເປັນຜູ້ປະເມີນ. ຕິກຫຼາຍຄົນ ຫຼາຍຟອມ ພ້ອມກັນໄດ້. ຕ້ອງມີຮອບທີ່ເປີດຢູ່.</p></a>
+        <p class="muted small"><b>ຕິກ 3 ຢ່າງ ແລ້ວບັນທຶກ:</b> ຜູ້ປະເມີນ → ຜູ້ຖືກປະເມີນ → ຟອມ (ຈັດເປັນໂຟເດີ KPI 2026, ຕິກຫຼາຍອັນໄດ້). ຕິກຫຼາຍຄົນ ຫຼາຍຟອມ ພ້ອມກັນໄດ້. ຕ້ອງມີຮອບທີ່ເປີດຢູ່.</p></a>
       <a class="card go" href="#hr/work/io"><div class="card-h">${ic('down')}<h3>ນຳເຂົ້າ / ສົ່ງອອກ ດ້ວຍ Excel</h3>${chip('ເຮັດຫຼາຍຄົນພ້ອມກັນ', 'teal')}</div>
         <p class="muted small">ດາວໂຫຼດການມອບໝາຍເປັນ Excel/CSV → ແກ້ໃນ Excel → ນຳເຂົ້າກັບ. ຫຼື ເອົາຕາຕະລາງທີ່ມີຢູ່ແລ້ວມາວາງ.</p></a>
       <a class="card go" href="#hr/work/head"><div class="card-h">${ic('shield')}<h3>ຕັ້ງຫົວໜ້າໂດຍກົງ (ໂຄງສ້າງ)</h3></div>
