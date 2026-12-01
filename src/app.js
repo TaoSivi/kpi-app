@@ -179,7 +179,6 @@
 
   // ---------- home ----------
   // ຖ້າຜູ້ປະເມີນມີຫຼາຍຟອມກ່ຽວກັບຄົນດຽວກັນ ໃຫ້ເຫັນຊື່ຟອມ
-  const fname = d => { const f = d.fid && A.B.config.forms.find(x => x.id === d.fid); return f && A.B.duties.filter(x => x.kind === d.kind && x.emp === d.emp).length > 1 ? ' · ' + esc(f.name) : ''; };
   function dutyInfo(d) {
     const e = S(d.emp) || { name: d.emp, pos: '' }, g = G(e.group), who = `${esc(e.name)}${e.pos ? ' · ' + esc(e.pos) : ''}`;
     switch (d.kind) {
@@ -188,9 +187,9 @@
       case 'kpiHr': return { b: 'KPI', t: 'HR ກວດ KPI', sub: who, href: '#kpi/' + d.emp };
       case 'kpiAppr': return { b: 'KPI', t: 'ອະນຸມັດ KPI', sub: who, href: '#kpi/' + d.emp };
       case 'f1': return { t: 'ປະເມີນລວມ', sub: who, href: '#form/1/' + d.emp, blocked: d.blocked };
-      case 'f2': return { t: f2Title(g), sub: who + fname(d), href: '#form/2/' + d.emp + '/' + d.fid };
-      case 'f3': return { t: 'ປະເມີນເພື່ອນຮ່ວມງານ', sub: who + fname(d), href: '#form/3/' + d.emp + '/' + d.fid };
-      case 'f4': return { t: 'ປະເມີນຫົວໜ້າຂອງທ່ານ', sub: who + fname(d), href: '#form/4/' + d.emp + '/' + d.fid };
+      case 'f2': return { t: f2Title(g), sub: who, href: '#form/2/' + d.emp + '/' + d.fid };
+      case 'f3': return { t: 'ປະເມີນເພື່ອນຮ່ວມງານ', sub: who, href: '#form/3/' + d.emp + '/' + d.fid };
+      case 'f4': return { t: 'ປະເມີນຫົວໜ້າຂອງທ່ານ', sub: who, href: '#form/4/' + d.emp + '/' + d.fid };
     }
     return { b: '?', t: d.kind, sub: who, href: '#home' };
   }
@@ -204,48 +203,62 @@
     return `<a class="srow${d.done ? ' done' : ''}" href="${x.href}"><span class="sico">${d.done ? ic('check') : icn}</span><div class="grow"><div class="t">${x.t}</div>
       <div class="muted small">${x.sub}</div></div>${d.done ? chip('ເຮັດແລ້ວ', 'ok') : (x.chip || `<span class="pill-btn">ເຮັດເລີຍ ${ic('go')}</span>`)}</a>`;
   }
-  const STAGES = [['ຕັ້ງ ແລະ ອະນຸມັດ KPI', ['kpiSet', 'kpiAck', 'kpiHr', 'kpiAppr', 'kpiPres']], ['ປະເມີນລູກນ້ອງ', ['f1', 'f2']], ['ປະເມີນເພື່ອນ / ຫົວໜ້າ', ['f3', 'f4']]];
-  const pctOf = (a, b) => (b ? Math.round(a / b * 100) : 0);
+  // ໜ້າຫຼັກ: 1) ຂ້ອຍຕ້ອງປະເມີນໃຜ (ແຕ່ລະຄົນ + ຟອມ) 2) ວຽກ KPI (ຖ້າມີ) 3) ຄະແນນຂອງຂ້ອຍ
+  const FORM_K = ['f1', 'f2', 'f3', 'f4'];
+  const dutyForm = d => {
+    if (d.kind === 'f1') { const g = G((S(d.emp) || {}).group); return (g && g.file) || 'ປະເມີນລວມ (ຟອມ KPI ຫຼັກ)'; }
+    const f = A.B.config.forms.find(x => x.id === d.fid);
+    return f ? f.name : dutyInfo(d).t;
+  };
+  function formBtn(d) {
+    const x = dutyInfo(d), t = `<span class="grow">${esc(dutyForm(d))}</span>`;
+    if (d.soon) return `<div class="fbtn off">${t}${chip('ຍັງບໍ່ເປີດ', 'grey')}</div>`;
+    if (x.blocked) return `<div class="fbtn off">${t}${chip('ລໍ KPI ອະນຸມັດ', 'grey')}</div>`;
+    return `<a class="fbtn${d.done ? ' done' : ''}" href="${x.href}">${t}${d.done ? chip('✓ ສົ່ງແລ້ວ', 'ok') : `<span class="pill-btn">ກອກ ${ic('go')}</span>`}</a>`;
+  }
+  function personCard(p) {
+    const e = S(p.emp) || { name: p.emp }, n = p.L.filter(d => d.done).length;
+    return `<div class="pcard${n === p.L.length ? ' all' : ''}"><div class="pc-h"><span class="avatar" aria-hidden="true">${esc(initial(e.name))}</span>
+      <div class="grow"><b>${esc(e.name)}</b><div class="muted small">${esc([e.pos, e.dept].filter(Boolean).join(' · '))}</div></div>
+      ${chip(n + '/' + p.L.length, n === p.L.length ? 'ok' : 'grey')}</div>${p.L.map(formBtn).join('')}</div>`;
+  }
+  function myScore() {
+    const B = A.B, me = B.me, r = B.results.find(x => x.emp === me.code), own = kpiOf(me.code);
+    if (!r && !G(me.group)) return '';
+    let h = `<div class="card"><div class="card-h">${ic('chart')}<h3>ຄະແນນຂອງຂ້ອຍ</h3></div>`;
+    if (r && r.total != null) {
+      const g = G(r.group), sec = [['I. ວຽກງານວິຊາສະເພາະ', r.I, g.w[0]], ['II. ' + g.iiName, r.II, g.w[1]], ['III. ລະບຽບວິໄນ', r.III, g.w[2]], ['IV. ເສດຖະກິດ ການເມືອງ-ສັງຄົມ', r.IV, g.w[3]]].filter(s => s[2]);
+      h += `<div class="row">${gradeBox(r)}<div class="grow"><div class="big">${f1d(r.total)}%</div><div>ລະດັບ ${esc(r.grade)} — ${esc(gradeText(r.grade))}</div></div></div>
+        ${sec.map(([t, v, w]) => `<div class="pr"><div class="row between"><span>${esc(t)}</span><b>${f1d(v)} <span class="muted small">/ ${w}</span></b></div><div class="pbar"><i style="width:${Math.max(0, Math.min(100, (v || 0) / w * 100))}%"></i></div></div>`).join('')}
+        <a class="pill-btn" href="#res/${esc(me.code)}">ເບິ່ງລາຍລະອຽດ ${ic('go')}</a>`;
+    } else h += `<p class="muted">${r ? 'ຜົນຂອງທ່ານຍັງບໍ່ຄົບ (ຜູ້ປະເມີນລວມຍັງບໍ່ໄດ້ສົ່ງ ຫຼື KPI ຍັງບໍ່ອະນຸມັດ).' : 'ຄະແນນຂອງທ່ານຈະສະແດງຢູ່ນີ້ ເມື່ອ HR ປະກາດຜົນ.'}</p>`;
+    if (own || G(me.group)) h += `<p class="muted small" style="margin-top:10px">KPI ຂອງຂ້ອຍ: ${own ? kchip(own.status) + ` <a href="#kpi/${esc(me.code)}">ເບິ່ງ</a>` : 'ຍັງບໍ່ໄດ້ຕັ້ງ (' + esc(nm(ownerOf(me))) + ')'}</p>`;
+    return h + '</div>';
+  }
   function vHome() {
     const B = A.B, r = B.round;
     if (!r) return `<div class="card"><h2>ຍັງບໍ່ມີຮອບປະເມີນ</h2><p>${can('round') ? '<a href="#hr/round">ສ້າງຮອບປະເມີນ</a>' : 'ລໍຖ້າ HR ເປີດຮອບປະເມີນ'}</p></div>`;
-    const pend = B.duties.filter(d => !d.done && d.kind !== 'kpiPres'), done = B.duties.filter(d => d.done), pres = B.duties.filter(d => d.kind === 'kpiPres');
-    const G3 = STAGES.map(([, kinds]) => {
-      const L = B.duties.filter(d => kinds.includes(d.kind)), dn = L.filter(d => d.done).length;
-      return { total: L.length, done: dn, left: L.length - dn, pct: pctOf(dn, L.length) };
-    });
-    const overall = pctOf(done.length, B.duties.length), formsPct = pctOf(G3[1].done + G3[2].done, G3[1].total + G3[2].total);
-    const roundPct = { setup: 25, eval: 60, closed: 85, published: 100 }[r.status] || 0, C = 2 * Math.PI * 50;
-    let h = `<h1>ສະບາຍດີ ${esc(B.me.name)}</h1><p class="muted">ມາເບິ່ງຄວາມຄືບໜ້າຂອງທ່ານ · ${esc(r.name)} · ${ROUND_ST[r.status]}</p>`;
+    const ev = B.duties.filter(d => FORM_K.includes(d.kind)).sort((x, y) => x.kind.localeCompare(y.kind));
+    const kpiT = B.duties.filter(d => !FORM_K.includes(d.kind) && d.kind !== 'kpiPres' && !d.done), pres = B.duties.filter(d => d.kind === 'kpiPres');
+    const people = [...new Set(ev.map(d => d.emp))].map(emp => ({ emp, L: ev.filter(d => d.emp === emp) }))
+      .sort((x, y) => (x.L.every(d => d.done) - y.L.every(d => d.done)) || nm(x.emp).localeCompare(nm(y.emp)));
+    const nDone = ev.filter(d => d.done).length, pct = ev.length ? Math.round(nDone / ev.length * 100) : 0;
+    let h = `<h1>ສະບາຍດີ ${esc(B.me.name)}</h1><p class="muted">${esc(r.name)} · ${ROUND_ST[r.status]}</p>`;
     if (r.id !== (B.rounds.find(x => x.status === 'setup' || x.status === 'eval') || {}).id && A.roundSel)
       h += `<div class="alert info">ກຳລັງເບິ່ງຮອບເກົ່າ <button class="link" data-act="roundSel" data-id="">ກັບໄປຮອບປັດຈຸບັນ</button></div>`;
-    h += '<!--HERO-->' + `<div class="dash"><div class="stages">${STAGES.map((st, i) => { const g = G3[i]; return `<div class="stage s${i + 1}"><div class="arrow"><small>ຄ້າງ</small><b>${g.left}</b></div>
-        <div><div class="lab">${st[0]}</div><div class="pct"><span class="mbar"><i style="width:${g.pct}%"></i></span><span class="pchip">${g.pct}%</span></div></div>
-        <div class="metrics"><div><span>ເຮັດແລ້ວ</span><b>${g.done}/${g.total}</b></div><div><span>ຄ້າງ</span><b>${g.left}</b></div></div></div>`; }).join('')}</div>
-      <div class="card donutcard"><h3 class="dc-title">ຄວາມຄືບໜ້າ ${esc(r.name)}</h3>
-        <div class="donut" role="img" aria-label="ເຮັດແລ້ວ ${overall}%"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="dt" cx="60" cy="60" r="50"/>
-          <circle class="dp" cx="60" cy="60" r="50" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - overall / 100)).toFixed(1)}"/></svg>
-          <div class="dc"><b>${overall}%</b><small>ເຮັດແລ້ວ</small></div></div>
-        ${[['ຕັ້ງ ແລະ ອະນຸມັດ KPI', G3[0].pct, 'b1'], ['ຟອມປະເມີນ', formsPct, 'b2'], ['ໄລຍະຂອງຮອບ', roundPct, 'b3']].map(([t, v, c]) =>
-          `<div class="pr"><div class="row between"><span>${t}</span><b>${v}%</b></div><div class="pbar ${c}"><i style="width:${v}%"></i></div></div>`).join('')}</div></div>`;
-    const order = d => (dutyInfo(d).blocked || d.soon ? 1 : 0);
-    const rows = (pres.length ? `<a class="srow" href="#pres"><span class="sico">${ic('shield')}</span><div class="grow"><div class="t">ອະນຸມັດ KPI ສຸດທ້າຍ</div>
-      <div class="muted small">${pres.length} ຄົນ ລໍຖ້າປະທານອະນຸມັດ</div></div><span class="pill-btn">ເປີດເບິ່ງ ${ic('go')}</span></a>` : '') + pend.slice().sort((a, b) => order(a) - order(b)).map(dutyRow).join('');
-    const msg = { setup: 'ຕອນນີ້ເປັນໄລຍະຕັ້ງ KPI. ເມື່ອຫົວໜ້າສົ່ງ KPI ມາ ຈະມີວຽກສະແດງຢູ່ນີ້.', eval: 'ທ່ານປະເມີນຄົບທຸກຟອມແລ້ວ. ຂອບໃຈ!',
-      closed: 'ຮອບນີ້ປິດແລ້ວ. ລໍຖ້າ HR ປະກາດຜົນ.', published: 'ຜົນປະເມີນປະກາດແລ້ວ — ເບິ່ງໃນແຖບ "ຜົນປະເມີນ".' }[r.status];
-    const own = kpiOf(B.me.code), evaluated = !!G(B.me.group), myRes = B.results.some(x => x.emp === B.me.code) && !can('results');
-    const mine = evaluated || own || myRes ? `<div class="card mykpi"><div class="card-h">${ic('file')}<h3>KPI ຂອງຂ້ອຍ</h3>${own ? kchip(own.status) : ''}</div>
-      ${own ? `${steps(own.status)}<p class="muted">${own.items.length} ຕົວຊີ້ວັດ</p><a class="pill-btn" href="#kpi/${esc(B.me.code)}">ເບິ່ງ KPI</a>`
-        : `<p class="muted">ຜູ້ຕັ້ງ KPI (${esc(nm(ownerOf(B.me)))}) ຍັງບໍ່ໄດ້ສົ່ງ KPI ມາ</p>`}
-      ${myRes ? `<p style="margin-top:12px"><a class="pill-btn" href="#res/${esc(B.me.code)}">ເບິ່ງຜົນປະເມີນຂອງຂ້ອຍ</a></p>` : ''}</div>` : '';
-    h += `<div class="dash2${mine ? '' : ' one'}">${mine}<div class="card sched"><div class="card-h">${ic('list')}<h3>ວຽກທີ່ຕ້ອງເຮັດ</h3><span class="muted small">${pend.length + pres.length} ລາຍການ</span></div>
-      ${rows || `<p class="muted">${msg}</p>`}
-      ${done.length ? `<details><summary class="pill-sum">ເບິ່ງວຽກທີ່ເຮັດແລ້ວ (${done.length})</summary>${done.map(dutyRow).join('')}</details>` : ''}</div></div>`;
-    const nextD = pres.length ? { href: '#pres', t: 'ອະນຸມັດ KPI ສຸດທ້າຍ', sub: `${pres.length} ຄົນ ລໍຖ້າທ່ານອະນຸມັດ` } : (() => { const d = pend.find(x => !dutyInfo(x).blocked && !x.soon); return d ? dutyInfo(d) : null; })();
-    const hero = nextD ? `<div class="hero"><div class="hero-ic">${ic('target')}</div><div class="grow"><div class="hero-k">ວຽກຕໍ່ໄປຂອງທ່ານ</div><div class="hero-t">${nextD.t}</div><div class="hero-s">${nextD.sub}</div></div>
-      <a class="hero-btn" href="${nextD.href}">ເລີ່ມເລີຍ ${ic('go')}</a></div>`
-      : `<div class="hero done"><div class="hero-ic">${ic('check')}</div><div class="grow"><div class="hero-t">ບໍ່ມີວຽກຄ້າງ ເກັ່ງຫຼາຍ!</div><div class="hero-s">${msg}</div></div></div>`;
-    return h.replace('<!--HERO-->', hero);
+    // ສະຫຼຸບ
+    const sub = !ev.length ? 'ຮອບນີ້ ທ່ານບໍ່ມີຄົນທີ່ຕ້ອງປະເມີນ' : r.status === 'setup' ? 'ລໍຖ້າ HR ເປີດຮອບປະເມີນ ຈຶ່ງກອກໄດ້' : `ສົ່ງແລ້ວ ${nDone} / ${ev.length} ຟອມ`;
+    const all = ev.length && nDone === ev.length;
+    if (ev.length || openRound()) h += `<div class="hero${all || !ev.length ? ' done' : ''}"><div class="hero-ic">${ic(all ? 'check' : 'users')}</div><div class="grow">
+      <div class="hero-t">${all ? 'ປະເມີນຄົບແລ້ວ ຂອບໃຈ!' : ev.length ? `ທ່ານຕ້ອງປະເມີນ ${people.length} ຄົນ` : 'ບໍ່ມີຄົນຕ້ອງປະເມີນ'}</div><div class="hero-s">${sub}</div>
+      ${ev.length ? `<div class="hbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>` : ''}</div></div>`;
+    // ວຽກ KPI (ຫົວໜ້າ / HR / ຜູ້ອະນຸມັດ)
+    if (kpiT.length || pres.length) h += `<div class="card"><div class="card-h">${ic('file')}<h3>ວຽກ KPI</h3>${chip(kpiT.length + pres.length + ' ລາຍການ', 'teal')}</div>
+      ${pres.length ? `<a class="srow" href="#pres"><span class="sico">${ic('shield')}</span><div class="grow"><div class="t">ອະນຸມັດ KPI ສຸດທ້າຍ</div>
+      <div class="muted small">${pres.length} ຄົນ ລໍຖ້າປະທານອະນຸມັດ</div></div><span class="pill-btn">ເປີດເບິ່ງ ${ic('go')}</span></a>` : ''}${kpiT.map(dutyRow).join('')}</div>`;
+    // ຄົນທີ່ຂ້ອຍຕ້ອງປະເມີນ
+    if (people.length) h += `<h2 class="sec-t">ຄົນທີ່ຂ້ອຍຕ້ອງປະເມີນ</h2><div class="pc-grid">${people.map(personCard).join('')}</div>`;
+    return h + myScore();
   }
 
   // ---------- KPI ----------
