@@ -190,7 +190,7 @@ function evaluators(X, r, e, f) {
 function canEval(X, u, form, e, r) {
   return [1, 2, 3, 4].includes(form) && evaluators(X, r, e, form).includes(u.code);
 }
-function cleanAns(X, form, e, k, a) {
+function cleanAns(X, form, e, k, a, by) {
   const g = X.cfg.groups[e.group];
   const r100 = (arr, n) => {
     if (!Array.isArray(arr) || arr.length !== n || !arr.every(v => typeof v === 'number' && v >= 0 && v <= 100))
@@ -204,14 +204,20 @@ function cleanAns(X, form, e, k, a) {
       throw E('ກະລຸນາໃສ່ % ບັນລຸ (0–100) ທຸກຕົວຊີ້ວັດ');
     return { i, iii: r100(a.iii, g.iii.length), iv: r100(a.iv || [], g.w[3] ? g.iv.length : 0), sac: g.split.sac ? r100([a.sac], 1)[0] : null, str: txt(a.str), imp: txt(a.imp), cmt: txt(a.cmt) };
   }
-  const F = formOf(X, e, form);
+  const F = formOf(X, e, form, by);
   return { f: F.id, v: r100(a.v, F.items.length), w: F.items.map(it => it.w), note: txt(a.note) };
 }
 // ຟອມ 2 = ຫົວໜ້າສາຍງານປະເມີນ, 3 = ເພື່ອນ, 4 = ລູກນ້ອງປະເມີນຫົວໜ້າ — ແຕ່ລະກຸ່ມເລືອກຟອມຈາກຄັງຟອມ
 const FORM_KIND = { 2: 'sup', 3: 'peer', 4: 'team' };
-function formOf(X, e, form) {
-  const k = FORM_KIND[form], id = ((X.cfg.pf || {})[e.code] || {})[k] || ((X.cfg.groups[e.group] || {}).fs || {})[k];
-  const F = X.cfg.forms.find(f => f.id === id);
+const KIND_NUM = { sup: 2, peer: 3, team: 4 };
+const defaultFormId = (X, e, form) => ((X.cfg.pf || {})[e.code] || {})[FORM_KIND[form]] || ((X.cfg.groups[e.group] || {}).fs || {})[FORM_KIND[form]];
+// ຟອມທີ່ຜູ້ປະເມີນຄົນນີ້ໃຊ້ກັບ e: ຟອມທີ່ HR ເລືອກໃຫ້ລາວໂດຍກົງ (ແຖວມີ fid) ຖ້າບໍ່ມີ ໃຊ້ຟອມຂອງຄົນ/ກຸ່ມ
+function formIdFor(X, e, form, by) {
+  const r = X.openRound(), row = r && X.db.peers.find(p => p.round === r.id && p.emp === e.code && (p.form || 3) === form && p.by === by && p.fid);
+  return row && X.cfg.forms.some(f => f.id === row.fid) ? row.fid : defaultFormId(X, e, form);
+}
+function formOf(X, e, form, by) {
+  const F = X.cfg.forms.find(f => f.id === formIdFor(X, e, form, by));
   if (!F || !F.items.length) throw E('ກຸ່ມນີ້ຍັງບໍ່ໄດ້ເລືອກຟອມ — ໃຫ້ HR ເລືອກໃນ ໜ້າ HR › ຟອມ');
   return F;
 }
@@ -223,7 +229,7 @@ function answerSubmit(X, u, req) {
   X.need(canEval(X, u, form, e, r));
   const k = X.kpi(r.id, e.code);
   if (form === 1 && (!k || k.status !== 'ok')) throw E('KPI ຂອງຄົນນີ້ຍັງບໍ່ໄດ້ອະນຸມັດ');
-  const ans = cleanAns(X, form, e, k, req.ans || {});
+  const ans = cleanAns(X, form, e, k, req.ans || {}, u.code);
   const prev = X.db.answers.find(a => a.round === r.id && a.form === form && a.emp === e.code && a.by === u.code);
   if (prev && prev.status === 'sub') throw E('ທ່ານສົ່ງຟອມນີ້ແລ້ວ');
   if (prev) Object.assign(prev, { ans, status: 'sub', at: X.now });
@@ -444,6 +450,48 @@ function setPf(X, emp, kind, fid) {
   }
   X.db.config = cfg; X.cfg = cfg; X.ch.add('config');
 }
+// ມອບໝາຍອິດສະ: ເລືອກຟອມ ແລ້ວບອກວ່າ "ຜູ້ປະເມີນຄົນນີ້ ປະເມີນຄົນເຫຼົ່ານີ້" ຫຼື "ຄົນຖືກປະເມີນຄົນນີ້ ຖືກປະເມີນໂດຍຄົນເຫຼົ່ານີ້".
+// ປະເພດຂອງຟອມ (ຫົວໜ້າ/ເພື່ອນ/ລູກນ້ອງ) ກຳນົດວ່າຄະແນນໄປຢູ່ສ່ວນໃດຂອງດ້ານ II. ລຳດັບ: ຜູ້ປະເມີນ [(by, fid)] ຕໍ່ (ຄົນຖືກປະເມີນ, ຟອມ) ຖືກຂຽນເປັນແຖວຊັດເຈນ.
+// req = {mode: 'rater'|'emp', who, fid, others:[ລະຫັດ]}  — others ທີ່ຕິກໄວ້ = ທີ່ຈະໃຊ້ຟອມນີ້; ຄົນທີ່ເຄີຍໃຊ້ຟອມນີ້ແລ້ວບໍ່ຕິກ = ເອົາອອກ
+function evalSet(X, u, req) {
+  X.need(X.can(u, 'peers'));
+  const r = X.openRound();
+  if (!r) throw E('ບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່');
+  const F = X.cfg.forms.find(f => f.id === String(req.fid || ''));
+  if (!F) throw E('ກະລຸນາເລືອກຟອມ');
+  const form = KIND_NUM[F.kind], who = X.by(String(req.who || '')), others = [...new Set((req.others || []).map(String))];
+  if (!who || who.active === false) throw E('ບໍ່ພົບພະນັກງານ');
+  for (const c of others) {
+    const p = X.by(c);
+    if (!p || p.active === false) throw E(`ບໍ່ພົບພະນັກງານ ${c}`);
+    if (c === who.code) throw E('ເລືອກຕົນເອງບໍ່ໄດ້');
+  }
+  const byRater = req.mode === 'rater';
+  if (!byRater && !X.evaluated(who)) throw E('ຄົນນີ້ບໍ່ຖືກປະເມີນ (ບໍ່ມີກຸ່ມ KPI)');
+  if (byRater) for (const c of others) if (!X.evaluated(X.by(c))) throw E(`${X.by(c).name}: ບໍ່ຖືກປະເມີນ (ບໍ່ມີກຸ່ມ KPI)`);
+  const pairs = e => evaluators(X, r, e, form).map(by => ({ by, fid: formIdFor(X, e, form, by) }));
+  const next = new Map();
+  for (const e of byRater ? X.active().filter(X.evaluated) : [who]) {
+    const keep = pairs(e);
+    let list;
+    if (byRater) {
+      const has = keep.some(p => p.by === who.code && p.fid === F.id), want = others.includes(e.code);
+      if (want && has || !want && !has) continue;                                                   // ບໍ່ມີຫຍັງປ່ຽນ
+      list = want ? (form === 2 ? [] : keep.filter(p => p.by !== who.code)).concat({ by: who.code, fid: F.id }) : keep.filter(p => !(p.by === who.code && p.fid === F.id));
+    } else {
+      list = (form === 2 ? [] : keep.filter(p => p.fid !== F.id && !others.includes(p.by))).concat(others.map(by => ({ by, fid: F.id })));
+      if (form === 2 && !others.length) list = keep.filter(p => p.fid !== F.id);
+    }
+    if (list.some(p => p.by === e.code)) throw E('ເລືອກຕົນເອງເປັນຜູ້ປະເມີນບໍ່ໄດ້');
+    if (form === 4 && list.length && !SC.hasSub(X.cfg, e.group)) throw E(`${e.name}: ກຸ່ມນີ້ບໍ່ນັບຄະແນນຈາກລູກນ້ອງ — ໃຊ້ຟອມລູກນ້ອງບໍ່ໄດ້`);
+    if (form === 2 && list.length > 1) throw E(`${e.name}: ຟອມຫົວໜ້າສາຍງານ ມີຜູ້ປະເມີນໄດ້ 1 ຄົນ`);
+    if (list.length > 20) throw E('ເລືອກໄດ້ບໍ່ເກີນ 20 ຄົນ');
+    next.set(e.code, list);
+  }
+  X.db.peers = X.db.peers.filter(p => !(p.round === r.id && next.has(p.emp) && (p.form || 3) === form))
+    .concat([...next].flatMap(([emp, list]) => list.map(p => ({ round: r.id, emp, by: p.by, form, fid: p.fid }))));
+  X.ch.add('peers');
+}
 // ຫົວໜ້າ → ເລືອກພະນັກງານທີ່ຈະປະເມີນ → ເລືອກຟອມ. ຄົນທີ່ຕິກ ຈະມີຫົວໜ້າຄົນນີ້ (ປະເມີນລວມ + ຟອມຫົວໜ້າສາຍງານ); ຄົນທີ່ເຄີຍຢູ່ໃຕ້ ແລ້ວບໍ່ຕິກ = ເອົາອອກ
 // req = {head, emps:[ລະຫັດ], fid}
 function workHead(X, u, req) {
@@ -465,19 +513,6 @@ function workHead(X, u, req) {
   }
   for (const c of emps) if (X.evaluated(X.by(c))) setPf(X, c, 'sup', String(req.fid || ''));
 }
-// ເລືອກພະນັກງານ ມາປະເມີນຫົວໜ້າ → ເລືອກຟອມ (ຟອມລູກນ້ອງ ຫຼື ຟອມເພື່ອນ). req = {emp, bys:[ລະຫັດ], fid}
-function workRaters(X, u, req) {
-  X.need(X.can(u, 'peers'));
-  const r = X.openRound();
-  if (!r) throw E('ບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່');
-  const e = X.by(String(req.emp || ''));
-  if (!X.evaluated(e)) throw E('ບໍ່ພົບຜູ້ຖືກປະເມີນ');
-  const fid = String(req.fid || ''), F = fid ? X.cfg.forms.find(f => f.id === fid) : null;
-  if (fid && (!F || !['team', 'peer'].includes(F.kind))) throw E('ຟອມທີ່ເລືອກບໍ່ຖືກປະເພດ');
-  const kind = F ? F.kind : 'team', form = kind === 'team' ? 4 : 3;
-  assignOne(X, r, { emp: e.code, form, by: req.bys || [] });
-  setPf(X, e.code, kind, fid);
-}
 function configSave(X, u, req) {
   X.need(X.can(u, 'config'));
   if (X.db.rounds.some(r => r.status === 'eval')) throw E('ກຳລັງປະເມີນຢູ່ — ແກ້ການຕັ້ງຄ່າບໍ່ໄດ້');
@@ -494,6 +529,10 @@ function configSave(X, u, req) {
     if (ng.iiName) g.iiName = String(ng.iiName);
   }
   if (Array.isArray(n.forms)) cfg.forms = n.forms.slice(0, 60).map(f => ({ id: String(f.id || '').slice(0, 40), name: String(f.name || '').trim().slice(0, 120), kind: f.kind, items: items(f.items).slice(0, 60) }));
+  if (Array.isArray(n.forms)) {
+    const r = X.openRound(), gone = X.cfg.forms.filter(f => !cfg.forms.some(x => x.id === f.id));
+    for (const f of gone) if (r && X.db.peers.some(p => p.round === r.id && p.fid === f.id)) throw E(`ຟອມ "${f.name}" ຖືກມອບໝາຍໃຫ້ຄົນໃນຮອບນີ້ຢູ່ — ລຶບບໍ່ໄດ້`);
+  }
   if (n.iTemplate) cfg.iTemplate = strs(n.iTemplate);
   if (n.orgName != null) cfg.orgName = String(n.orgName).trim().slice(0, 120);
   const errs = SC.validateConfig(cfg);
@@ -555,6 +594,7 @@ function duties(X, u, r) {
     for (const e of X.active().filter(X.evaluated)) for (const f of [1, 2, 3, 4]) {
       if (!evaluators(X, r, e, f).includes(u.code)) continue;
       const d = { kind: 'f' + f, emp: e.code, done: mine(f, e.code) };
+      if (f > 1) d.fid = formIdFor(X, e, f, u.code);
       if (f === 1) { const k = X.kpi(r.id, e.code); d.blocked = !(k && k.status === 'ok'); }
       D.push(d);
     }
@@ -587,6 +627,7 @@ function boot(X, u, req) {
         for (const n of [1, 2, 3, 4]) { f[n] = evaluators(X, r, e, n); custom[n] = X.db.peers.some(p => p.round === r.id && p.emp === e.code && (p.form || 3) === n); }
         return { emp: e.code, f, custom };
       }),
+      evals: evals.flatMap(e => [2, 3, 4].flatMap(n => evaluators(X, r, e, n).map(by => ({ emp: e.code, by, form: n, fid: formIdFor(X, e, n, by) })))),
       answers: !P.has('progress') ? [] : X.db.answers.filter(a => a.round === r.id).map(a => ({ id: a.id, form: a.form, emp: a.emp, by: a.by, status: a.status, at: a.at })),
       progress: evals.map(e => {
         const assigned = evaluators(X, r, e, 3);
@@ -606,7 +647,7 @@ function boot(X, u, req) {
 
 const ACTIONS = {
   boot: () => { }, logout, kpiSave, kpiSubmit, kpiAck, kpiHr, kpiAppr, kpiPres, kpiUnlock,
-  answerSubmit, answerReopen, staffSave, staffImport, setPin, roundCreate, roundStatus, peerSet, assignSet, workHead, workRaters, peersAuto, peerCountSet, configSave, roleSave, roleDelete
+  answerSubmit, answerReopen, staffSave, staffImport, setPin, roundCreate, roundStatus, peerSet, assignSet, workHead, evalSet, peersAuto, peerCountSet, configSave, roleSave, roleDelete
 };
 
 if (typeof module !== 'undefined') module.exports = { handle };

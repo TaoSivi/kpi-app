@@ -29,19 +29,4 @@ assert.equal(staff('S03').sup, 'HD1');                                          
 ok(HR('workHead', { head: 'HD1', emps: ['V01'], fid: '' }));
 assert.equal(staff('S03').sup, ''); assert.equal(staff('V01').sup, 'HD1'); assert.equal(pf().V01, undefined);
 
-// 2) staff → head → form (team form = form 4)
-ok(HR('workRaters', { emp: 'HS1', bys: ['S01', 'S02'], fid: 'team-head' }));
-assert.deepEqual(store.raw().peers.filter(p => p.emp === 'HS1' && p.form === 4).map(p => p.by).sort(), ['S01', 'S02']);
-assert.deepEqual(pf().HS1, { team: 'team-head' });
-ok(as('S01')('answerSubmit', { form: 4, emp: 'HS1', ans: { v: v7 } }));
-assert.equal(store.raw().answers.find(a => a.emp === 'HS1' && a.form === 4).ans.f, 'team-head');
-bad(HR('workRaters', { emp: 'HS1', bys: ['S01'], fid: 'sup-spec' }), /ປະເພດ/);
-bad(HR('workRaters', { emp: 'S03', bys: ['S01'], fid: 'team-head' }), /ບໍ່ມີຟອມ/);                      // SPEC/SENIOR have no "team" form
-// a peer-kind form makes them peers (form 3) and keeps the peer rules
-ok(HR('workRaters', { emp: 'S03', bys: ['V01', 'S02'], fid: 'peer-std' }));
-assert.equal(store.raw().peers.filter(p => p.emp === 'S03' && p.form === 3).length, 2);
-ok(HR('workHead', { head: 'HD2', emps: ['S03', 'HS1'] }));                                           // HD2 supervises S03 again
-bad(HR('workRaters', { emp: 'S03', bys: ['HD2'], fid: 'peer-std' }), /ຫົວໜ້າ/);                // own supervisor can't be a peer
-// a form that a person is set to use cannot be deleted
-bad(HR('configSave', { config: { forms: [] } }));
 console.log('work: all passed');
