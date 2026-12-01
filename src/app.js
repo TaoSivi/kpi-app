@@ -175,9 +175,9 @@
     return `<h1 style="margin-top:24px">ເຂົ້າລະບົບ</h1>
     <form class="card" data-submit="login">
       <label class="f"><span>ລະຫັດພະນັກງານ</span><input id="lg-code" class="in" autocomplete="username" autocapitalize="characters" required></label>
-      <label class="f"><span>PIN</span><input id="lg-pin" class="in" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" required></label>
+      <label class="f"><span>PIN <span class="muted small">(ພະນັກງານທົ່ວໄປບໍ່ຕ້ອງໃສ່)</span></span><input id="lg-pin" class="in" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6"></label>
       <button class="btn pri block">ເຂົ້າລະບົບ ${ic('go')}</button>
-      <p class="muted" style="margin-top:8px">ລືມ PIN? ຕິດຕໍ່ HR</p></form>
+      <p class="muted" style="margin-top:8px">ໃສ່ແຕ່ລະຫັດພະນັກງານກໍເຂົ້າໄດ້. ຖ້າມີ PIN ໃຫ້ໃສ່ PIN ນຳ. ລືມ PIN? ຕິດຕໍ່ HR</p></form>
     ${demo}<button class="link" data-act="resetMode">ປ່ຽນການເຊື່ອມຕໍ່</button>`;
   }
 

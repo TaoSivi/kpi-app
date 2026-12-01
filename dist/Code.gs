@@ -368,13 +368,19 @@ function ctx(db, cfg, store) {
 function login(X, req) {
   const code = String(req.code || '').trim().toUpperCase();
   const s = X.db.staff.find(x => x.code === code && x.active !== false);
-  if (!s || !s.pin) throw E('ລະຫັດ ຫຼື PIN ບໍ່ຖືກ');
-  if ((s.lockUntil || 0) > X.now) throw E('ໃສ່ PIN ຜິດຫຼາຍເທື່ອ, ລອງໃໝ່ຫຼັງ 15 ນາທີ');
-  if (X.store.hash(String(req.pin || '')) !== s.pin) {
-    s.fails = (s.fails || 0) + 1;
-    if (s.fails >= 5) { s.lockUntil = X.now + 15 * 60e3; s.fails = 0; }
-    X.store.save(X.db, ['staff']);
-    throw E('ລະຫັດ ຫຼື PIN ບໍ່ຖືກ');
+  if (!s) throw E('ລະຫັດ ຫຼື PIN ບໍ່ຖືກ');
+  if (!s.pin) {
+    // ພະນັກງານທົ່ວໄປທີ່ຍັງບໍ່ມີ PIN ເຂົ້າດ້ວຍລະຫັດພະນັກງານຢ່າງດຽວ. ບັນຊີທີ່ມີບົດບາດ (HR/ປະທານ/Admin…) ຕ້ອງມີ PIN ສະເໝີ.
+    if ((s.roles || []).length) throw E('ບັນຊີນີ້ຕ້ອງມີ PIN — ໃຫ້ HR ຕັ້ງ PIN ກ່ອນ');
+  } else {
+    if ((s.lockUntil || 0) > X.now) throw E('ໃສ່ PIN ຜິດຫຼາຍເທື່ອ, ລອງໃໝ່ຫຼັງ 15 ນາທີ');
+    if (!String(req.pin || '')) throw E('ບັນຊີນີ້ມີ PIN — ກະລຸນາໃສ່ PIN');
+    if (X.store.hash(String(req.pin)) !== s.pin) {
+      s.fails = (s.fails || 0) + 1;
+      if (s.fails >= 5) { s.lockUntil = X.now + 15 * 60e3; s.fails = 0; }
+      X.store.save(X.db, ['staff']);
+      throw E('ລະຫັດ ຫຼື PIN ບໍ່ຖືກ');
+    }
   }
   s.fails = 0; s.lockUntil = 0;
   X.db.sessions = X.db.sessions.filter(x => x.exp > X.now);

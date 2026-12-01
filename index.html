@@ -868,13 +868,19 @@ function ctx(db, cfg, store) {
 function login(X, req) {
   const code = String(req.code || '').trim().toUpperCase();
   const s = X.db.staff.find(x => x.code === code && x.active !== false);
-  if (!s || !s.pin) throw E('ລະຫັດ ຫຼື PIN ບໍ່ຖືກ');
-  if ((s.lockUntil || 0) > X.now) throw E('ໃສ່ PIN ຜິດຫຼາຍເທື່ອ, ລອງໃໝ່ຫຼັງ 15 ນາທີ');
-  if (X.store.hash(String(req.pin || '')) !== s.pin) {
-    s.fails = (s.fails || 0) + 1;
-    if (s.fails >= 5) { s.lockUntil = X.now + 15 * 60e3; s.fails = 0; }
-    X.store.save(X.db, ['staff']);
-    throw E('ລະຫັດ ຫຼື PIN ບໍ່ຖືກ');
+  if (!s) throw E('ລະຫັດ ຫຼື PIN ບໍ່ຖືກ');
+  if (!s.pin) {
+    // ພະນັກງານທົ່ວໄປທີ່ຍັງບໍ່ມີ PIN ເຂົ້າດ້ວຍລະຫັດພະນັກງານຢ່າງດຽວ. ບັນຊີທີ່ມີບົດບາດ (HR/ປະທານ/Admin…) ຕ້ອງມີ PIN ສະເໝີ.
+    if ((s.roles || []).length) throw E('ບັນຊີນີ້ຕ້ອງມີ PIN — ໃຫ້ HR ຕັ້ງ PIN ກ່ອນ');
+  } else {
+    if ((s.lockUntil || 0) > X.now) throw E('ໃສ່ PIN ຜິດຫຼາຍເທື່ອ, ລອງໃໝ່ຫຼັງ 15 ນາທີ');
+    if (!String(req.pin || '')) throw E('ບັນຊີນີ້ມີ PIN — ກະລຸນາໃສ່ PIN');
+    if (X.store.hash(String(req.pin)) !== s.pin) {
+      s.fails = (s.fails || 0) + 1;
+      if (s.fails >= 5) { s.lockUntil = X.now + 15 * 60e3; s.fails = 0; }
+      X.store.save(X.db, ['staff']);
+      throw E('ລະຫັດ ຫຼື PIN ບໍ່ຖືກ');
+    }
   }
   s.fails = 0; s.lockUntil = 0;
   X.db.sessions = X.db.sessions.filter(x => x.exp > X.now);
@@ -1540,9 +1546,9 @@ function makeDemoStore() {
     return `<h1 style="margin-top:24px">ເຂົ້າລະບົບ</h1>
     <form class="card" data-submit="login">
       <label class="f"><span>ລະຫັດພະນັກງານ</span><input id="lg-code" class="in" autocomplete="username" autocapitalize="characters" required></label>
-      <label class="f"><span>PIN</span><input id="lg-pin" class="in" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" required></label>
+      <label class="f"><span>PIN <span class="muted small">(ພະນັກງານທົ່ວໄປບໍ່ຕ້ອງໃສ່)</span></span><input id="lg-pin" class="in" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6"></label>
       <button class="btn pri block">ເຂົ້າລະບົບ ${ic('go')}</button>
-      <p class="muted" style="margin-top:8px">ລືມ PIN? ຕິດຕໍ່ HR</p></form>
+      <p class="muted" style="margin-top:8px">ໃສ່ແຕ່ລະຫັດພະນັກງານກໍເຂົ້າໄດ້. ຖ້າມີ PIN ໃຫ້ໃສ່ PIN ນຳ. ລືມ PIN? ຕິດຕໍ່ HR</p></form>
     ${demo}<button class="link" data-act="resetMode">ປ່ຽນການເຊື່ອມຕໍ່</button>`;
   }
 
