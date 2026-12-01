@@ -448,3 +448,5 @@ label.f > span { font-weight: 700; color: var(--head); }
 .who .nm span { font-size: 14px; }
 .rate label { display: flex; }
 .rate label > span { flex: 1; justify-content: flex-start; }
+
+.asglist { max-height: 340px; overflow-y: auto; border: 2px solid var(--line); border-radius: 14px; padding: 0 10px; }

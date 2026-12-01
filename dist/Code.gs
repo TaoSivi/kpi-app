@@ -259,11 +259,15 @@ function kpiUnlock(X, u, req) {
 }
 
 // ---------- answers ----------
+// ໃຜກອກຟອມ f ກ່ຽວກັບ e: ແຖວທີ່ Admin ເລືອກເອງ (ຕາຕະລາງ peers ມີຖັນ form; ຫວ່າງ = ຟອມ 3) ຊະນະ, ບໍ່ດັ່ງນັ້ນໃຊ້ຕາມໂຄງສ້າງ
+function evaluators(X, r, e, f) {
+  const own = X.db.peers.filter(p => p.round === r.id && p.emp === e.code && (p.form || 3) === f).map(p => p.by);
+  if (own.length || f === 3) return own;
+  if (f === 1 || f === 2) return e.sup ? [e.sup] : [];
+  return SC.hasSub(X.cfg, e.group) ? X.subs(e.code).map(s => s.code) : [];
+}
 function canEval(X, u, form, e, r) {
-  if (form === 1 || form === 2) return e.sup === u.code;
-  if (form === 3) return X.db.peers.some(p => p.round === r.id && p.emp === e.code && p.by === u.code);
-  if (form === 4) return u.sup === e.code && SC.hasSub(X.cfg, e.group);
-  return false;
+  return [1, 2, 3, 4].includes(form) && evaluators(X, r, e, form).includes(u.code);
 }
 function cleanAns(X, form, e, k, a) {
   const g = X.cfg.groups[e.group], Q = X.cfg.questions;
@@ -310,7 +314,7 @@ function answerReopen(X, u, req) {
 function result(X, r, e) {
   const k = X.kpi(r.id, e.code);
   const latest = f => { const l = X.subAns(r.id, f, e.code); return l.length ? l.reduce((a, b) => (a.at >= b.at ? a : b)).ans : null; };
-  const assigned = new Set(X.db.peers.filter(p => p.round === r.id && p.emp === e.code).map(p => p.by));
+  const assigned = new Set(evaluators(X, r, e, 3));
   const f3 = X.subAns(r.id, 3, e.code).filter(a => assigned.has(a.by)).map(a => a.ans);
   const f4 = SC.hasSub(X.cfg, e.group) ? X.subAns(r.id, 4, e.code).map(a => a.ans) : [];
   const f1 = k && k.status === 'ok' ? latest(1) : null;
@@ -432,8 +436,33 @@ function peerSetOne(X, r, req) {
     if (c === e.sup) throw E(`${p.name} ເປັນຫົວໜ້າໂດຍກົງ — ເລືອກເປັນເພື່ອນບໍ່ໄດ້`);
     if (p.sup === e.code) throw E(`${p.name} ເປັນລູກນ້ອງໂດຍກົງ — ເລືອກເປັນເພື່ອນບໍ່ໄດ້`);
   }
-  X.db.peers = X.db.peers.filter(p => !(p.round === r.id && p.emp === e.code))
-    .concat(peers.map(by => ({ round: r.id, emp: e.code, by })));
+  X.db.peers = X.db.peers.filter(p => !(p.round === r.id && p.emp === e.code && (p.form || 3) === 3))
+    .concat(peers.map(by => ({ round: r.id, emp: e.code, by, form: 3 })));
+  X.ch.add('peers');
+}
+// req = {emp, form, by:[ລະຫັດ]} ຫຼື {list:[...]}. by ຫວ່າງ = ກັບໄປໃຊ້ຕາມໂຄງສ້າງ (ຟອມ 3: ບໍ່ມີເພື່ອນ). ຜິດ 1 ລາຍການ = ບໍ່ບັນທຶກຫຍັງ
+function assignSet(X, u, req) {
+  X.need(X.can(u, 'peers'));
+  const r = X.openRound();
+  if (!r) throw E('ບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່');
+  for (const it of req.list || [req]) assignOne(X, r, it);
+}
+function assignOne(X, r, req) {
+  const e = X.by(req.emp), form = Number(req.form);
+  if (!X.evaluated(e)) throw E('ບໍ່ພົບຜູ້ຖືກປະເມີນ');
+  if (![1, 2, 3, 4].includes(form)) throw E('ບໍ່ຮູ້ຈັກຟອມນີ້');
+  if (form === 3) return peerSetOne(X, r, { emp: req.emp, peers: req.by });
+  const by = [...new Set((req.by || []).map(String))];
+  if (form < 3 && by.length > 1) throw E('ຟອມນີ້ມີຜູ້ປະເມີນໄດ້ 1 ຄົນ');
+  if (form === 4 && by.length && !SC.hasSub(X.cfg, e.group)) throw E('ກຸ່ມນີ້ບໍ່ມີຟອມລູກນ້ອງປະເມີນຫົວໜ້າ');
+  if (by.length > 20) throw E('ເລືອກໄດ້ບໍ່ເກີນ 20 ຄົນ');
+  for (const c of by) {
+    const p = X.by(c);
+    if (!p || p.active === false) throw E(`ບໍ່ພົບພະນັກງານ ${c}`);
+    if (c === e.code) throw E('ເລືອກຕົນເອງເປັນຜູ້ປະເມີນບໍ່ໄດ້');
+  }
+  X.db.peers = X.db.peers.filter(p => !(p.round === r.id && p.emp === e.code && (p.form || 3) === form))
+    .concat(by.map(c => ({ round: r.id, emp: e.code, by: c, form })));
   X.ch.add('peers');
 }
 function configSave(X, u, req) {
@@ -505,15 +534,12 @@ function duties(X, u, r) {
   }
   if (r.status === 'eval') {
     const mine = (f, emp) => X.db.answers.some(a => a.round === r.id && a.form === f && a.emp === emp && a.by === u.code && a.status === 'sub');
-    for (const e of subs) {
-      const k = X.kpi(r.id, e.code);
-      D.push({ kind: 'f1', emp: e.code, done: mine(1, e.code), blocked: !(k && k.status === 'ok') });
-      D.push({ kind: 'f2', emp: e.code, done: mine(2, e.code) });
+    for (const e of X.active().filter(X.evaluated)) for (const f of [1, 2, 3, 4]) {
+      if (!evaluators(X, r, e, f).includes(u.code)) continue;
+      const d = { kind: 'f' + f, emp: e.code, done: mine(f, e.code) };
+      if (f === 1) { const k = X.kpi(r.id, e.code); d.blocked = !(k && k.status === 'ok'); }
+      D.push(d);
     }
-    for (const p of X.db.peers.filter(p => p.round === r.id && p.by === u.code))
-      if (X.evaluated(X.by(p.emp))) D.push({ kind: 'f3', emp: p.emp, done: mine(3, p.emp) });
-    const sup = X.by(u.sup);
-    if (X.evaluated(sup) && SC.hasSub(X.cfg, sup.group)) D.push({ kind: 'f4', emp: sup.code, done: mine(4, sup.code) });
   }
   return D;
 }
@@ -537,17 +563,22 @@ function boot(X, u, req) {
   for (const k of out.kpi) { const e = X.by(k.emp); out.approvers[k.emp] = e ? X.approverOf(e) : null; }
   if (hr && r) {
     out.hr = {
-      peers: X.db.peers.filter(p => p.round === r.id),
+      peers: X.db.peers.filter(p => p.round === r.id && (p.form || 3) === 3),
+      assign: evals.map(e => {
+        const f = {}, custom = {};
+        for (const n of [1, 2, 3, 4]) { f[n] = evaluators(X, r, e, n); custom[n] = X.db.peers.some(p => p.round === r.id && p.emp === e.code && (p.form || 3) === n); }
+        return { emp: e.code, f, custom };
+      }),
       answers: !P.has('progress') ? [] : X.db.answers.filter(a => a.round === r.id).map(a => ({ id: a.id, form: a.form, emp: a.emp, by: a.by, status: a.status, at: a.at })),
       progress: evals.map(e => {
-        const assigned = X.db.peers.filter(p => p.round === r.id && p.emp === e.code).map(p => p.by);
+        const assigned = evaluators(X, r, e, 3);
         const k = X.kpi(r.id, e.code);
         return {
           emp: e.code, kpi: k ? k.status : 'none',
           f1: X.subAns(r.id, 1, e.code).length > 0, f2: X.subAns(r.id, 2, e.code).length > 0,
           f3: { done: X.subAns(r.id, 3, e.code).filter(a => assigned.includes(a.by)).length, of: assigned.length },
-          f4: SC.hasSub(X.cfg, e.group) ? { done: X.subAns(r.id, 4, e.code).length, of: X.subs(e.code).length } : null,
-          noSup: !X.by(e.sup)
+          f4: SC.hasSub(X.cfg, e.group) ? { done: X.subAns(r.id, 4, e.code).length, of: evaluators(X, r, e, 4).length } : null,
+          noSup: !evaluators(X, r, e, 1).length
         };
       })
     };
@@ -557,7 +588,7 @@ function boot(X, u, req) {
 
 const ACTIONS = {
   boot: () => { }, logout, kpiSave, kpiSubmit, kpiAck, kpiHr, kpiAppr, kpiPres, kpiUnlock,
-  answerSubmit, answerReopen, staffSave, staffImport, setPin, roundCreate, roundStatus, peerSet, configSave, roleSave, roleDelete
+  answerSubmit, answerReopen, staffSave, staffImport, setPin, roundCreate, roundStatus, peerSet, assignSet, configSave, roleSave, roleDelete
 };
 
 if (typeof module !== 'undefined') module.exports = { handle };
@@ -570,7 +601,7 @@ const GS_TABS = {
     ['ລະຫັດ', 'ຊື່ ແລະ ນາມສະກຸນ', 'ພະແນກ', 'ຝ່າຍ', 'ຕຳແໜ່ງ', 'ກຸ່ມ KPI', 'ຫົວໜ້າ (ລະຫັດ)', 'ຜູ້ອະນຸມັດ (ລະຫັດ)', 'ບົດບາດ', 'ໃຊ້ງານ', 'PIN (hash)', 'ຜິດ', 'ລັອກເຖິງ']],
   rounds: ['ຮອບ', ['id', 'name', 'status', 'at'], ['id', 'ຊື່ຮອບ', 'ສະຖານະ', 'ສ້າງເມື່ອ']],
   kpi: ['KPI', ['id', 'round', 'emp', 'items', 'status', 'hist'], ['id', 'ຮອບ', 'ພະນັກງານ', 'ຕົວຊີ້ວັດ', 'ສະຖານະ', 'ປະຫວັດ']],
-  peers: ['ເພື່ອນ', ['round', 'emp', 'by'], ['ຮອບ', 'ຜູ້ຖືກປະເມີນ', 'ຜູ້ປະເມີນ']],
+  peers: ['ເພື່ອນ', ['round', 'emp', 'by', 'form'], ['ຮອບ', 'ຜູ້ຖືກປະເມີນ', 'ຜູ້ປະເມີນ', 'ຟອມ (1-4)']],
   answers: ['ຄຳຕອບ', ['id', 'round', 'form', 'emp', 'by', 'ans', 'status', 'at'], ['id', 'ຮອບ', 'ຟອມ', 'ຜູ້ຖືກປະເມີນ', 'ຜູ້ປະເມີນ', 'ຄຳຕອບ', 'ສະຖານະ', 'ເວລາ']],
   sessions: ['sessions', ['t', 'code', 'exp'], ['token', 'ລະຫັດ', 'ໝົດອາຍຸ']],
   roles: ['ສິດ', ['code', 'name', 'perms'], ['ລະຫັດບົດບາດ', 'ຊື່ບົດບາດ', 'ສິດ']],
