@@ -725,6 +725,18 @@
       `<div class="list-row" data-act="roundSel" data-id="${esc(x.id)}"><span class="grow">${esc(x.name)}</span>${chip(ROUND_ST[x.status])}${r && x.id === r.id ? ' ' + chip('ກຳລັງເບິ່ງ', 'ok') : ''}</div>`).join('')}</div>`;
     return h;
   }
+  // ໂຟເດີ KPI 2026: ໄຟລ໌ KPI ຫຼັກ (ປະເມີນລວມ) ກ່ອນ ແລ້ວຟອມຂອງໂຟເດີນັ້ນ; ຟອມທີ່ບໍ່ຢູ່ໂຟເດີໃດ (HR ເພີ່ມເອງ) ຢູ່ "ຟອມອື່ນໆ"
+  function foldersOf(C) {
+    const out = [], used = new Set();
+    for (const [k, g] of Object.entries(C.groups)) {
+      if (!g.folder) continue;
+      const ids = ['overall:' + k].concat(C.forms.filter(f => f.folder === g.folder).map(f => f.id));
+      ids.forEach(i => used.add(i)); out.push({ name: g.folder, ids });
+    }
+    const extra = C.forms.filter(f => !used.has(f.id)).map(f => f.id);
+    if (extra.length) out.push({ name: 'ຟອມອື່ນໆ', ids: extra });
+    return out;
+  }
   // ---------- ມອບໝາຍແບບງ່າຍ: ໃຜຖືກປະເມີນ + ຟອມ (ໂຟເດີ KPI 2026) + ຜູ້ປະເມີນ ----------
   function hrEasy() {
     const C = A.B.config;
@@ -745,19 +757,17 @@
       <div class="asglist">${evaluatedPeople.filter(s => match(s, W.q1)).map(s => person('e-emp', W.emps, s)).join('') || '<p class="muted">ບໍ່ພົບ</p>'}</div></div>`;
     // 2) ຟອມ — ຈັດເປັນໂຟເດີ ຄືໃນ KPI 2026
     const KS = { sup: 'ຫົວໜ້າ', peer: 'ເພື່ອນ', team: 'ລູກນ້ອງ' };
-    const folders = Object.values(C.groups).map(g => ({ name: g.name, ids: [...new Set([g.fs.sup, g.fs.peer, g.fs.team].filter(Boolean))] }));
-    const used = new Set(folders.flatMap(f => f.ids)), extra = C.forms.filter(f => !used.has(f.id)).map(f => f.id);
-    if (extra.length) folders.push({ name: 'ຟອມອື່ນໆ', ids: extra });
+    const folders = foldersOf(C);
     const frow = id => {
-      const f = id === 'overall' ? { name: 'ປະເມີນລວມ (ຟອມຫຼັກ) — ຕັ້ງ KPI ແລະ ໃຫ້ຄະແນນລວມ', kind: 'overall', items: [] } : C.forms.find(x => x.id === id);
+      const f = id.startsWith('overall:') ? { name: (C.groups[id.slice(8)] || {}).file || id, kind: 'overall', items: [] } : C.forms.find(x => x.id === id);
       if (!f) return '';
       return `<label class="check frm"><input type="checkbox" class="e-fid" value="${esc(id)}" ${W.fids.includes(id) ? 'checked' : ''}><span class="grow">${esc(f.name)}</span>
-        ${f.kind === 'overall' ? chip('ຟອມຫຼັກ', 'ok') : chip(KS[f.kind], 'teal') + chip(f.items.length + ' ຂໍ້', 'grey')}</label>`;
+        ${f.kind === 'overall' ? chip('KPI ລວມ', 'ok') : chip(KS[f.kind], 'teal') + chip(f.items.length + ' ຂໍ້', 'grey')}</label>`;
     };
     const folder = (name, ids) => `<details class="folder" open><summary>${ic('file')} <b>${esc(name)}</b>${ids.filter(i => W.fids.includes(i)).length ? ' ' + chip('ຕິກ ' + ids.filter(i => W.fids.includes(i)).length, 'teal') : ''}</summary>${ids.map(frow).join('')}</details>`;
     h += `<div class="card">${step(2, 'ຟອມ (ຕິກໄດ້ຫຼາຍອັນ)', W.fids.length, 'fids')}
-      <p class="muted small" style="margin:0 0 8px">ຈັດເປັນໂຟເດີ ຕາມ KPI 2026. ຟອມດຽວກັນທີ່ຢູ່ຫຼາຍໂຟເດີ ຕິກອັນໃດກໍໄດ້ ເປັນອັນດຽວກັນ.</p>
-      ${folder('ປະເມີນລວມ', ['overall'])}${folders.map(f => folder(f.name, f.ids)).join('')}</div>`;
+      <p class="muted small" style="margin:0 0 8px">ຊື່ຟອມ ແລະ ໂຟເດີ ຕາມໄຟລ໌ KPI 2026 ທຸກຢ່າງ. ໄຟລ໌ KPI_..._2026 = ປະເມີນລວມ (ຕັ້ງ KPI + ໃຫ້ຄະແນນລວມ) ຂອງກຸ່ມນັ້ນ ໃຊ້ໄດ້ສະເພາະຄົນໃນກຸ່ມນັ້ນ.</p>
+      ${folders.map(f => folder(f.name, f.ids)).join('')}</div>`;
     // 3) ຜູ້ປະເມີນ
     h += `<div class="card">${step(3, 'ໃຜເປັນຜູ້ປະເມີນ', W.raters.length, 'raters')}
       <input class="in" id="e-q3" placeholder="ຄົ້ນຫາຊື່ / ພະແນກ / ຕຳແໜ່ງ" value="${esc(W.q3)}" style="margin:0 0 8px">
@@ -796,11 +806,10 @@
       <select class="in" id="w-who"><option value="">— ກົດເລືອກຊື່ —</option>${people.filter(s => mode !== 'emp' || G(s.group)).map(s => `<option value="${esc(s.code)}" ${W.who === s.code ? 'selected' : ''}>${esc(s.name)} · ${esc(s.pos || '')} · ${esc(s.dept || '')}</option>`).join('')}</select></div>`;
     if (!who) return h;
     if (!isHead) {
-      const opt = f => `<option value="${esc(f.id)}" ${W.fid === f.id ? 'selected' : ''}>${esc(f.name)} (${f.items.length} ຂໍ້)</option>`;
+      const optId = id => { const f = id.startsWith('overall:') ? { name: (C.groups[id.slice(8)] || {}).file || id, items: [], kind: 'overall' } : C.forms.find(x => x.id === id); return f ? `<option value="${esc(id)}" ${W.fid === id ? 'selected' : ''}>${esc(f.name)}${f.items.length ? ' (' + f.items.length + ' ຂໍ້)' : ' (KPI ລວມ)'}</option>` : ''; };
       h += `<div class="card">${step(2, 'ເລືອກຟອມ')}<select class="in" id="w-fid"><option value="">— ກົດເລືອກຟອມ —</option>
-        <optgroup label="ປະເມີນລວມ + ຕັ້ງ KPI"><option value="overall" ${W.fid === 'overall' ? 'selected' : ''}>ປະເມີນລວມ (ຟອມຫຼັກ) — ຜູ້ຕັ້ງ KPI ແລະ ໃຫ້ຄະແນນລວມ</option></optgroup>
-        ${Object.entries(FORM_KINDS).map(([k, t]) => `<optgroup label="${esc(t)}">${C.forms.filter(f => f.kind === k).map(opt).join('')}</optgroup>`).join('')}</select>
-        <p class="muted small">ປະເມີນລວມ = ຄົນທີ່ຕັ້ງ KPI ດ້ານ I ແລະ ໃຫ້ຄະແນນຟອມຫຼັກ (1 ຄົນຕໍ່ພະນັກງານ). ປະເພດຂອງຟອມ ກຳນົດວ່າຄະແນນໄປຢູ່ສ່ວນໃດຂອງດ້ານ II: ຟອມຫົວໜ້າ = ສ່ວນຫົວໜ້າສາຍງານ (ໃຫ້ໄດ້ 1 ຄົນ), ຟອມເພື່ອນ = ສ່ວນເພື່ອນ, ຟອມລູກນ້ອງ = ສ່ວນລູກນ້ອງ (ສະເພາະກຸ່ມຫົວໜ້າ).</p></div>`;
+        ${foldersOf(C).map(f => `<optgroup label="${esc(f.name)}">${f.ids.map(optId).join('')}</optgroup>`).join('')}</select>
+        <p class="muted small">ຊື່ຟອມ ແລະ ໂຟເດີ ຕາມໄຟລ໌ KPI 2026. ໄຟລ໌ KPI_..._2026 = ປະເມີນລວມ (ຕັ້ງ KPI ດ້ານ I ແລະ ໃຫ້ຄະແນນຟອມຫຼັກ, 1 ຄົນຕໍ່ພະນັກງານ). ປະເພດຂອງຟອມ ກຳນົດວ່າຄະແນນໄປຢູ່ສ່ວນໃດຂອງດ້ານ II: ຟອມຫົວໜ້າ = ສ່ວນຫົວໜ້າສາຍງານ, ຟອມເພື່ອນ = ສ່ວນເພື່ອນ, ຟອມທີມ = ສ່ວນລູກນ້ອງ (ສະເພາະກຸ່ມຫົວໜ້າ).</p></div>`;
       if (!W.fid) return h;
     } else {
       h += `<div class="card">${step(2, 'ເລືອກຟອມ (ບໍ່ບັງຄັບ)')}<select class="in" id="w-fid"><option value="">ໃຊ້ຟອມຂອງແຕ່ລະກຸ່ມ (ອັດຕະໂນມັດ)</option>
@@ -891,7 +900,7 @@
     h += `<div class="card"><div class="card-h">${ic('file')}<h3>ຄັງຟອມ (${C.forms.length})</h3></div>`
       + C.forms.map(f => {
         const u = formUsers(f.id);
-        return `<div class="frow"><div class="grow"><b>${esc(f.name)}</b><div class="muted small">${esc(FORM_KINDS[f.kind])} · ${f.items.length} ຂໍ້ · ນ້ຳໜັກລວມ ${wsumOf(f.items)}</div>
+        return `<div class="frow"><div class="grow"><b>${esc(f.name)}</b><div class="muted small">${f.folder ? '📁 ' + esc(f.folder) + ' · ' : ''}${esc(FORM_KINDS[f.kind])} · ${f.items.length} ຂໍ້ · ນ້ຳໜັກລວມ ${wsumOf(f.items)}</div>
           <div style="margin-top:4px">${u.length ? u.map(x => chip(x, 'teal')).join(' ') : chip('ບໍ່ມີກຸ່ມໃດໃຊ້', 'grey')}</div></div>
           <span class="acts"><a class="btn sm" href="#hr/forms/${esc(f.id)}">ແກ້</a> <button class="btn sm bad" data-act="formDel" data-id="${esc(f.id)}" ${locked ? 'disabled' : ''}>ລຶບ</button></span></div>`;
       }).join('')

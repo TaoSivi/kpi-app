@@ -55,14 +55,14 @@ for (const k of Object.keys(C.groups)) {
 
 // library + config validation
 assert.deepEqual(S.validateConfig(C), []);
-assert.equal(C.forms.length, 8);
+assert.equal(C.forms.length, 12);
 for (const f of C.forms) near(f.items.reduce((s, i) => s + i.w, 0), 100);                // every Excel form sums to 100%
 {
   const bad = JSON.parse(JSON.stringify(C)); bad.groups.SPEC.w = [75, 7, 15, 2];
   assert.equal(S.validateConfig(bad).length, 1);
-  const noForm = JSON.parse(JSON.stringify(C)); noForm.forms = noForm.forms.filter(f => f.id !== 'peer-std');
+  const noForm = JSON.parse(JSON.stringify(C)); noForm.forms = noForm.forms.filter(f => f.id !== 'peer-spec');
   assert.ok(S.validateConfig(noForm).some(e => /ເພື່ອນຮ່ວມງານປະເມີນ/.test(e)));        // groups still using a deleted form
-  const wrongKind = JSON.parse(JSON.stringify(C)); wrongKind.groups.SPEC.fs.sup = 'peer-std';
+  const wrongKind = JSON.parse(JSON.stringify(C)); wrongKind.groups.SPEC.fs.sup = 'peer-spec';
   assert.ok(S.validateConfig(wrongKind).length >= 1);
   const zeroW = JSON.parse(JSON.stringify(C)); zeroW.forms[0].items[0].w = 0;
   assert.ok(S.validateConfig(zeroW).some(e => /ນ້ຳໜັກ/.test(e)));

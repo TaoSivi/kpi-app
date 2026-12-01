@@ -20,7 +20,7 @@ assert.equal(staff('S03').sup, 'HD1'); assert.equal(staff('V01').sup, 'HD1'); as
 assert.deepEqual(pf().S03, { sup: 'sup-senior' });
 ok(as('HD1')('answerSubmit', { form: 2, emp: 'S03', ans: { v: v8 } }));
 assert.equal(store.raw().answers.find(a => a.emp === 'S03' && a.form === 2).ans.f, 'sup-senior');     // the form HR picked, not the group's default
-bad(HR('workHead', { head: 'HD1', emps: ['S03'], fid: 'peer-std' }), /ປະເພດ/);
+bad(HR('workHead', { head: 'HD1', emps: ['S03'], fid: 'peer-spec' }), /ປະເພດ/);
 bad(HR('workHead', { head: 'NOPE', emps: ['S03'] }), /ຫົວໜ້າ/);
 bad(HR('workHead', { head: 'HD1', emps: ['HD1'] }), /ຕົນເອງ/);
 bad(HR('workHead', { head: 'S03', emps: ['HD1'] }), /ວົງ/);                                              // HD1 → S03 → HD1 would be a loop

@@ -18,7 +18,7 @@ ok(HR('evalSet', { mode: 'emp', who: 'V01', fid: 'overall', others: ['S01'] }));
 const b = ok(HR('boot')).boot;
 assert.equal(b.hr.progress.find(p => p.emp === 'V01').noSup, false);
 assert.equal(b.staff.find(s => s.code === 'V01').own, 'S01');
-assert.ok(b.hr.evals.some(e => e.emp === 'V01' && e.by === 'S01' && e.form === 1 && e.fid === 'overall'));
+assert.ok(b.hr.evals.some(e => e.emp === 'V01' && e.by === 'S01' && e.form === 1 && e.fid === 'overall:SERVICE'));
 // S01 now owns V01's KPI: sees the duty, sets and submits it
 assert.ok(ok(as('S01')('boot')).boot.duties.some(d => d.kind === 'kpiSet' && d.emp === 'V01'));
 ok(as('S01')('kpiSave', { emp: 'V01', items: [{ t: 'ວຽກຫຼັກ', target: '', w: 80 }] }));

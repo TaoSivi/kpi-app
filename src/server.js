@@ -45,8 +45,10 @@ function run(req, store) {
 function loadConfig(saved) {
   const d = clone(SC.DEFAULT_CONFIG);
   if (!saved) return d;
-  if (Array.isArray(saved.forms)) return saved;
+  if (Array.isArray(saved.forms) && saved.lib === d.lib) return saved;
   for (const k of ['orgName', 'peerCount', 'iTemplate']) if (saved[k] != null) d[k] = saved[k];
+  const known = new Set(d.forms.map(f => f.id).concat(['peer-std', 'peer-headdept', 'team-head']));      // ຟອມທີ່ HR ເພີ່ມເອງ ຍັງຢູ່
+  if (Array.isArray(saved.forms)) d.forms = d.forms.concat(saved.forms.filter(f => !known.has(f.id)));
   return d;
 }
 
@@ -183,12 +185,13 @@ function kpiUnlock(X, u, req) {
 // ---------- answers ----------
 // ໃຜກອກຟອມ f ກ່ຽວກັບ e: ແຖວທີ່ Admin ເລືອກເອງ (ຕາຕະລາງ peers ມີຖັນ form; ຫວ່າງ = ຟອມ 3) ຊະນະ, ບໍ່ດັ່ງນັ້ນໃຊ້ຕາມໂຄງສ້າງ
 const defaultRaters = (X, e, f) => (f <= 2 ? (e.sup ? [e.sup] : []) : f === 4 && SC.hasSub(X.cfg, e.group) ? X.subs(e.code).map(s => s.code) : []);
-const defaultFormId = (X, e, form) => (form === 1 ? 'overall' : ((X.cfg.pf || {})[e.code] || {})[FORM_KIND[form]] || ((X.cfg.groups[e.group] || {}).fs || {})[FORM_KIND[form]]);
+const ovId = e => 'overall:' + e.group;                  // ໄຟລ໌ KPI_<ກຸ່ມ>_2026 ຂອງຄົນນີ້
+const defaultFormId = (X, e, form) => (form === 1 ? ovId(e) : ((X.cfg.pf || {})[e.code] || {})[FORM_KIND[form]] || ((X.cfg.groups[e.group] || {}).fs || {})[FORM_KIND[form]]);
 // [{by, fid}] — ຜູ້ປະເມີນ 1 ຄົນ ກອກໄດ້ຫຼາຍຟອມກ່ຽວກັບຄົນດຽວກັນ: ແຕ່ລະຄູ່ (ຜູ້ປະເມີນ, ຟອມ) ເປັນ 1 ລາຍການ. ແຖວທີ່ HR ເລືອກເອງຊະນະ; ບໍ່ມີ = ຕາມໂຄງສ້າງ
 function pairsOf(X, r, e, f) {
   const rows = X.db.peers.filter(p => p.round === r.id && p.emp === e.code && (p.form || 3) === f), out = [], seen = new Set();
   const add = (by, fid) => { const k = by + '|' + fid; if (!seen.has(k)) { seen.add(k); out.push({ by, fid }); } };
-  if (rows.length) for (const p of rows) add(p.by, f === 1 ? 'overall' : (p.fid && X.cfg.forms.some(x => x.id === p.fid) ? p.fid : defaultFormId(X, e, f)));
+  if (rows.length) for (const p of rows) add(p.by, f === 1 ? ovId(e) : (p.fid && X.cfg.forms.some(x => x.id === p.fid) ? p.fid : defaultFormId(X, e, f)));
   else for (const by of defaultRaters(X, e, f)) add(by, defaultFormId(X, e, f));
   return out;
 }
@@ -465,7 +468,7 @@ function evalSet(X, u, req) {
   X.need(X.can(u, 'peers'));
   const r = X.openRound();
   if (!r) throw E('ບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່');
-  const F = req.fid === 'overall' ? { id: 'overall', kind: 'overall' } : X.cfg.forms.find(f => f.id === String(req.fid || ''));
+  const F = String(req.fid || '').startsWith('overall') ? { id: String(req.fid), kind: 'overall' } : X.cfg.forms.find(f => f.id === String(req.fid || ''));
   if (!F) throw E('ກະລຸນາເລືອກຟອມ');
   const form = F.kind === 'overall' ? 1 : KIND_NUM[F.kind], who = X.by(String(req.who || '')), others = [...new Set((req.others || []).map(String))];
   if (!who || who.active === false) throw E('ບໍ່ພົບພະນັກງານ');
@@ -479,15 +482,17 @@ function evalSet(X, u, req) {
   if (byRater) for (const c of others) if (!X.evaluated(X.by(c))) throw E(`${X.by(c).name}: ບໍ່ຖືກປະເມີນ (ບໍ່ມີກຸ່ມ KPI)`);
   const next = new Map();
   for (const e of byRater ? X.active().filter(X.evaluated) : [who]) {
+    const fidE = F.kind === 'overall' ? ovId(e) : F.id;
+    if (F.kind === 'overall' && F.id !== 'overall' && F.id !== fidE && (!byRater || others.includes(e.code) || pairsOf(X, r, e, form).some(p => p.by === who.code))) throw E(`${e.name}: ໄຟລ໌ KPI ນີ້ເປັນຂອງກຸ່ມອື່ນ`);
     const keep = pairsOf(X, r, e, form);
     let list;
     if (byRater) {                                       // ຜູ້ປະເມີນຄົນນີ້ + ຟອມນີ້ ກັບຄົນ e: ເພີ່ມ ຫຼື ເອົາອອກ. ຟອມອື່ນຂອງລາວ ບໍ່ຖືກແຕະ
-      const has = keep.some(p => p.by === who.code && p.fid === F.id), want = others.includes(e.code);
+      const has = keep.some(p => p.by === who.code && p.fid === fidE), want = others.includes(e.code);
       if (want === has) continue;                                                                  // ບໍ່ມີຫຍັງປ່ຽນ
-      list = want ? (form === 1 ? [] : keep).concat({ by: who.code, fid: F.id }) : keep.filter(p => !(p.by === who.code && p.fid === F.id));
+      list = want ? (form === 1 ? [] : keep).concat({ by: who.code, fid: fidE }) : keep.filter(p => !(p.by === who.code && p.fid === fidE));
     } else {                                             // ຄົນຖືກປະເມີນຄົນນີ້ + ຟອມນີ້: ຜູ້ປະເມີນທີ່ຕິກ = ຊຸດໃໝ່ຂອງຟອມນີ້. ຟອມອື່ນ ບໍ່ຖືກແຕະ
-      list = (form === 1 ? [] : keep.filter(p => p.fid !== F.id)).concat(others.map(by => ({ by, fid: F.id })));
-      if (form === 1 && !others.length) list = keep.filter(p => p.fid !== F.id);
+      list = (form === 1 ? [] : keep.filter(p => p.fid !== fidE)).concat(others.map(by => ({ by, fid: fidE })));
+      if (form === 1 && !others.length) list = keep.filter(p => p.fid !== fidE);
     }
     if (list.some(p => p.by === e.code)) throw E('ເລືອກຕົນເອງເປັນຜູ້ປະເມີນບໍ່ໄດ້');
     if (form === 4 && list.length && !SC.hasSub(X.cfg, e.group)) throw E(`${e.name}: ກຸ່ມນີ້ບໍ່ນັບຄະແນນຈາກລູກນ້ອງ — ໃຊ້ຟອມລູກນ້ອງບໍ່ໄດ້`);
@@ -510,18 +515,20 @@ function evalAdd(X, u, req) {
   if (!emps.length || !raters.length || !fids.length) throw E('ກະລຸນາເລືອກຄົນຖືກປະເມີນ, ຟອມ ແລະ ຜູ້ປະເມີນ ໃຫ້ຄົບ');
   for (const c of raters) { const p = X.by(c); if (!p || p.active === false) throw E(`ບໍ່ພົບພະນັກງານ ${c}`); }
   for (const c of emps) if (!X.evaluated(X.by(c))) throw E(`${(X.by(c) || { name: c }).name}: ບໍ່ຖືກປະເມີນ (ບໍ່ມີກຸ່ມ KPI)`);
-  const forms = fids.map(id => id === 'overall' ? { id, num: 1 } : (() => { const F = X.cfg.forms.find(f => f.id === id); if (!F) throw E('ບໍ່ພົບຟອມ'); return { id, num: KIND_NUM[F.kind] }; })());
+  const forms = fids.map(id => id.startsWith('overall') ? { id, num: 1 } : (() => { const F = X.cfg.forms.find(f => f.id === id); if (!F) throw E('ບໍ່ພົບຟອມ'); return { id, num: KIND_NUM[F.kind] }; })());
   const remove = !!req.remove, next = new Map();
   for (const eCode of emps) {
     const e = X.by(eCode);
     for (const num of new Set(forms.map(f => f.num))) {
       let list = pairsOf(X, r, e, num);
       for (const F of forms.filter(f => f.num === num)) {
+        const fidE = num === 1 ? ovId(e) : F.id;
+        if (num === 1 && F.id !== 'overall' && F.id !== fidE) throw E(`${e.name}: ໄຟລ໌ KPI ນີ້ເປັນຂອງກຸ່ມອື່ນ`);
         const mine = raters.filter(c => c !== e.code);                                   // ຕົນເອງບໍ່ປະເມີນຕົນເອງ — ຂ້າມ
-        if (remove) list = list.filter(p => !(p.fid === F.id && mine.includes(p.by)));
+        if (remove) list = list.filter(p => !(p.fid === fidE && mine.includes(p.by)));
         else {
-          if (num === 1) { if (mine.length > 1) throw E('ປະເມີນລວມ ມີຜູ້ປະເມີນໄດ້ 1 ຄົນ'); if (mine.length) list = mine.map(by => ({ by, fid: 'overall' })); }
-          else for (const by of mine) if (!list.some(p => p.by === by && p.fid === F.id)) list.push({ by, fid: F.id });
+          if (num === 1) { if (mine.length > 1) throw E('ປະເມີນລວມ ມີຜູ້ປະເມີນໄດ້ 1 ຄົນ'); if (mine.length) list = mine.map(by => ({ by, fid: fidE })); }
+          else for (const by of mine) if (!list.some(p => p.by === by && p.fid === fidE)) list.push({ by, fid: fidE });
         }
       }
       if (num === 4 && list.length && !SC.hasSub(X.cfg, e.group)) throw E(`${e.name}: ກຸ່ມນີ້ບໍ່ນັບຄະແນນຈາກລູກນ້ອງ — ໃຊ້ຟອມລູກນ້ອງບໍ່ໄດ້`);
