@@ -790,6 +790,40 @@ function evalSet(X, u, req) {
     .concat([...next].flatMap(([emp, list]) => list.map(p => ({ round: r.id, emp, by: p.by, form, fid: p.fid }))));
   X.ch.add('peers');
 }
+// ມອບໝາຍແບບງ່າຍ: ຕິກ "ໃຜຖືກປະເມີນ" + "ຟອມ (ຫຼາຍອັນ)" + "ຜູ້ປະເມີນ" ແລ້ວເພີ່ມທຸກຄູ່ພ້ອມກັນ (ຫຼື ເອົາອອກ). ບໍ່ແຕະລາຍການອື່ນ.
+// req = {emps:[ລະຫັດ], fids:[ລະຫັດຟອມ | 'overall'], raters:[ລະຫັດ], remove?:true}
+function evalAdd(X, u, req) {
+  X.need(X.can(u, 'peers'));
+  const r = X.openRound();
+  if (!r) throw E('ບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່');
+  const uniq = a => [...new Set((a || []).map(String))];
+  const emps = uniq(req.emps), raters = uniq(req.raters), fids = uniq(req.fids);
+  if (!emps.length || !raters.length || !fids.length) throw E('ກະລຸນາເລືອກຄົນຖືກປະເມີນ, ຟອມ ແລະ ຜູ້ປະເມີນ ໃຫ້ຄົບ');
+  for (const c of raters) { const p = X.by(c); if (!p || p.active === false) throw E(`ບໍ່ພົບພະນັກງານ ${c}`); }
+  for (const c of emps) if (!X.evaluated(X.by(c))) throw E(`${(X.by(c) || { name: c }).name}: ບໍ່ຖືກປະເມີນ (ບໍ່ມີກຸ່ມ KPI)`);
+  const forms = fids.map(id => id === 'overall' ? { id, num: 1 } : (() => { const F = X.cfg.forms.find(f => f.id === id); if (!F) throw E('ບໍ່ພົບຟອມ'); return { id, num: KIND_NUM[F.kind] }; })());
+  const remove = !!req.remove, next = new Map();
+  for (const eCode of emps) {
+    const e = X.by(eCode);
+    for (const num of new Set(forms.map(f => f.num))) {
+      let list = pairsOf(X, r, e, num);
+      for (const F of forms.filter(f => f.num === num)) {
+        const mine = raters.filter(c => c !== e.code);                                   // ຕົນເອງບໍ່ປະເມີນຕົນເອງ — ຂ້າມ
+        if (remove) list = list.filter(p => !(p.fid === F.id && mine.includes(p.by)));
+        else {
+          if (num === 1) { if (mine.length > 1) throw E('ປະເມີນລວມ ມີຜູ້ປະເມີນໄດ້ 1 ຄົນ'); if (mine.length) list = mine.map(by => ({ by, fid: 'overall' })); }
+          else for (const by of mine) if (!list.some(p => p.by === by && p.fid === F.id)) list.push({ by, fid: F.id });
+        }
+      }
+      if (num === 4 && list.length && !SC.hasSub(X.cfg, e.group)) throw E(`${e.name}: ກຸ່ມນີ້ບໍ່ນັບຄະແນນຈາກລູກນ້ອງ — ໃຊ້ຟອມລູກນ້ອງບໍ່ໄດ້`);
+      if (list.length > 40) throw E('ເລືອກໄດ້ບໍ່ເກີນ 40 ລາຍການຕໍ່ຄົນ');
+      next.set(e.code + '|' + num, { emp: e.code, num, list });
+    }
+  }
+  X.db.peers = X.db.peers.filter(p => !(p.round === r.id && next.has(p.emp + '|' + (p.form || 3))))
+    .concat([...next.values()].flatMap(x => x.list.map(p => ({ round: r.id, emp: x.emp, by: p.by, form: x.num, fid: p.fid }))));
+  X.ch.add('peers');
+}
 // ຫົວໜ້າ → ເລືອກພະນັກງານທີ່ຈະປະເມີນ → ເລືອກຟອມ. ຄົນທີ່ຕິກ ຈະມີຫົວໜ້າຄົນນີ້ (ປະເມີນລວມ + ຟອມຫົວໜ້າສາຍງານ); ຄົນທີ່ເຄີຍຢູ່ໃຕ້ ແລ້ວບໍ່ຕິກ = ເອົາອອກ
 // req = {head, emps:[ລະຫັດ], fid}
 function workHead(X, u, req) {
@@ -944,7 +978,7 @@ function boot(X, u, req) {
 
 const ACTIONS = {
   boot: () => { }, logout, kpiSave, kpiSubmit, kpiAck, kpiHr, kpiAppr, kpiPres, kpiUnlock,
-  answerSubmit, answerReopen, staffSave, staffImport, setPin, roundCreate, roundStatus, peerSet, assignSet, workHead, evalSet, peersAuto, peerCountSet, configSave, roleSave, roleDelete
+  answerSubmit, answerReopen, staffSave, staffImport, setPin, roundCreate, roundStatus, peerSet, assignSet, workHead, evalSet, evalAdd, peersAuto, peerCountSet, configSave, roleSave, roleDelete
 };
 
 if (typeof module !== 'undefined') module.exports = { handle };

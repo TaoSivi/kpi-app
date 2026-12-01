@@ -723,9 +723,56 @@
       `<div class="list-row" data-act="roundSel" data-id="${esc(x.id)}"><span class="grow">${esc(x.name)}</span>${chip(ROUND_ST[x.status])}${r && x.id === r.id ? ' ' + chip('ກຳລັງເບິ່ງ', 'ok') : ''}</div>`).join('')}</div>`;
     return h;
   }
+  // ---------- ມອບໝາຍແບບງ່າຍ: ໃຜຖືກປະເມີນ + ຟອມ (ໂຟເດີ KPI 2026) + ຜູ້ປະເມີນ ----------
+  function hrEasy() {
+    const C = A.B.config;
+    const W = A.work && A.work.mode === 'easy' ? A.work : (A.work = { mode: 'easy', emps: [], fids: [], raters: [], q1: '', q3: '', remove: false });
+    let h = `<a class="back" href="#hr/work">${ic('back')} ມອບໝາຍ</a><h2>ມອບໝາຍແບບງ່າຍ</h2>`;
+    if (!openRound()) return h + `<div class="card"><p>ມອບໝາຍໄດ້ເມື່ອມີຮອບທີ່ເປີດຢູ່ (HR › ຮອບປະເມີນ).</p></div>`;
+    const all = A.B.staff.filter(s => s.active !== false).slice().sort((x, y) => x.name.localeCompare(y.name));
+    const match = (s, q) => !q || (s.name + ' ' + s.code + ' ' + (s.dept || '') + ' ' + (s.pos || '')).toLowerCase().includes(q.trim().toLowerCase());
+    const step = (n, t, cnt, clr) => `<div class="card-h"><span class="snum">${n}</span><h3>${t}</h3>${chip(cnt + ' ຄົນ/ອັນ', cnt ? 'teal' : 'grey')}${cnt ? `<button class="link" data-act="easyClear" data-w="${clr}">ລ້າງ</button>` : ''}</div>`;
+    const person = (cls, sel, s) => `<label class="check" style="border-bottom:1px solid var(--line)"><input type="checkbox" class="${cls}" value="${esc(s.code)}" ${sel.includes(s.code) ? 'checked' : ''}>
+      <span class="grow">${esc(s.name)} <span class="muted small">${esc(s.dept || '')} · ${esc(s.pos || '')}</span></span>${G(s.group) ? '' : chip('ບໍ່ຖືກປະເມີນ', 'grey')}</label>`;
+    // 1) ໃຜຖືກປະເມີນ
+    const evaluatedPeople = all.filter(s => G(s.group));
+    h += `<div class="card">${step(1, 'ໃຜຖືກປະເມີນ', W.emps.length, 'emps')}
+      <div class="chips-row">${Object.entries(C.groups).map(([k, g]) => { const ps = evaluatedPeople.filter(s => s.group === k); const full = ps.length && ps.every(s => W.emps.includes(s.code));
+        return ps.length ? `<button class="chip-btn ${full ? 'on' : ''}" data-act="easyGroup" data-g="${k}">${full ? '✓ ' : ''}${esc(g.name)} (${ps.length})</button>` : ''; }).join('')}</div>
+      <input class="in" id="e-q1" placeholder="ຄົ້ນຫາຊື່ / ພະແນກ / ຕຳແໜ່ງ" value="${esc(W.q1)}" style="margin:8px 0">
+      <div class="asglist">${evaluatedPeople.filter(s => match(s, W.q1)).map(s => person('e-emp', W.emps, s)).join('') || '<p class="muted">ບໍ່ພົບ</p>'}</div></div>`;
+    // 2) ຟອມ — ຈັດເປັນໂຟເດີ ຄືໃນ KPI 2026
+    const KS = { sup: 'ຫົວໜ້າ', peer: 'ເພື່ອນ', team: 'ລູກນ້ອງ' };
+    const folders = Object.values(C.groups).map(g => ({ name: g.name, ids: [...new Set([g.fs.sup, g.fs.peer, g.fs.team].filter(Boolean))] }));
+    const used = new Set(folders.flatMap(f => f.ids)), extra = C.forms.filter(f => !used.has(f.id)).map(f => f.id);
+    if (extra.length) folders.push({ name: 'ຟອມອື່ນໆ', ids: extra });
+    const frow = id => {
+      const f = id === 'overall' ? { name: 'ປະເມີນລວມ (ຟອມຫຼັກ) — ຕັ້ງ KPI ແລະ ໃຫ້ຄະແນນລວມ', kind: 'overall', items: [] } : C.forms.find(x => x.id === id);
+      if (!f) return '';
+      return `<label class="check frm"><input type="checkbox" class="e-fid" value="${esc(id)}" ${W.fids.includes(id) ? 'checked' : ''}><span class="grow">${esc(f.name)}</span>
+        ${f.kind === 'overall' ? chip('ຟອມຫຼັກ', 'ok') : chip(KS[f.kind], 'teal') + chip(f.items.length + ' ຂໍ້', 'grey')}</label>`;
+    };
+    const folder = (name, ids) => `<details class="folder" open><summary>${ic('file')} <b>${esc(name)}</b>${ids.filter(i => W.fids.includes(i)).length ? ' ' + chip('ຕິກ ' + ids.filter(i => W.fids.includes(i)).length, 'teal') : ''}</summary>${ids.map(frow).join('')}</details>`;
+    h += `<div class="card">${step(2, 'ຟອມ (ຕິກໄດ້ຫຼາຍອັນ)', W.fids.length, 'fids')}
+      <p class="muted small" style="margin:0 0 8px">ຈັດເປັນໂຟເດີ ຕາມ KPI 2026. ຟອມດຽວກັນທີ່ຢູ່ຫຼາຍໂຟເດີ ຕິກອັນໃດກໍໄດ້ ເປັນອັນດຽວກັນ.</p>
+      ${folder('ປະເມີນລວມ', ['overall'])}${folders.map(f => folder(f.name, f.ids)).join('')}</div>`;
+    // 3) ຜູ້ປະເມີນ
+    h += `<div class="card">${step(3, 'ໃຜເປັນຜູ້ປະເມີນ', W.raters.length, 'raters')}
+      <input class="in" id="e-q3" placeholder="ຄົ້ນຫາຊື່ / ພະແນກ / ຕຳແໜ່ງ" value="${esc(W.q3)}" style="margin:0 0 8px">
+      <div class="asglist">${all.filter(s => match(s, W.q3)).map(s => person('e-rater', W.raters, s)).join('') || '<p class="muted">ບໍ່ພົບ</p>'}</div></div>`;
+    const n = W.emps.length * W.fids.length * W.raters.length;
+    h += `<div class="card"><label class="check"><input type="checkbox" id="e-remove" ${W.remove ? 'checked' : ''}> <span>ເອົາອອກ (ແທນການເພີ່ມ)</span></label></div>
+      <div class="fbar no-print"><div class="fb-prog"><div class="t">${W.emps.length} ຄົນ × ${W.fids.length} ຟອມ × ${W.raters.length} ຜູ້ປະເມີນ = <b>${n}</b> ລາຍການ</div></div>
+      <button class="btn pri ${n ? 'ready' : ''}" data-act="easySave" ${n ? '' : 'disabled'}>${ic('check')} ${W.remove ? 'ເອົາອອກ' : 'ບັນທຶກ'}</button></div>`;
+    return h;
+  }
+
   // ---------- ມອບໝາຍ ----------
   function hrWork(mode) {
+    if (mode === 'easy') return hrEasy();
     if (!mode) return `<div class="alert info">ເລືອກວິທີມອບໝາຍ. ທຸກວິທີ: ເລືອກຄົນ → ເລືອກຟອມ → ຕິກຊື່ → ບັນທຶກ. ເລືອກຟອມໃດກໍໄດ້ ກັບຄົນໃດກໍໄດ້.</div>
+      <a class="card go" href="#hr/work/easy" style="border:2px solid var(--accent)"><div class="card-h">${ic('check')}<h3>ມອບໝາຍແບບງ່າຍ (ແນະນຳ)</h3>${chip('ໄວສຸດ', 'ok')}</div>
+        <p class="muted small"><b>ຕິກ 3 ຢ່າງ ແລ້ວບັນທຶກ:</b> ໃຜຖືກປະເມີນ → ຟອມ (ຕິກຫຼາຍອັນໄດ້ ຈັດເປັນໂຟເດີ KPI 2026) → ໃຜເປັນຜູ້ປະເມີນ. ຕິກຫຼາຍຄົນ ຫຼາຍຟອມ ພ້ອມກັນໄດ້.</p></a>
       <a class="card go" href="#hr/work/rater"><div class="card-h">${ic('target')}<h3>ຜູ້ປະເມີນ → ປະເມີນໃຜ</h3></div>
         <p class="muted small"><b>ພະນັກງານຜູ້ນີ້ ປະເມີນຟອມນີ້ ໃຫ້ຄົນເຫຼົ່ານີ້.</b> ເລືອກຜູ້ປະເມີນ → ເລືອກຟອມ → ຕິກຄົນທີ່ຈະຖືກປະເມີນ. ຕ້ອງມີຮອບທີ່ເປີດຢູ່.</p></a>
       <a class="card go" href="#hr/work/emp"><div class="card-h">${ic('users')}<h3>ຄົນຖືກປະເມີນ → ໃຜປະເມີນ</h3></div>
@@ -1091,6 +1138,16 @@
     },
     async roundMove(el) { if (confirm(el.dataset.t + '?')) await call('roundStatus', { id: el.dataset.id, status: el.dataset.s }); },
     async roundSel(el) { A.roundSel = el.dataset.id || null; await call('boot'); },
+    easyGroup(el) {
+      const W = A.work, ps = A.B.staff.filter(s => s.active !== false && s.group === el.dataset.g).map(s => s.code), full = ps.every(c => W.emps.includes(c));
+      W.emps = full ? W.emps.filter(c => !ps.includes(c)) : [...new Set(W.emps.concat(ps))]; render();
+    },
+    easyClear(el) { A.work[el.dataset.w] = []; render(); },
+    async easySave() {
+      const W = A.work;
+      const r = await call('evalAdd', { emps: W.emps, fids: W.fids, raters: W.raters, remove: W.remove }, { noRender: true });
+      if (r.ok) { toast(W.remove ? 'ເອົາອອກແລ້ວ' : 'ບັນທຶກແລ້ວ', 'ok'); A.work = null; go('#hr/work'); } else render();
+    },
     async workSave() {
       const W = A.work;
       const r = W.mode === 'head' ? await call('workHead', { head: W.who, emps: W.sel, fid: W.fid }, { noRender: true })
@@ -1225,6 +1282,7 @@
     const t = e.target;
     if (t.dataset.kf && A.kedit) { A.kedit.items[Number(t.dataset.i)][t.dataset.kf] = t.value; updWsum(); }
     else if (t.closest('#fm')) updLive();
+    else if (t.id === 'e-q1' || t.id === 'e-q3') { A.work[t.id === 'e-q1' ? 'q1' : 'q3'] = t.value; render(); const q = $('#' + t.id); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     else if (t.id === 'w-q') { A.work.q = t.value; render(); const q = $('#w-q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     else if (t.id === 'f-items') { const s = $('#f-wsum'); if (s) s.textContent = wsumOf(parseItems(t.value).map(i => ({ w: i.w }))); }
     else if (t.id === 'rq') { A.rq = t.value; render(); const q = $('#rq'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
@@ -1242,6 +1300,12 @@
       if (t.checked) { if (!l.includes(t.value)) l.push(t.value); } else l.splice(l.indexOf(t.value), 1);
       render();
     }
+    else if (t.classList.contains('e-emp') || t.classList.contains('e-rater') || t.classList.contains('e-fid')) {
+      const l = A.work[t.classList.contains('e-emp') ? 'emps' : t.classList.contains('e-rater') ? 'raters' : 'fids'];
+      if (t.checked) { if (!l.includes(t.value)) l.push(t.value); } else l.splice(l.indexOf(t.value), 1);
+      render();
+    }
+    else if (t.id === 'e-remove') { A.work.remove = t.checked; render(); }
     else if (t.id === 'w-fid') { if (A.work.mode === 'head') A.work.fid = t.value; else { Object.assign(A.work, workInit(A.work.mode, A.work.who, t.value)); render(); } }
     else if (t.classList.contains('rmem')) {
       const l = A.rsel.list;

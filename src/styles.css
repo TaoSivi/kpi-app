@@ -489,3 +489,16 @@ a.card.go:hover::after { transform: translateY(-50%) translateX(3px); }
 .auth-brand .mark { width: 52px; height: 52px; border-radius: 17px; background: var(--pri); color: var(--lime); display: grid; place-items: center; box-shadow: 0 10px 22px -12px rgba(11,79,73,.8); }
 .auth-brand .mark svg.i { width: 28px; height: 28px; stroke-width: 2.1; }
 .auth-brand b { font-size: 20px; color: var(--head); }
+
+/* easy assignment: group chips + folder tree */
+.chips-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0; }
+.chip-btn { border: 2px solid var(--line-2); background: #fff; border-radius: 999px; padding: 6px 14px; font-weight: 700; cursor: pointer; min-height: 42px; color: var(--ink); }
+.chip-btn:hover { border-color: var(--accent); }
+.chip-btn.on { background: var(--pri); border-color: var(--pri); color: #fff; }
+.folder { border: 2px solid var(--line); border-radius: 16px; margin: 0 0 10px; padding: 4px 12px 8px; background: #fbfdfc; }
+.folder > summary { cursor: pointer; padding: 8px 0; display: flex; align-items: center; gap: 8px; list-style: none; }
+.folder > summary::-webkit-details-marker { display: none; }
+.folder[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.frm { gap: 10px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.frm:last-child { border-bottom: 0; }
+.frm .grow { flex: 1 1 220px; min-width: 0; line-height: 1.5; }
