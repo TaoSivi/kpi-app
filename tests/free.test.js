@@ -32,11 +32,31 @@ assert.deepEqual(rows('S03', 3), ['S01:peer-std', 'S02:peer-headdept']);        
 ok(HR('evalSet', { mode: 'emp', who: 'S02', fid: 'peer-std', others: ['HS1'] }));
 assert.ok(rows('S02', 3).includes('HS1:peer-std'));
 
-// supervisor-kind form: single evaluator, replaces the default supervisor; its form is the chosen one
+// supervisor-kind form: adds HD1 next to the default supervisor; the default can be un-ticked; both forms are kept per rater
 ok(HR('evalSet', { mode: 'rater', who: 'HD1', fid: 'sup-senior', others: ['S01'] }));
-assert.deepEqual(rows('S01', 2), ['HD1:sup-senior']);
-assert.equal(duty('HD1', 'f2', 'S01').fid, 'sup-senior'); assert.equal(duty('HS1', 'f2', 'S01'), undefined);
-bad(HR('evalSet', { mode: 'emp', who: 'S01', fid: 'sup-spec', others: ['HD1', 'HS1'] }), /1 ຄົນ/);
+assert.deepEqual(rows('S01', 2), ['HD1:sup-senior', 'HS1:sup-spec']);
+assert.equal(duty('HD1', 'f2', 'S01').fid, 'sup-senior'); assert.equal(duty('HS1', 'f2', 'S01').fid, 'sup-spec');
+ok(HR('evalSet', { mode: 'emp', who: 'S01', fid: 'sup-spec', others: [] }));                           // un-tick the default supervisor
+assert.deepEqual(rows('S01', 2), ['HD1:sup-senior']); assert.equal(duty('HS1', 'f2', 'S01'), undefined);
+
+// ONE person can fill TWO (or more) forms about the same colleague
+ok(HR('evalSet', { mode: 'rater', who: 'S01', fid: 'peer-headdept', others: ['S02', 'S03'] }));        // S01 already rates S03 with peer-std (set above)
+assert.deepEqual(rows('S03', 3), ['S01:peer-headdept', 'S01:peer-std', 'S02:peer-headdept']);
+{
+  const two = ok(as('S01')('boot')).boot.duties.filter(d => d.kind === 'f3' && d.emp === 'S03').map(d => d.fid).sort();
+  assert.deepEqual(two, ['peer-headdept', 'peer-std']);
+  bad(as('S01')('answerSubmit', { form: 3, emp: 'S03', ans: { v: Array(6).fill(100) } }), /ເລືອກຟອມ/);   // two forms → must say which
+  ok(as('S01')('answerSubmit', { form: 3, emp: 'S03', fid: 'peer-std', ans: { v: Array(6).fill(100) } }));
+  bad(as('S01')('answerSubmit', { form: 3, emp: 'S03', fid: 'peer-std', ans: { v: Array(6).fill(100) } }), /ແລ້ວ/);   // each form once
+  ok(as('S01')('answerSubmit', { form: 3, emp: 'S03', fid: 'peer-headdept', ans: { v: Array(6).fill(50) } }));
+  bad(as('S01')('answerSubmit', { form: 3, emp: 'S03', fid: 'sup-spec', ans: { v: Array(8).fill(50) } }), /ສິດ/);   // not one of his forms
+  const done = ok(as('S01')('boot')).boot.duties.filter(d => d.kind === 'f3' && d.emp === 'S03');
+  assert.ok(done.length === 2 && done.every(d => d.done));
+  ok(HR('roundStatus', { id: 'R2026', status: 'closed' }));
+  const res = ok(HR('boot')).boot.results.find(r => r.emp === 'S03');
+  assert.equal(res.parts.peer, 75); assert.equal(res.n.peer, 1);                                         // the two forms are averaged; counted as one person
+  ok(HR('roundStatus', { id: 'R2026', status: 'eval' }));
+}
 // team-kind form needs a leader group; self never allowed; bad ids rejected
 bad(HR('evalSet', { mode: 'emp', who: 'S01', fid: 'team-head', others: ['S02'] }), /ລູກນ້ອງ/);
 ok(HR('evalSet', { mode: 'emp', who: 'HS1', fid: 'team-head', others: ['S01', 'S02'] }));

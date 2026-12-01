@@ -181,6 +181,8 @@
   }
 
   // ---------- home ----------
+  // ຖ້າຜູ້ປະເມີນມີຫຼາຍຟອມກ່ຽວກັບຄົນດຽວກັນ ໃຫ້ເຫັນຊື່ຟອມ
+  const fname = d => { const f = d.fid && A.B.config.forms.find(x => x.id === d.fid); return f && A.B.duties.filter(x => x.kind === d.kind && x.emp === d.emp).length > 1 ? ' · ' + esc(f.name) : ''; };
   function dutyInfo(d) {
     const e = S(d.emp) || { name: d.emp, pos: '' }, g = G(e.group), who = `${esc(e.name)}${e.pos ? ' · ' + esc(e.pos) : ''}`;
     switch (d.kind) {
@@ -189,9 +191,9 @@
       case 'kpiHr': return { b: 'KPI', t: 'HR ກວດ KPI', sub: who, href: '#kpi/' + d.emp };
       case 'kpiAppr': return { b: 'KPI', t: 'ອະນຸມັດ KPI', sub: who, href: '#kpi/' + d.emp };
       case 'f1': return { t: 'ປະເມີນລວມ', sub: who, href: '#form/1/' + d.emp, blocked: d.blocked };
-      case 'f2': return { t: f2Title(g), sub: who, href: '#form/2/' + d.emp };
-      case 'f3': return { t: 'ປະເມີນເພື່ອນຮ່ວມງານ', sub: who, href: '#form/3/' + d.emp };
-      case 'f4': return { t: 'ປະເມີນຫົວໜ້າຂອງທ່ານ', sub: who, href: '#form/4/' + d.emp };
+      case 'f2': return { t: f2Title(g), sub: who + fname(d), href: '#form/2/' + d.emp + '/' + d.fid };
+      case 'f3': return { t: 'ປະເມີນເພື່ອນຮ່ວມງານ', sub: who + fname(d), href: '#form/3/' + d.emp + '/' + d.fid };
+      case 'f4': return { t: 'ປະເມີນຫົວໜ້າຂອງທ່ານ', sub: who + fname(d), href: '#form/4/' + d.emp + '/' + d.fid };
     }
     return { b: '?', t: d.kind, sub: who, href: '#home' };
   }
@@ -328,27 +330,27 @@
   // ---------- forms ----------
   const FKIND = { 2: 'sup', 3: 'peer', 4: 'team' };
   const formFor = (g, n, emp) => A.B.config.forms.find(f => f.id === (((A.B.config.pf || {})[emp] || {})[FKIND[n]] || (g.fs || {})[FKIND[n]]));
-  function formSpec(n, e) {
+  function formSpec(n, e, fid) {
     const g = G(e.group), k = kpiOf(e.code);
     if (n === 1) {
       const items = k ? k.items : [];
       return { title: 'ປະເມີນລວມ', items, texts: ['str', 'imp', 'cmt'], groups: [['i', items], ['iii', g.iii]].concat(g.w[3] ? [['iv', g.iv]] : [])
         .concat(g.split.sac ? [['sac', [{ t: 'ຄວາມເສຍສະຫຼະຕໍ່ອົງກອນ', tg: '', w: g.split.sac }]]] : []) };
     }
-    const mine = A.B.answersMine.find(x => x.form === n && x.emp === e.code && x.status === 'sub'), duty = A.B.duties.find(d => d.kind === 'f' + n && d.emp === e.code);
-    const F = A.B.config.forms.find(f => f.id === ((mine && mine.ans && mine.ans.f) || (duty && duty.fid))) || formFor(g, n, e.code);
+    const F = A.B.config.forms.find(f => f.id === fid) || formFor(g, n, e.code);
     return { title: n === 2 ? f2Title(g) : n === 3 ? 'ປະເມີນເພື່ອນຮ່ວມງານ' : 'ປະເມີນຫົວໜ້າ', F, texts: ['note'], groups: [['v', F ? F.items : []]] };
   }
   const TEXT_T = { str: 'ຈຸດແຂງ', imp: 'ຈຸດທີ່ຄວນປັບປຸງ', cmt: 'ຄຳເຫັນໂດຍລວມ', note: 'ຄຳເຫັນເພີ່ມເຕີມ (ບໍ່ບັງຄັບ)' };
-  const draftKey = (n, emp) => `kpi_draft_${A.B.round ? A.B.round.id : ''}_${n}_${emp}`;
-  function vForm(nS, emp) {
+  const draftKey = (n, emp, fid) => `kpi_draft_${A.B.round ? A.B.round.id : ''}_${n}_${emp}${fid ? '_' + fid : ''}`;
+  function vForm(nS, emp, fidArg) {
     const n = Number(nS), e = S(emp);
     if (!e || !G(e.group) || ![1, 2, 3, 4].includes(n)) return notFound();
-    const g = G(e.group), sp = formSpec(n, e);
-    const prev = A.B.answersMine.find(a => a.form === n && a.emp === emp);
+    const fid = n === 1 ? '' : (fidArg || ((A.B.duties.find(d => d.kind === 'f' + n && d.emp === emp) || {}).fid) || '');
+    const g = G(e.group), sp = formSpec(n, e, fid);
+    const prev = A.B.answersMine.find(a => a.form === n && a.emp === emp && (n === 1 || (a.ans && a.ans.f === fid)));
     const done = prev && prev.status === 'sub';
     let st = prev ? prev.ans : null;
-    if (!done) { try { st = JSON.parse(LSG(draftKey(n, emp)) || 'null') || st; } catch (x) { /* ignore */ } }
+    if (!done) { try { st = JSON.parse(LSG(draftKey(n, emp, fid)) || 'null') || st; } catch (x) { /* ignore */ } }
     st = st || {};
     const sv = name => (name === 'sac' && st.sac != null && !Array.isArray(st.sac) ? [st.sac] : st[name]);
     const noForm = n > 1 && !sp.F;
@@ -363,7 +365,7 @@
       if (n === 1) h += `<div class="ftiles-h muted small">ຄະແນນທີ່ທ່ານໃຫ້ຕອນນີ້ · ດ້ານ II ມາຈາກຄະແນນທີ່ຄົນອື່ນໃຫ້</div><div id="live" class="ftiles"></div>`;
     }
     if (noForm) h += `<div class="alert" style="margin-top:12px">ກຸ່ມນີ້ຍັງບໍ່ໄດ້ເລືອກຟອມ. ໃຫ້ HR ເລືອກໃນ ໜ້າ HR › ຟອມ ກ່ອນ.</div>`;
-    h += `</div><div id="fm" data-n="${n}" data-emp="${esc(emp)}">`;
+    h += `</div><div id="fm" data-n="${n}" data-emp="${esc(emp)}" data-fid="${esc(fid)}">`;
     const sec = (key, num, title, sub, weight, rows) => `<section class="card fsec" data-sec="${key}"><div class="fsec-h"><span class="snum">${num}</span>
       <div class="grow"><h2>${title}</h2>${sub ? `<div class="muted small">${sub}</div>` : ''}</div>${weight ? chip(weight) : ''}${done ? '' : '<span class="sprog">0/0</span>'}</div><div class="qlist">${rows}</div></section>`;
     const prow = (name, i, it, val) => {
@@ -394,10 +396,10 @@
   }
   function collectForm() {
     const fm = $('#fm'); if (!fm) return null;
-    const n = Number(fm.dataset.n), e = S(fm.dataset.emp), sp = formSpec(n, e), ans = {};
+    const n = Number(fm.dataset.n), e = S(fm.dataset.emp), fid = fm.dataset.fid || '', sp = formSpec(n, e, fid), ans = {};
     for (const [name, its] of sp.groups) ans[name] = its.map((_, i) => { const v = $(`[data-p="${name}.${i}"]`, fm).value; return v === '' ? null : Number(v); });
     for (const t of sp.texts) ans[t] = $(`[data-t="${t}"]`, fm).value;
-    return { n, e, sp, ans };
+    return { n, e, sp, ans, fid };
   }
   function missing(c) {
     const miss = [];
@@ -406,7 +408,7 @@
   }
   function updLive() {
     const c = collectForm(); if (!c) return;
-    LSS(draftKey(c.n, c.e.code), JSON.stringify(c.ans));
+    LSS(draftKey(c.n, c.e.code, c.fid), JSON.stringify(c.ans));
     const miss = missing(c), total = c.sp.groups.reduce((a, [, its]) => a + its.length, 0), got = total - miss.length;
     const t = $('#fmiss'); if (t) t.textContent = miss.length ? `ຕອບແລ້ວ ${got} ຈາກ ${total} ຂໍ້ · ຍັງເຫຼືອ ${miss.length} ຂໍ້` : `ຕອບຄົບແລ້ວ! ກົດ "ສົ່ງຟອມ" ໄດ້ເລີຍ`;
     const bar = $('#fbar'); if (bar) bar.style.width = (total ? got / total * 100 : 0) + '%';
@@ -1030,8 +1032,8 @@
       }
       if (!confirm('ສົ່ງຟອມນີ້? ສົ່ງແລ້ວຈະແກ້ໄຂບໍ່ໄດ້.')) return;
       const ans = Object.assign({}, c.ans); if (ans.sac) ans.sac = ans.sac[0];
-      const r = await call('answerSubmit', { form: c.n, emp: c.e.code, ans }, { noRender: true });
-      if (r.ok) { LSS(draftKey(c.n, c.e.code), null); toast('ສົ່ງແລ້ວ ຂອບໃຈ!', 'ok'); go('#home'); } else render();
+      const r = await call('answerSubmit', { form: c.n, emp: c.e.code, fid: c.fid, ans }, { noRender: true });
+      if (r.ok) { LSS(draftKey(c.n, c.e.code, c.fid), null); toast('ສົ່ງແລ້ວ ຂອບໃຈ!', 'ok'); go('#home'); } else render();
     },
     print() { window.print(); },
     async reopen(el) { if (confirm('ເປີດຟອມນີ້ຄືນ ໃຫ້ຜູ້ປະເມີນແກ້ໄຂ ແລະ ສົ່ງໃໝ່?')) await call('answerReopen', { id: el.dataset.id }); },

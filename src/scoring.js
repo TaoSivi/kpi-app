@@ -223,8 +223,9 @@ function avg(list) { return list.length ? list.reduce((a, b) => a + b, 0) / list
 function score(cfg, code, items, f1, f2, f3list, f4list) {
   const g = cfg.groups[code], w = g.w, sp = g.split;
   const form = a => (a ? wavg(a.v, a.w) : null);
+  const f2l = Array.isArray(f2) ? f2 : f2 ? [f2] : [];   // ຫຼາຍຟອມຫົວໜ້າ → ສະເລ່ຍ
   const parts = {
-    sup: form(f2),
+    sup: avg(f2l.map(form).filter(x => x != null)),
     sac: f1 && sp.sac ? f1.sac : null,
     peer: avg((f3list || []).map(form).filter(x => x != null)),
     sub: sp.sub > 0 ? avg((f4list || []).map(form).filter(x => x != null)) : null
