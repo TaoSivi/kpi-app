@@ -8,6 +8,7 @@ const SPLIT_STD = { sup: 80, sub: 0, peer: 10, sac: 10 };
 
 const DEFAULT_CONFIG = {
   orgName: 'ກຸ່ມບໍລິສັດ ລາວໃຕ້ ການຄ້າ ແລະ ການລົງທຶນ ຈຳກັດ',
+  peerCount: 4,   // ແຕ່ລະຄົນຖືກເພື່ອນປະເມີນຈັກຄົນ (0 = ບໍ່ແບ່ງອັດຕະໂນມັດ)
   groups: {
     HEAD_DEPT: { name: 'ຫົວໜ້າ/ຮອງພະແນກ', w: [60, 20, 15, 5], split: SPLIT_HEAD, iiName: LEAD, q2: 'lead', iii: III_STD, iv: IV_STD },
     HEAD_SEC: { name: 'ຫົວໜ້າຂະແໜງ', w: [65, 15, 15, 5], split: SPLIT_HEAD, iiName: LEAD, q2: 'lead', iii: III_STD, iv: IV_STD },
@@ -76,6 +77,7 @@ function score(cfg, code, items, f1, f2, f3list, f4list) {
 
 function validateConfig(cfg) {
   const errs = [];
+  if (cfg.peerCount != null && !(Number.isInteger(cfg.peerCount) && cfg.peerCount >= 0 && cfg.peerCount <= 10)) errs.push('ຈຳນວນເພື່ອນຕ້ອງເປັນເລກ 0–10');
   for (const [k, g] of Object.entries(cfg.groups || {})) {
     if (g.w.reduce((a, b) => a + Number(b), 0) !== 100) errs.push(`ກຸ່ມ ${g.name}: ນ້ຳໜັກ 4 ດ້ານ ລວມຕ້ອງ = 100`);
     if (Object.values(g.split).reduce((a, b) => a + Number(b), 0) !== 100) errs.push(`ກຸ່ມ ${g.name}: ສັດສ່ວນດ້ານ II ລວມຕ້ອງ = 100`);

@@ -9,6 +9,7 @@ const SPLIT_STD = { sup: 80, sub: 0, peer: 10, sac: 10 };
 
 const DEFAULT_CONFIG = {
   orgName: 'ກຸ່ມບໍລິສັດ ລາວໃຕ້ ການຄ້າ ແລະ ການລົງທຶນ ຈຳກັດ',
+  peerCount: 4,   // ແຕ່ລະຄົນຖືກເພື່ອນປະເມີນຈັກຄົນ (0 = ບໍ່ແບ່ງອັດຕະໂນມັດ)
   groups: {
     HEAD_DEPT: { name: 'ຫົວໜ້າ/ຮອງພະແນກ', w: [60, 20, 15, 5], split: SPLIT_HEAD, iiName: LEAD, q2: 'lead', iii: III_STD, iv: IV_STD },
     HEAD_SEC: { name: 'ຫົວໜ້າຂະແໜງ', w: [65, 15, 15, 5], split: SPLIT_HEAD, iiName: LEAD, q2: 'lead', iii: III_STD, iv: IV_STD },
@@ -77,6 +78,7 @@ function score(cfg, code, items, f1, f2, f3list, f4list) {
 
 function validateConfig(cfg) {
   const errs = [];
+  if (cfg.peerCount != null && !(Number.isInteger(cfg.peerCount) && cfg.peerCount >= 0 && cfg.peerCount <= 10)) errs.push('ຈຳນວນເພື່ອນຕ້ອງເປັນເລກ 0–10');
   for (const [k, g] of Object.entries(cfg.groups || {})) {
     if (g.w.reduce((a, b) => a + Number(b), 0) !== 100) errs.push(`ກຸ່ມ ${g.name}: ນ້ຳໜັກ 4 ດ້ານ ລວມຕ້ອງ = 100`);
     if (Object.values(g.split).reduce((a, b) => a + Number(b), 0) !== 100) errs.push(`ກຸ່ມ ${g.name}: ສັດສ່ວນດ້ານ II ລວມຕ້ອງ = 100`);
@@ -349,6 +351,7 @@ function roundStatus(X, u, req) {
   if (!(ROUND_FLOW[r.status] || []).includes(req.status)) throw E('ປ່ຽນສະຖານະແບບນີ້ບໍ່ໄດ້');
   if (r.status === 'closed' && req.status === 'eval' && X.openRound()) throw E('ມີຮອບອື່ນເປີດຢູ່');
   r.status = req.status; X.ch.add('rounds');
+  if (req.status === 'eval') autoPeers(X, r, false);
   if (req.status === 'closed') {
     const rows = X.active().filter(X.evaluated).map(e => {
       const x = result(X, r, e);
@@ -428,7 +431,7 @@ function peerSetOne(X, r, req) {
   const e = X.by(req.emp);
   if (!X.evaluated(e)) throw E('ບໍ່ພົບຜູ້ຖືກປະເມີນ');
   const peers = [...new Set((req.peers || []).map(String))];
-  if (peers.length > 5) throw E('ເລືອກເພື່ອນໄດ້ບໍ່ເກີນ 5 ຄົນ');
+  if (peers.length > 10) throw E('ເລືອກເພື່ອນໄດ້ບໍ່ເກີນ 10 ຄົນ');
   for (const c of peers) {
     const p = X.by(c);
     if (!p || p.active === false) throw E(`ບໍ່ພົບພະນັກງານ ${c}`);
@@ -441,6 +444,42 @@ function peerSetOne(X, r, req) {
   X.ch.add('peers');
 }
 // req = {emp, form, by:[ລະຫັດ]} ຫຼື {list:[...]}. by ຫວ່າງ = ກັບໄປໃຊ້ຕາມໂຄງສ້າງ (ຟອມ 3: ບໍ່ມີເພື່ອນ). ຜິດ 1 ລາຍການ = ບໍ່ບັນທຶກຫຍັງ
+// ແບ່ງເພື່ອນອັດຕະໂນມັດ: ແຕ່ລະຄົນຖືກປະເມີນໂດຍ peerCount ຄົນ. ຄົນທີ່ມີເພື່ອນຢູ່ແລ້ວ ເຕີມໃຫ້ຄົບ (reset = ລຶບເກົ່າທັງໝົດກ່ອນ).
+// ເລືອກຄົນທີ່ປະເມີນຄົນອື່ນໜ້ອຍທີ່ສຸດກ່ອນ (ໃຫ້ສະເໝີກັນ), ຖ້າເທົ່າກັນ ເອົາຕ່າງພະແນກກ່ອນ, ແລ້ວສຸ່ມ. ຫ້າມ: ຕົນເອງ, ຫົວໜ້າໂດຍກົງ, ລູກນ້ອງໂດຍກົງ.
+function autoPeers(X, r, reset) {
+  const N = X.cfg.peerCount == null ? 4 : X.cfg.peerCount;
+  if (!N) return;
+  const f3 = p => p.round === r.id && (p.form || 3) === 3;
+  if (reset) X.db.peers = X.db.peers.filter(p => !f3(p));
+  const pool = X.active().filter(X.evaluated), load = {};
+  for (const p of X.db.peers.filter(f3)) load[p.by] = (load[p.by] || 0) + 1;
+  // ຮອບລະ 1 ເພື່ອນຕໍ່ຄົນ (ບໍ່ແມ່ນເຕີມໃຫ້ຄົບຄົນດຽວກ່ອນ) ເພື່ອໃຫ້ພາລະປະເມີນສະເໝີກັນ
+  for (let round = 0; round < N; round++) {
+    for (const e of pool.slice().sort(() => Math.random() - 0.5)) {
+      const have = X.db.peers.filter(p => f3(p) && p.emp === e.code).map(p => p.by);
+      if (have.length >= N) continue;
+      const c = pool.filter(p => p.code !== e.code && p.code !== e.sup && p.sup !== e.code && !have.includes(p.code))
+        .map(p => ({ code: p.code, k: [load[p.code] || 0, p.dept === e.dept ? 1 : 0, Math.random()] }))
+        .sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.k[2] - b.k[2]);
+      if (!c.length) continue;
+      X.db.peers.push({ round: r.id, emp: e.code, by: c[0].code, form: 3 }); load[c[0].code] = (load[c[0].code] || 0) + 1;
+    }
+  }
+  X.ch.add('peers');
+}
+function peersAuto(X, u, req) {
+  X.need(X.can(u, 'peers'));
+  const r = X.openRound();
+  if (!r) throw E('ບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່');
+  autoPeers(X, r, !!req.reset);
+}
+function peerCountSet(X, u, req) {
+  X.need(X.can(u, 'config') || X.can(u, 'peers'));
+  const n = Number(req.n);
+  if (!Number.isInteger(n) || n < 0 || n > 10) throw E('ຈຳນວນເພື່ອນຕ້ອງເປັນເລກ 0–10');
+  const cfg = clone(X.cfg); cfg.peerCount = n;
+  X.db.config = cfg; X.cfg = cfg; X.ch.add('config');
+}
 function assignSet(X, u, req) {
   X.need(X.can(u, 'peers'));
   const r = X.openRound();
@@ -588,7 +627,7 @@ function boot(X, u, req) {
 
 const ACTIONS = {
   boot: () => { }, logout, kpiSave, kpiSubmit, kpiAck, kpiHr, kpiAppr, kpiPres, kpiUnlock,
-  answerSubmit, answerReopen, staffSave, staffImport, setPin, roundCreate, roundStatus, peerSet, assignSet, configSave, roleSave, roleDelete
+  answerSubmit, answerReopen, staffSave, staffImport, setPin, roundCreate, roundStatus, peerSet, assignSet, peersAuto, peerCountSet, configSave, roleSave, roleDelete
 };
 
 if (typeof module !== 'undefined') module.exports = { handle };

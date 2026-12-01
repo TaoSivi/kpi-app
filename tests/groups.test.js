@@ -33,12 +33,8 @@ for (const e of evald) {
   ok(as('P01')('kpiPres', { emps: [e.code], ok: true }));
   assert.equal(store.raw().kpi.find(k => k.emp === e.code).status, 'ok', 'KPI not approved ' + e.code);
 }
-// 2) peers: 2 valid peers each (not self / sup / direct sub)
+// 2) peers: no hand-picking — the system splits them (default 4 each) when the round opens
 const bySup = c => staff.filter(s => s.sup === c).map(s => s.code);
-for (const e of evald) {
-  const cands = staff.filter(p => p.code !== e.code && p.code !== e.sup && p.sup !== e.code && C.groups[p.group]).slice(0, 2).map(p => p.code);
-  ok(HR('peerSet', { emp: e.code, peers: cands }));
-}
 ok(HR('roundStatus', { id: 'R1', status: 'eval' }));
 
 // 3) who must fill which forms (from the duty lists the server hands out)
@@ -52,7 +48,8 @@ for (const e of evald) {
   const n = need[e.code], g = C.groups[e.group], leader = g.split.sub > 0 && staff.some(s => s.sup === e.code);
   const types = [1, 2, 3, 4].filter(k => n[k].length);
   assert.deepEqual(n[1], [e.sup]); assert.deepEqual(n[2], [e.sup]);
-  assert.equal(n[3].length, 2);
+  assert.equal(n[3].length, 4);
+  for (const by of n[3]) { const p = staff.find(s => s.code === by); assert.ok(by !== e.code && by !== e.sup && p.sup !== e.code, 'bad peer ' + by + ' for ' + e.code); }
   if (leader) { assert.deepEqual(n[4].sort(), bySup(e.code).sort(), 'form4 subs ' + e.code); assert.equal(types.length, 4); }
   else { assert.equal(n[4].length, 0); assert.equal(types.length, 3); }
 }

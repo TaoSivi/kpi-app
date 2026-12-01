@@ -12,6 +12,7 @@ for (const c of ['P01', 'D01', 'HD1', 'HD2', 'H01', 'HS1', 'S01', 'S02', 'S03', 
 const HR = as('H01'), S01 = as('S01'), S02 = as('S02'), HS1 = as('HS1'), D01 = as('D01');
 const entry = (c, emp) => ok(as(c)('boot')).boot.hr.assign.find(a => a.emp === emp);
 const duty = (c, kind, emp) => ok(as(c)('boot')).boot.duties.find(d => d.kind === kind && d.emp === emp);
+ok(HR('peerCountSet', { n: 0 }));                        // no auto peers: this test picks them by hand
 ok(HR('roundStatus', { id: 'R2026', status: 'eval' }));
 
 // 1) defaults come from the structure

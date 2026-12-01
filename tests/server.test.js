@@ -88,6 +88,7 @@ ok(HR('peerSet', { emp: 'HS1', peers: ['X01'] }));
 const f1S01 = { i: [90, 80], iii: [4, 4, 4, 4, 4, 4], iv: [5, 5, 5], str: 'ຂະຫຍັນ', imp: '', cmt: '' };
 bad(HS1('answerSubmit', { form: 1, emp: 'S01', ans: f1S01 }), /ປະເມີນ/);   // round still setup
 bad(S01('roundStatus', { id: 'R2026', status: 'eval' }), /ສິດ/);
+ok(HR('peerCountSet', { n: 0 }));                         // peers in this test are hand-picked
 ok(HR('roundStatus', { id: 'R2026', status: 'eval' }));
 bad(HS1('answerSubmit', { form: 1, emp: 'S02', ans: f1S01 }), /KPI/);       // S02 KPI not approved
 bad(HS1('answerSubmit', { form: 1, emp: 'S01', ans: Object.assign({}, f1S01, { iii: [4, 4] }) }));
