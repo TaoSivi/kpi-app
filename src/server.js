@@ -64,6 +64,7 @@ function ctx(db, cfg, store) {
   };
   X.can = (u, p) => X.perms(u).has(p);
   X.pres = () => X.active().find(s => X.can(s, 'kpiFinal'));
+  X.owner = e => { const r = X.openRound(); const l = r ? evaluators(X, r, e, 1) : []; return l[0] || (e && e.sup) || ''; };
   X.approverOf = e => { if (e.appr) return e.appr; const s = X.by(e.sup); return (s && s.sup) || null; };
   X.openRound = () => db.rounds.find(r => r.status === 'setup' || r.status === 'eval');
   X.round = id => (id && db.rounds.find(r => r.id === id)) || X.openRound() || db.rounds[db.rounds.length - 1] || null;
@@ -111,7 +112,7 @@ function kpiFor(X, u, emp, wantSup) {
   if (!r) throw E('ບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່');
   const e = X.by(emp);
   if (!X.evaluated(e)) throw E('ບໍ່ພົບພະນັກງານທີ່ຖືກປະເມີນ');
-  if (wantSup) X.need(e.sup === u.code);
+  if (wantSup) X.need(X.owner(e) === u.code);
   return { r, e, k: X.kpi(r.id, e.code) };
 }
 function hist(X, k, u, act, msg) { k.hist = (k.hist || []).concat({ at: X.now, by: u.code, act, msg: msg || '' }); X.ch.add('kpi'); }
@@ -213,6 +214,7 @@ const KIND_NUM = { sup: 2, peer: 3, team: 4 };
 const defaultFormId = (X, e, form) => ((X.cfg.pf || {})[e.code] || {})[FORM_KIND[form]] || ((X.cfg.groups[e.group] || {}).fs || {})[FORM_KIND[form]];
 // ຟອມທີ່ຜູ້ປະເມີນຄົນນີ້ໃຊ້ກັບ e: ຟອມທີ່ HR ເລືອກໃຫ້ລາວໂດຍກົງ (ແຖວມີ fid) ຖ້າບໍ່ມີ ໃຊ້ຟອມຂອງຄົນ/ກຸ່ມ
 function formIdFor(X, e, form, by) {
+  if (form === 1) return 'overall';
   const r = X.openRound(), row = r && X.db.peers.find(p => p.round === r.id && p.emp === e.code && (p.form || 3) === form && p.by === by && p.fid);
   return row && X.cfg.forms.some(f => f.id === row.fid) ? row.fid : defaultFormId(X, e, form);
 }
@@ -457,9 +459,9 @@ function evalSet(X, u, req) {
   X.need(X.can(u, 'peers'));
   const r = X.openRound();
   if (!r) throw E('ບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່');
-  const F = X.cfg.forms.find(f => f.id === String(req.fid || ''));
+  const F = req.fid === 'overall' ? { id: 'overall', kind: 'overall' } : X.cfg.forms.find(f => f.id === String(req.fid || ''));
   if (!F) throw E('ກະລຸນາເລືອກຟອມ');
-  const form = KIND_NUM[F.kind], who = X.by(String(req.who || '')), others = [...new Set((req.others || []).map(String))];
+  const form = F.kind === 'overall' ? 1 : KIND_NUM[F.kind], who = X.by(String(req.who || '')), others = [...new Set((req.others || []).map(String))];
   if (!who || who.active === false) throw E('ບໍ່ພົບພະນັກງານ');
   for (const c of others) {
     const p = X.by(c);
@@ -477,14 +479,14 @@ function evalSet(X, u, req) {
     if (byRater) {
       const has = keep.some(p => p.by === who.code && p.fid === F.id), want = others.includes(e.code);
       if (want && has || !want && !has) continue;                                                   // ບໍ່ມີຫຍັງປ່ຽນ
-      list = want ? (form === 2 ? [] : keep.filter(p => p.by !== who.code)).concat({ by: who.code, fid: F.id }) : keep.filter(p => !(p.by === who.code && p.fid === F.id));
+      list = want ? (form <= 2 ? [] : keep.filter(p => p.by !== who.code)).concat({ by: who.code, fid: F.id }) : keep.filter(p => !(p.by === who.code && p.fid === F.id));
     } else {
-      list = (form === 2 ? [] : keep.filter(p => p.fid !== F.id && !others.includes(p.by))).concat(others.map(by => ({ by, fid: F.id })));
-      if (form === 2 && !others.length) list = keep.filter(p => p.fid !== F.id);
+      list = (form <= 2 ? [] : keep.filter(p => p.fid !== F.id && !others.includes(p.by))).concat(others.map(by => ({ by, fid: F.id })));
+      if (form <= 2 && !others.length) list = keep.filter(p => p.fid !== F.id);
     }
     if (list.some(p => p.by === e.code)) throw E('ເລືອກຕົນເອງເປັນຜູ້ປະເມີນບໍ່ໄດ້');
     if (form === 4 && list.length && !SC.hasSub(X.cfg, e.group)) throw E(`${e.name}: ກຸ່ມນີ້ບໍ່ນັບຄະແນນຈາກລູກນ້ອງ — ໃຊ້ຟອມລູກນ້ອງບໍ່ໄດ້`);
-    if (form === 2 && list.length > 1) throw E(`${e.name}: ຟອມຫົວໜ້າສາຍງານ ມີຜູ້ປະເມີນໄດ້ 1 ຄົນ`);
+    if (form <= 2 && list.length > 1) throw E(`${e.name}: ຟອມນີ້ມີຜູ້ປະເມີນໄດ້ 1 ຄົນ`);
     if (list.length > 20) throw E('ເລືອກໄດ້ບໍ່ເກີນ 20 ຄົນ');
     next.set(e.code, list);
   }
@@ -572,14 +574,14 @@ function pub(s, full) {
 function canSeeKpi(X, u, k) {
   const e = X.by(k.emp);
   if (!e) return false;
-  return X.can(u, 'kpiReview') || X.can(u, 'results') || (k.emp === u.code && !['draft', 'hr'].includes(k.status)) || e.sup === u.code ||
+  return X.can(u, 'kpiReview') || X.can(u, 'results') || (k.emp === u.code && !['draft', 'hr'].includes(k.status)) || e.sup === u.code || X.owner(e) === u.code ||
     (X.approverOf(e) === u.code && ['appr', 'pres', 'ok'].includes(k.status)) ||
     (X.can(u, 'kpiFinal') && ['pres', 'ok'].includes(k.status));
 }
 function duties(X, u, r) {
   const D = [];
   if (!r || !(r.status === 'setup' || r.status === 'eval')) return D;
-  const subs = X.subs(u.code).filter(X.evaluated);
+  const subs = X.active().filter(X.evaluated).filter(e => X.owner(e) === u.code);
   for (const e of subs) { const k = X.kpi(r.id, e.code); D.push({ kind: 'kpiSet', emp: e.code, status: k ? k.status : 'none', done: !!k && k.status !== 'draft' }); }
   const own = X.kpi(r.id, u.code);
   if (own && own.status === 'ack') D.push({ kind: 'kpiAck', emp: u.code, done: false });
@@ -608,9 +610,9 @@ function boot(X, u, req) {
   let results = [];
   if (r && P.has('results')) results = evals.map(e => result(X, r, e));
   else if (r && r.status === 'published')
-    results = evals.filter(e => e.code === u.code || e.sup === u.code).map(e => mask(result(X, r, e)));
+    results = evals.filter(e => e.code === u.code || e.sup === u.code || X.owner(e) === u.code).map(e => mask(result(X, r, e)));
   const out = {
-    me: Object.assign(pub(u, true), { perms: [...P] }), staff: (full ? X.db.staff : X.active()).map(s => pub(s, full)), config: X.cfg,
+    me: Object.assign(pub(u, true), { perms: [...P], own: X.owner(u) }), staff: (full ? X.db.staff : X.active()).map(s => Object.assign(pub(s, full), { own: X.owner(s) })), config: X.cfg,
     roles: X.db.roles,
     rounds: X.db.rounds, round: r,
     kpi: r ? X.db.kpi.filter(k => k.round === r.id && canSeeKpi(X, u, k)) : [],
@@ -627,7 +629,7 @@ function boot(X, u, req) {
         for (const n of [1, 2, 3, 4]) { f[n] = evaluators(X, r, e, n); custom[n] = X.db.peers.some(p => p.round === r.id && p.emp === e.code && (p.form || 3) === n); }
         return { emp: e.code, f, custom };
       }),
-      evals: evals.flatMap(e => [2, 3, 4].flatMap(n => evaluators(X, r, e, n).map(by => ({ emp: e.code, by, form: n, fid: formIdFor(X, e, n, by) })))),
+      evals: evals.flatMap(e => [1, 2, 3, 4].flatMap(n => evaluators(X, r, e, n).map(by => ({ emp: e.code, by, form: n, fid: formIdFor(X, e, n, by) })))),
       answers: !P.has('progress') ? [] : X.db.answers.filter(a => a.round === r.id).map(a => ({ id: a.id, form: a.form, emp: a.emp, by: a.by, status: a.status, at: a.at })),
       progress: evals.map(e => {
         const assigned = evaluators(X, r, e, 3);

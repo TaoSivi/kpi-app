@@ -86,6 +86,7 @@
   const me = () => A.B.me;
   const can = p => (me().perms || []).includes(p);
   const roleName = c => ((A.B && A.B.roles || []).find(r => r.code === c) || {}).name || ROLE_T[c] || c;
+  const ownerOf = e => (e ? (e.own !== undefined ? e.own : e.sup) : '');   // ຜູ້ຕັ້ງ KPI + ປະເມີນລວມ (HR ເລືອກ ຫຼື ຫົວໜ້າໂດຍກົງ)
   const kpiOf = emp => A.B.kpi.find(k => k.emp === emp);
   const chip = (t, c) => `<span class="chip ${c || ''}">${esc(t)}</span>`;
   const kchip = st => chip(...(KPI_ST[st] || KPI_ST.none));
@@ -234,7 +235,7 @@
     const own = kpiOf(B.me.code), evaluated = !!G(B.me.group), myRes = B.results.some(x => x.emp === B.me.code) && !can('results');
     const mine = evaluated || own || myRes ? `<div class="card mykpi"><div class="card-h">${ic('file')}<h3>KPI ຂອງຂ້ອຍ</h3>${own ? kchip(own.status) : ''}</div>
       ${own ? `${steps(own.status)}<p class="muted">${own.items.length} ຕົວຊີ້ວັດ</p><a class="pill-btn" href="#kpi/${esc(B.me.code)}">ເບິ່ງ KPI</a>`
-        : `<p class="muted">ຫົວໜ້າ (${esc(nm(B.me.sup))}) ຍັງບໍ່ໄດ້ສົ່ງ KPI ມາ</p>`}
+        : `<p class="muted">ຜູ້ຕັ້ງ KPI (${esc(nm(ownerOf(B.me)))}) ຍັງບໍ່ໄດ້ສົ່ງ KPI ມາ</p>`}
       ${myRes ? `<p style="margin-top:12px"><a class="pill-btn" href="#res/${esc(B.me.code)}">ເບິ່ງຜົນປະເມີນຂອງຂ້ອຍ</a></p>` : ''}</div>` : '';
     h += `<div class="dash2${mine ? '' : ' one'}">${mine}<div class="card sched"><div class="card-h">${ic('list')}<h3>ວຽກທີ່ຕ້ອງເຮັດ</h3><span class="muted small">${pend.length + pres.length} ລາຍການ</span></div>
       ${rows || `<p class="muted">${msg}</p>`}
@@ -260,7 +261,7 @@
     const e = S(emp);
     if (!e) return notFound();
     const g = G(e.group), k = kpiOf(emp), st = k ? k.status : 'none', m = me();
-    const canEdit = e.sup === m.code && openRound() && (st === 'none' || st === 'draft');
+    const canEdit = ownerOf(e) === m.code && openRound() && (st === 'none' || st === 'draft');
     let h = `<a class="back" href="#home">${ic('back')} ກັບຄືນ</a><h1>KPI ດ້ານ I — ${esc(e.name)}</h1>
       <p class="muted">${esc(e.pos)} · ${esc(e.dept)} · ກຸ່ມ ${esc(g ? g.name : '-')} · ນ້ຳໜັກດ້ານ I = ${g ? g.w[0] : '?'}%</p>${steps(st)}`;
     const last = k && (k.hist || []).slice(-1)[0];
@@ -281,7 +282,7 @@
         <div class="fbar kbar no-print"><div id="wsum" class="wsum"></div><div class="kbtns"><button class="btn" data-act="kpiSave">${ic('file')} ເກັບໄວ້ກ່ອນ (ຍັງບໍ່ສົ່ງ)</button><button class="btn pri" data-act="kpiSubmit">${ic('send')} ສົ່ງໃຫ້ HR ກວດ</button></div></div>`;
       A.after = updWsum;
     } else if (!k) {
-      h += `<div class="card"><p>ຍັງບໍ່ໄດ້ຕັ້ງ KPI. ຫົວໜ້າ (${esc(nm(e.sup))}) ເປັນຜູ້ຕັ້ງ.</p></div>`;
+      h += `<div class="card"><p>ຍັງບໍ່ໄດ້ຕັ້ງ KPI. ${esc(nm(ownerOf(e)))} ເປັນຜູ້ຕັ້ງ.</p></div>`;
     } else {
       h += `<div class="card">${kpiTable(k.items)}</div>`;
       h += kpiActions(e, k);
@@ -475,7 +476,7 @@
       <p>ຊື່ ແລະ ນາມສະກຸນ: <b>${esc(e.name)}</b> &nbsp; ລະຫັດ: ${esc(e.code)}<br>ຕຳແໜ່ງ: ${esc(e.pos)} &nbsp; ພະແນກ: ${esc(e.dept)} &nbsp; ກຸ່ມ: ${esc(G(e.group).name)}</p>
       ${resBody(r)}
       <p><b>ຜົນການປະເມີນ:</b> ${r.total == null ? '—' : f1d(r.total) + '%'} ${r.grade ? '— ລະດັບ ' + r.grade + ' (' + esc(gradeText(r.grade)) + ')' : ''}</p>
-      <div class="sign"><div>ຫົວໜ້າສາຍງານ<br>(ຜູ້ປະເມີນ)<br><br>${esc(nm(e.sup))}</div><div>ຫົວໜ້າ HR</div><div>ພະນັກງານ<br>(ຜູ້ຮັບການປະເມີນ)<br><br>${esc(e.name)}</div></div><img class="lh bot" src="${LETTERHEAD.bot}" alt=""></div>`;
+      <div class="sign"><div>ຫົວໜ້າສາຍງານ<br>(ຜູ້ປະເມີນ)<br><br>${esc(nm(ownerOf(e)))}</div><div>ຫົວໜ້າ HR</div><div>ພະນັກງານ<br>(ຜູ້ຮັບການປະເມີນ)<br><br>${esc(e.name)}</div></div><img class="lh bot" src="${LETTERHEAD.bot}" alt=""></div>`;
   }
 
   // ---------- HR ----------
@@ -509,7 +510,7 @@
     const has = (f, emp, by) => H.answers.some(a => a.form === f && a.emp === emp && a.by === by && a.status === 'sub');
     for (const p of H.progress) {
       const e = S(p.emp), x = (H.assign || []).find(q => q.emp === p.emp);
-      if (['none', 'draft'].includes(p.kpi)) add(e.sup, 'ຕັ້ງ KPI: ' + e.name);
+      if (['none', 'draft'].includes(p.kpi)) add(ownerOf(e), 'ຕັ້ງ KPI: ' + e.name);
       if (p.kpi === 'ack') add(e.code, 'ຮັບຮູ້ KPI ຂອງຕົນ');
       if (r.status !== 'eval' || !x) continue;
       if (p.kpi === 'ok') x.f[1].forEach(by => { if (!has(1, e.code, by)) add(by, 'ປະເມີນລວມ: ' + e.name); });
@@ -532,7 +533,7 @@
       ${stat('ເພື່ອນປະເມີນ', 'users', `${f3d}<small> / ${f3n}</small>`, noPeer ? `${noPeer} ຄົນ ຍັງບໍ່ມີເພື່ອນ` : 'ຄົນທີ່ເພື່ອນສົ່ງຄົບ', f3n ? f3d / f3n : 0)}
       ${stat('ລູກນ້ອງປະເມີນຫົວໜ້າ', 'pulse', `${f4d}<small> / ${f4n}</small>`, 'ຫົວໜ້າທີ່ລູກນ້ອງສົ່ງຄົບ', f4n ? f4d / f4n : 0)}</div>`;
     const noSup = P.filter(p => p.noSup);
-    if (noSup.length) h += `<div class="alert bad">ບໍ່ມີຜູ້ປະເມີນ (ບໍ່ໄດ້ກຳນົດຫົວໜ້າ): ${noSup.map(p => esc(nm(p.emp))).join(', ')}</div>`;
+    if (noSup.length) h += `<details class="alert"><summary><b>${noSup.length} ຄົນ ຍັງບໍ່ໄດ້ເລືອກຜູ້ປະເມີນລວມ</b> (ຜູ້ຕັ້ງ KPI + ໃຫ້ຄະແນນລວມ) — <a href="#hr/work/emp">ໄປເລືອກ</a></summary><p class="small" style="margin:8px 0 0">${noSup.map(p => esc(nm(p.emp))).join(', ')}</p></details>`;
     const owe = owing(), oweK = Object.keys(owe).sort((a, b) => owe[b].length - owe[a].length);
     if (oweK.length) h += `<details class="card"><summary><b>ຜູ້ທີ່ຍັງຄ້າງວຽກ (${oweK.length} ຄົນ)</b> — ໃຊ້ຕິດຕາມ</summary>${oweK.map(c =>
       `<div style="border-top:1px solid var(--line);padding:6px 0"><b>${esc(nm(c))}</b> <span class="chip warn">${owe[c].length}</span><div class="muted small">${owe[c].map(esc).join(' · ')}</div></div>`).join('')}</details>`;
@@ -551,7 +552,7 @@
     if (!e || !H) return notFound();
     const ans = H.answers.filter(a => a.emp === emp);
     const k = kpiOf(emp);
-    let h = `<a class="back" href="#hr/progress">${ic('back')} ຄວາມຄືບໜ້າ</a><h2>${esc(e.name)}</h2><p class="muted">${esc(e.pos)} · ຫົວໜ້າ: ${esc(nm(e.sup))} · ຜູ້ອະນຸມັດ KPI: ${esc(nm(A.B.approvers[emp]))}</p>
+    let h = `<a class="back" href="#hr/progress">${ic('back')} ຄວາມຄືບໜ້າ</a><h2>${esc(e.name)}</h2><p class="muted">${esc(e.pos)} · ຜູ້ຕັ້ງ KPI: ${esc(nm(ownerOf(e)))} · ຜູ້ອະນຸມັດ KPI: ${esc(nm(A.B.approvers[emp]))}</p>
       <div class="card row between"><span>KPI: ${kchip(k ? k.status : 'none')}</span><a class="btn sm" href="#kpi/${esc(emp)}">ເປີດ KPI</a></div>`;
     h += `<div class="card"><h3>ຟອມທີ່ກ່ຽວຂ້ອງ</h3>${ans.length ? ans.map(a => `<div class="row" style="border-top:1px solid var(--line);padding:6px 0">
       <span class="grow">${FORM_NAME[a.form]} · ໂດຍ ${esc(nm(a.by))} <span class="muted small">${fdate(a.at)}</span></span>
@@ -746,8 +747,9 @@
     if (!isHead) {
       const opt = f => `<option value="${esc(f.id)}" ${W.fid === f.id ? 'selected' : ''}>${esc(f.name)} (${f.items.length} ຂໍ້)</option>`;
       h += `<div class="card">${step(2, 'ເລືອກຟອມ')}<select class="in" id="w-fid"><option value="">— ກົດເລືອກຟອມ —</option>
+        <optgroup label="ປະເມີນລວມ + ຕັ້ງ KPI"><option value="overall" ${W.fid === 'overall' ? 'selected' : ''}>ປະເມີນລວມ (ຟອມຫຼັກ) — ຜູ້ຕັ້ງ KPI ແລະ ໃຫ້ຄະແນນລວມ</option></optgroup>
         ${Object.entries(FORM_KINDS).map(([k, t]) => `<optgroup label="${esc(t)}">${C.forms.filter(f => f.kind === k).map(opt).join('')}</optgroup>`).join('')}</select>
-        <p class="muted small">ປະເພດຂອງຟອມ ກຳນົດວ່າຄະແນນໄປຢູ່ສ່ວນໃດຂອງດ້ານ II: ຟອມຫົວໜ້າ = ສ່ວນຫົວໜ້າສາຍງານ (ໃຫ້ໄດ້ 1 ຄົນ), ຟອມເພື່ອນ = ສ່ວນເພື່ອນ, ຟອມລູກນ້ອງ = ສ່ວນລູກນ້ອງ (ສະເພາະກຸ່ມຫົວໜ້າ).</p></div>`;
+        <p class="muted small">ປະເມີນລວມ = ຄົນທີ່ຕັ້ງ KPI ດ້ານ I ແລະ ໃຫ້ຄະແນນຟອມຫຼັກ (1 ຄົນຕໍ່ພະນັກງານ). ປະເພດຂອງຟອມ ກຳນົດວ່າຄະແນນໄປຢູ່ສ່ວນໃດຂອງດ້ານ II: ຟອມຫົວໜ້າ = ສ່ວນຫົວໜ້າສາຍງານ (ໃຫ້ໄດ້ 1 ຄົນ), ຟອມເພື່ອນ = ສ່ວນເພື່ອນ, ຟອມລູກນ້ອງ = ສ່ວນລູກນ້ອງ (ສະເພາະກຸ່ມຫົວໜ້າ).</p></div>`;
       if (!W.fid) return h;
     } else {
       h += `<div class="card">${step(2, 'ເລືອກຟອມ (ບໍ່ບັງຄັບ)')}<select class="in" id="w-fid"><option value="">ໃຊ້ຟອມຂອງແຕ່ລະກຸ່ມ (ອັດຕະໂນມັດ)</option>
