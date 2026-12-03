@@ -10,7 +10,7 @@ fs.writeFileSync(path.join(__dirname, 'dist', 'Code.gs'), gs, 'utf8');
 const font = fs.readFileSync(path.join(__dirname, 'src', 'fonts', 'NotoSansLao-subset.woff2')).toString('base64');  // variable wght 400–800, SIL OFL
 const css = `@font-face{font-family:"Noto Sans Lao";font-weight:400 800;font-display:block;src:url(data:font/woff2;base64,${font}) format("woff2")}\n` + src('styles.css');
 const b64 = f => fs.readFileSync(path.join(__dirname, 'src', 'assets', f)).toString('base64');
-const lh = `const LETTERHEAD = { top: 'data:image/jpeg;base64,${b64('lh-top.jpg')}', bot: 'data:image/jpeg;base64,${b64('lh-bot.jpg')}' };\n`;
+const lh = `const LETTERHEAD = { top: 'data:image/jpeg;base64,${b64('lh-top.jpg')}', bot: 'data:image/jpeg;base64,${b64('lh-bot.jpg')}' };\nconst LOGO = 'data:image/webp;base64,${b64('logo.webp')}';\n`;
 // ລິ້ງລະບົບ (Apps Script) ທີ່ຝັງໃນເວັບ ເພື່ອໃຫ້ລິ້ງເວັບທຳມະດາເຂົ້າລະບົບໄດ້ເລີຍ. ອ່ານຈາກ private/default-api.txt (ຖ້າບໍ່ມີ = ບໍ່ຝັງ)
 let defApi = ''; try { defApi = fs.readFileSync(path.join(__dirname, 'private', 'default-api.txt'), 'utf8').trim(); } catch (e) { /* none */ }
 const js = "'use strict';\n" + `const DEFAULT_API = ${JSON.stringify(defApi)};

@@ -127,7 +127,7 @@
       ${roles ? `<div class="side-roles">${roles}</div>` : ''}
       <button class="side-btn" data-act="logout">${ic('logout')} ອອກຈາກລະບົບ</button>
       ${r ? `<div class="side-lab">ຮອບປະເມີນ:</div><div class="side-box"><div class="sb-a"><small>ຮອບ</small><b>${esc(r.name)}</b></div><div class="sb-b"><small>ສະຖານະ</small><b>${ROUND_ST[r.status]}</b></div></div>` : ''}
-      <div class="side-org">${esc(org || 'ປະເມີນ KPI')}</div><div class="side-sub">ລະບົບປະເມີນຜົນການປະຕິບັດວຽກ (KPI)</div></div>${CITY_SVG}`;
+      <img class="side-logo" src="${LOGO}" alt="LaoTai Group"><div class="side-org">${esc(org || 'ປະເມີນ KPI')}</div><div class="side-sub">ລະບົບປະເມີນຜົນການປະຕິບັດວຽກ (KPI)</div></div>${CITY_SVG}`;
   }
   function chrome() {
     const B = A.B, top = $('#top'), nav = $('#nav'), bar = $('#demo-bar'), side = $('#side');
@@ -1106,7 +1106,7 @@
       if (r !== 'hr' || p[0] !== 'roles' || !p[1]) { A.rsel = null; A.rq = ''; }
       html = crumbs(r, p) + (R[r] || vHome)(...p);
     }
-    $('#view').innerHTML = `<div class="wrap">${html}</div>`;
+    $('#view').innerHTML = `<div class="wrap">${html}<footer class="foot"><span>ກຸ່ມບໍລິສັດ ລາວໃຕ້</span><img src="${LOGO}" alt="LaoTai Group"></footer></div>`;
     if (location.hash !== lastRoute) { window.scrollTo(0, 0); lastRoute = location.hash; }
     if (A.after) A.after();
   }

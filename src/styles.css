@@ -457,3 +457,10 @@ a.fbtn:hover { border-color: var(--accent); }
 .rdot { fill: #fff; stroke: var(--lime); stroke-width: 2; }
 .rl { fill: rgba(255,255,255,.9); font-size: 16px; font-family: inherit; }
 .rv { fill: var(--lime); font-weight: 700; }
+/* ໂລໂກ້ບໍລິສັດ: ຈໍກວ້າງ = ແຜງຂວາ; ຈໍນ້ອຍ = ທ້າຍໜ້າ ມຸມຂວາລຸ່ມ */
+.foot { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: 28px 0 4px; color: var(--muted); font-size: 13px; }
+.foot img { height: 56px; width: auto; }
+.side-logo { width: 112px; height: auto; margin-top: 26px; filter: drop-shadow(0 8px 16px rgba(0,0,0,.35)); }
+.side-logo + .side-org { margin-top: 10px; }
+@media (min-width: 1280px) { body.app .foot { display: none; } }
+@media print { .foot { display: none; } }
