@@ -450,22 +450,21 @@ a.fbtn:hover { border-color: var(--accent); }
 .fbtn.done { border-color: transparent; background: #eef7f1; }
 .fbtn.off { background: #f7f8f8; color: var(--muted); }
 .folder.mine { border-color: var(--accent); background: #f3fbf6; }
-/* ຄະແນນແບບຮັງເຜິ້ງ */
-.honey { --hw: 104px; --hg: 6px; display: flex; flex-direction: column; align-items: center; margin: 4px 0 8px; }
-.hrow { display: flex; gap: var(--hg); }
-.hrow + .hrow { margin-top: calc(var(--hw) * -0.2887 + var(--hg) * .866); }
-.hex { width: var(--hw); height: calc(var(--hw) * 1.1547); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  background: linear-gradient(to top, #f6bd45 var(--p), #fdf3d8 var(--p)); color: #4a3500;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 12px; line-height: 1.25; }
-.hex b { font-size: 15px; }
-.hex .hv { font-size: 18px; font-weight: 700; }
-.hex .hv small { font-size: 11px; font-weight: 400; opacity: .75; }
-.hex .hn { font-size: 10.5px; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.hex.mid { background: linear-gradient(to top, #e89b12 var(--p), #fbe7b4 var(--p)); color: #3a2900; }
-.hex.mid .hg { font-size: 26px; line-height: 1; }
-.hex.blank { background: #fbf6ea; }
-@media (min-width: 900px) { .honey { --hw: 124px; } .hex .hv { font-size: 21px; } .hex .hn { font-size: 12px; } }
 .center { text-align: center; }
+/* ກຣາຟແມງມຸມ (ຄະແນນ) */
+.radar { background: linear-gradient(160deg, #0b4f49, #136f64); border-radius: 18px; padding: 14px 8px 4px; color: #fff; margin: 4px 0 12px; }
+.rad-h { display: flex; align-items: center; gap: 12px; padding: 0 8px; }
+.rad-g { flex: none; width: 50px; height: 50px; border-radius: 14px; background: var(--lime); color: #0b4f49; font-weight: 800; font-size: 26px; display: grid; place-items: center; }
+.rad-t { font-size: 30px; font-weight: 700; line-height: 1.1; }
+.radar .small { opacity: .85; }
+.radar svg { width: 100%; max-width: 460px; display: block; margin: 0 auto; overflow: visible; }
+.rg { fill: rgba(255,255,255,.04); stroke: rgba(255,255,255,.22); stroke-width: 1; }
+.rg.out { stroke: rgba(214,234,113,.85); stroke-width: 1.5; }
+.rs { stroke: rgba(255,255,255,.16); stroke-width: 1; }
+.rd { fill: rgba(124,199,154,.55); stroke: var(--lime); stroke-width: 2; stroke-linejoin: round; }
+.rdot { fill: #fff; stroke: var(--lime); stroke-width: 2; }
+.rl { fill: rgba(255,255,255,.9); font-size: 16px; font-family: inherit; }
+.rv { fill: var(--lime); font-weight: 700; }
 </style>
 </head>
 <body>
@@ -1724,7 +1723,7 @@ function makeDemoStore() {
     if (!r && !G(me.group)) return '';
     let h = `<div class="card"><div class="card-h">${ic('chart')}<h3>ຄະແນນຂອງຂ້ອຍ</h3></div>`;
     if (r && r.total != null) {
-      h += `${honey(r)}<p class="center">ລະດັບ <b>${esc(r.grade)}</b> — ${esc(gradeText(r.grade))}</p>
+      h += `${radar(r)}
         <a class="pill-btn" href="#res/${esc(me.code)}">ເບິ່ງລາຍລະອຽດ ${ic('go')}</a>`;
     } else h += `<p class="muted">${r ? 'ຜົນຂອງທ່ານຍັງບໍ່ຄົບ (ຜູ້ປະເມີນລວມຍັງບໍ່ໄດ້ສົ່ງ ຫຼື KPI ຍັງບໍ່ອະນຸມັດ).' : 'ຄະແນນຂອງທ່ານຈະສະແດງຢູ່ນີ້ ເມື່ອ HR ປະກາດຜົນ.'}</p>`;
     if (own || G(me.group)) h += `<p class="muted small" style="margin-top:10px">KPI ຂອງຂ້ອຍ: ${own ? kchip(own.status) + ` <a href="#kpi/${esc(me.code)}">ເບິ່ງ</a>` : 'ຍັງບໍ່ໄດ້ຕັ້ງ (' + esc(nm(ownerOf(me))) + ')'}</p>`;
@@ -1949,14 +1948,26 @@ function makeDemoStore() {
     return h;
   }
   const gradeBox = r => `<div class="grade ${r.grade || 'none'}">${r.grade || 'ບໍ່ຄົບ'}</div>`;
-  // ຄະແນນແບບຮັງເຜິ້ງ: ກາງ = ຄະແນນລວມ, ອ້ອມ = ດ້ານ I–IV; ນ້ຳເຜິ້ງເຕັມຕາມ % ທີ່ໄດ້ຈາກນ້ຳໜັກ
-  function honey(r) {
-    const g = G(r.group), pc = (v, w) => Math.max(0, Math.min(100, (v || 0) / w * 100)).toFixed(0);
-    const hex = (k, name, v, w) => `<div class="hex" style="--p:${pc(v, w)}%" role="img" aria-label="${k} ${esc(name)} ${f1d(v)} ຈາກ ${w}"><b>${k}</b><span class="hv">${f1d(v)}<small>/${w}</small></span><small class="hn">${esc(name)}</small></div>`;
-    const S4 = [['I', 'ວິຊາສະເພາະ', r.I, g.w[0]], ['II', g.iiName, r.II, g.w[1]], ['III', 'ລະບຽບວິໄນ', r.III, g.w[2]], ['IV', 'ການເມືອງ-ສັງຄົມ', r.IV, g.w[3]]].filter(s => s[3]).map(s => hex(...s));
-    while (S4.length < 4) S4.push('<div class="hex blank" aria-hidden="true"></div>');
-    const mid = `<div class="hex mid" style="--p:${pc(r.total, 100)}%" role="img" aria-label="ຄະແນນລວມ ${f1d(r.total)}% ລະດັບ ${esc(r.grade || 'ບໍ່ຄົບ')}"><b class="hg">${esc(r.grade || '—')}</b><span class="hv">${f1d(r.total)}%</span><small class="hn">ຄະແນນລວມ</small></div>`;
-    return `<div class="honey"><div class="hrow">${S4[0]}${S4[1]}</div><div class="hrow">${mid}</div><div class="hrow">${S4[2]}${S4[3]}</div></div>`;
+  // ກຣາຟແມງມຸມ: ແຕ່ລະແກນ = % ທີ່ໄດ້ຂອງແຕ່ລະສ່ວນ (ສະເພາະສ່ວນທີ່ກຸ່ມນີ້ມີນ້ຳໜັກ)
+  function radar(r) {
+    const g = G(r.group), sp = g.split, P = r.parts || {}, pc = (v, w) => (v == null ? null : v / w * 100);
+    const ax = [['ວຽກງານ (KPI)', pc(r.I, g.w[0]), g.w[0]], ['ຫົວໜ້າປະເມີນ', P.sup, sp.sup], ['ລູກນ້ອງປະເມີນ', P.sub, sp.sub], ['ເພື່ອນປະເມີນ', P.peer, sp.peer],
+      ['ເສຍສະຫຼະ', P.sac, sp.sac], ['ລະບຽບວິໄນ', pc(r.III, g.w[2]), g.w[2]], ['ການເມືອງ-ສັງຄົມ', pc(r.IV, g.w[3]), g.w[3]]].filter(a => a[2]);
+    const N = ax.length, cx = 200, cy = 158, R = 92;
+    const pt = (i, f) => { const a = -Math.PI / 2 + i * 2 * Math.PI / N; return [cx + Math.cos(a) * R * f, cy + Math.sin(a) * R * f]; };
+    const val = i => Math.max(0, Math.min(100, ax[i][1] || 0)) / 100;
+    const poly = f => ax.map((_, i) => pt(i, typeof f === 'function' ? f(i) : f).map(n => n.toFixed(1)).join(',')).join(' ');
+    const grid = [0.25, 0.5, 0.75, 1].map(f => `<polygon points="${poly(f)}" class="rg${f === 1 ? ' out' : ''}"/>`).join('');
+    const spokes = ax.map((_, i) => { const [x, y] = pt(i, 1); return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" class="rs"/>`; }).join('');
+    const dots = ax.map((_, i) => { const [x, y] = pt(i, val(i)); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" class="rdot"/>`; }).join('');
+    const labels = ax.map((a, i) => {
+      const [x, y] = pt(i, 1.2), anc = x < cx - 5 ? 'end' : x > cx + 5 ? 'start' : 'middle', y0 = y < cy - R ? y - 14 : y > cy + R * 0.9 ? y + 4 : y - 4;
+      return `<text x="${x.toFixed(1)}" y="${y0.toFixed(1)}" text-anchor="${anc}" class="rl">${esc(a[0])}<tspan x="${x.toFixed(1)}" dy="16" class="rv">${a[1] == null ? '—' : f1d(a[1]) + '%'}</tspan></text>`;
+    }).join('');
+    const label = ax.map(a => `${a[0]} ${a[1] == null ? 'ບໍ່ມີ' : f1d(a[1]) + '%'}`).join(', ');
+    return `<div class="radar"><div class="rad-h"><span class="rad-g">${esc(r.grade || '—')}</span><div><div class="rad-t">${f1d(r.total)}${r.total == null ? '' : '%'}</div>
+      <div class="small">${r.grade ? 'ລະດັບ ' + esc(r.grade) + ' — ' + esc(gradeText(r.grade)) : 'ຜົນຍັງບໍ່ຄົບ'}</div></div></div>
+      <svg viewBox="-24 0 448 320" role="img" aria-label="${esc(label)}">${grid}${spokes}<polygon points="${poly(val)}" class="rd"/>${dots}${labels}</svg></div>`;
   }
   const resRow = r => `<a class="list-row" href="#res/${esc(r.emp)}" style="color:inherit;text-decoration:none">${gradeBox(r).replace('grade ', 'grade sm ')}
     <div class="grow"><b>${esc(r.name)}</b><div class="muted">${esc(r.dept)} · ${esc((G(r.group) || {}).name)}</div></div><b>${r.total == null ? '—' : f1d(r.total) + '%'}</b></a>`;
@@ -1982,8 +1993,8 @@ function makeDemoStore() {
     const back = can('results') ? '#hr/results' : '#res';
     if (!r) return `<a class="back" href="${back}">${ic('back')} ກັບຄືນ</a><div class="card"><p>ຍັງບໍ່ມີຜົນ</p></div>`;
     return `<a class="back" href="${back}">${ic('back')} ກັບຄືນ</a><h1>${esc(r.name)}</h1><p class="muted">${esc(r.dept)} · ກຸ່ມ ${esc(G(r.group).name)} · ${esc(A.B.round.name)}</p>
-      <div class="card">${honey(r)}
-      <p class="center">${r.grade ? 'ລະດັບ <b>' + r.grade + '</b> — ' + esc(gradeText(r.grade)) : 'ຍັງບໍ່ຄົບ: ຫົວໜ້າຍັງບໍ່ໄດ້ສົ່ງຟອມປະເມີນລວມ ຫຼື KPI ຍັງບໍ່ອະນຸມັດ'}</p></div>
+      <div class="card">${radar(r)}
+      ${r.grade ? '' : '<p class="muted">ຍັງບໍ່ຄົບ:ຫົວໜ້າຍັງບໍ່ໄດ້ສົ່ງຟອມປະເມີນລວມ ຫຼື KPI ຍັງບໍ່ອະນຸມັດ</p>'}</div>
       <div class="card">${resBody(r)}</div><a class="btn block no-print" href="#print/${esc(emp)}">${ic('print')} ພິມຟອມ (A4)</a>`;
   }
   function vPrint(emp) {
