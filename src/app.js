@@ -121,13 +121,14 @@
   function sideHtml(B) {
     const m = B.me, r = B.round, org = String(B.config.orgName || '').trim();
     const roles = (m.roles || []).map(c => `<span class="gchip">${esc(roleName(c))}</span>`).join('');
-    return `<div class="side-in"><div class="side-top">${r ? `<span class="gchip">${ic('cal')} ${esc(r.name)}</span>` : ''}</div>
+    const res = B.results.find(x => x.emp === m.code && x.total != null);   // ຄະແນນຂອງຂ້ອຍ ຢູ່ກ້ອງໂລໂກ້ (ຈໍກວ້າງ)
+    return `<div class="side-in${res ? ' has-score' : ''}"><div class="side-top">${r ? `<span class="gchip">${ic('cal')} ${esc(r.name)}</span>` : ''}</div>
       <div class="avatar xl" aria-hidden="true">${esc(initial(m.name))}</div>
       <div class="side-name">${esc(m.name)}</div><div class="side-pos">${esc(m.pos || '')}${m.dept ? ' · ' + esc(m.dept) : ''}</div>
       ${roles ? `<div class="side-roles">${roles}</div>` : ''}
       <button class="side-btn" data-act="logout">${ic('logout')} ອອກຈາກລະບົບ</button>
       ${r ? `<div class="side-lab">ຮອບປະເມີນ:</div><div class="side-box"><div class="sb-a"><small>ຮອບ</small><b>${esc(r.name)}</b></div><div class="sb-b"><small>ສະຖານະ</small><b>${ROUND_ST[r.status]}</b></div></div>` : ''}
-      <img class="side-logo" src="${LOGO}" alt="LaoTai Group"><div class="side-org">${esc(org || 'ປະເມີນ KPI')}</div><div class="side-sub">ລະບົບປະເມີນຜົນການປະຕິບັດວຽກ (KPI)</div></div>${CITY_SVG}`;
+      <img class="side-logo" src="${LOGO}" alt="LaoTai Group"><div class="side-org">${esc(org || 'ປະເມີນ KPI')}</div><div class="side-sub">ລະບົບປະເມີນຜົນການປະຕິບັດວຽກ (KPI)</div>${res && G(res.group) ? `<a class="side-score" href="#res/${esc(m.code)}" aria-label="ເບິ່ງລາຍລະອຽດຄະແນນ">${radar(res)}</a>` : ''}</div>${CITY_SVG}`;
   }
   function chrome() {
     const B = A.B, top = $('#top'), nav = $('#nav'), bar = $('#demo-bar'), side = $('#side');
@@ -240,7 +241,7 @@
     if (!r && !G(me.group)) return '';
     let h = `<div class="card"><div class="card-h">${ic('chart')}<h3>ຄະແນນຂອງຂ້ອຍ</h3></div>`;
     if (r && r.total != null) {
-      h += `${radar(r)}
+      h += `<div class="my-radar">${radar(r)}</div>
         <a class="pill-btn" href="#res/${esc(me.code)}">ເບິ່ງລາຍລະອຽດ ${ic('go')}</a>`;
     } else h += `<p class="muted">${r ? 'ຜົນຂອງທ່ານຍັງບໍ່ຄົບ (ຜູ້ປະເມີນລວມຍັງບໍ່ໄດ້ສົ່ງ ຫຼື KPI ຍັງບໍ່ອະນຸມັດ).' : 'ຄະແນນຂອງທ່ານຈະສະແດງຢູ່ນີ້ ເມື່ອ HR ປະກາດຜົນ.'}</p>`;
     if (own || G(me.group)) h += `<p class="muted small" style="margin-top:10px">KPI ຂອງຂ້ອຍ: ${own ? kchip(own.status) + ` <a href="#kpi/${esc(me.code)}">ເບິ່ງ</a>` : 'ຍັງບໍ່ໄດ້ຕັ້ງ (' + esc(nm(ownerOf(me))) + ')'}</p>`;

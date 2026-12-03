@@ -473,3 +473,20 @@ a.fbtn:hover { border-color: var(--accent); }
 .pc-page .pc-h .muted { white-space: normal; }
 .pc-page .alert { margin: 10px 0 2px; }
 .fbtn .pill-btn { flex: none; }
+/* ຈໍກວ້າງ: ກຣາຟຄະແນນຂອງຂ້ອຍ ຢູ່ແຜງຂວາ ກ້ອງໂລໂກ້ ແລະ ຊື່ບໍລິສັດ */
+#side { overflow-y: auto; }
+.side-score { display: block; align-self: stretch; margin: 14px -12px 0; color: inherit; text-decoration: none; }
+.side-score .radar { background: rgba(4,40,38,.55); backdrop-filter: blur(3px); margin: 0; padding: 12px 2px 2px; border: 1px solid rgba(255,255,255,.18); text-align: left; }
+.side-score .rad-h { gap: 10px; } .side-score .rad-g { width: 42px; height: 42px; font-size: 22px; } .side-score .rad-t { font-size: 24px; }
+.side-score .rl { font-size: 20px; }
+.side-score:hover .radar { border-color: var(--lime); }
+@media (min-width: 1280px) { body.app .my-radar { display: none; } }
+#side { scrollbar-width: none; } #side::-webkit-scrollbar { display: none; }
+.has-score { padding-top: 14px; }
+.has-score .avatar.xl { width: 60px; height: 60px; font-size: 26px; margin-top: 8px; }
+.has-score .side-name { font-size: 17px; margin-top: 6px; }
+.has-score .side-btn { margin-top: 10px; min-height: 38px; }
+.has-score .side-lab { margin-top: 12px; }
+.has-score .side-logo { width: 76px; margin-top: 14px; }
+.has-score .side-org { font-size: 17px; }
+.has-score .side-sub { font-size: 13px; }
