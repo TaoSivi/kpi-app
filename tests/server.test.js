@@ -111,7 +111,8 @@ ok(HD2('answerSubmit', { form: 2, emp: 'HS1', ans: { v: pc(8, 100) } }));
 {
   const b = ok(S01('boot')).boot;
   assert.ok(b.answersMine.every(a => a.by === 'S01'));
-  assert.equal(b.results.length, 0);                     // not published
+  assert.deepEqual(b.results.map(r => r.emp), ['S01']);  // own score is visible right away (provisional)
+  assert.ok(!ok(HD2('boot')).boot.results.some(r => r.emp === 'HS1'));   // a supervisor sees subordinates only after publishing
 }
 
 // --- supervisor change mid-round: forms come only from HR's assignments, so nobody's duties move ---
@@ -127,7 +128,7 @@ ok(HR('roundStatus', { id: 'R2026', status: 'closed' }));
   const hr = ok(HR('boot')).boot.results.find(r => r.emp === 'S01');
   assert.equal(hr.total, 85.6); assert.equal(hr.grade, 'B');
   assert.equal(hr.parts.peer, 60);
-  assert.equal(ok(S01('boot')).boot.results.length, 0);
+  assert.deepEqual(ok(S01('boot')).boot.results.map(r => r.emp), ['S01']);
   assert.ok(store.raw().results.some(r => r.emp === 'S01' && r.total === 85.6));
 }
 ok(HR('roundStatus', { id: 'R2026', status: 'published' }));

@@ -582,8 +582,9 @@ function boot(X, u, req) {
   const evals = X.active().filter(X.evaluated);
   let results = [];
   if (r && P.has('results')) results = evals.map(e => result(X, r, e));
-  else if (r && r.status === 'published')
-    results = evals.filter(e => e.code === u.code || e.sup === u.code || X.owner(e) === u.code).map(e => mask(result(X, r, e)));
+  // ຄະແນນຂອງຕົນເອງ ເຫັນໄດ້ທັນທີ (ຊົ່ວຄາວ); ຂອງລູກນ້ອງ ເຫັນເມື່ອ HR ປະກາດຜົນແລ້ວ
+  else if (r)
+    results = evals.filter(e => e.code === u.code || (r.status === 'published' && (e.sup === u.code || X.owner(e) === u.code))).map(e => mask(result(X, r, e)));
   const out = {
     me: Object.assign(pub(u, true), { perms: [...P], own: X.owner(u) }), staff: (full ? X.db.staff : X.active()).map(s => Object.assign(pub(s, full), { own: X.owner(s) })), config: X.cfg,
     roles: X.db.roles,

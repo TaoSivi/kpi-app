@@ -19,7 +19,7 @@ const row = code => Object.assign({}, store.raw().staff.find(s => s.code === cod
   assert.ok(!b.me.perms.includes('kpiFinal'));
   const s = ok(S01('boot')).boot;
   assert.deepEqual(s.me.perms, []);
-  assert.equal(s.results.length, 0); assert.equal(s.hr, null);
+  assert.ok(s.results.every(r => r.emp === 'S01')); assert.equal(s.hr, null);   // only their own (provisional) score
   assert.ok(!('roles' in s.staff[0]));                       // plain staff don't see others' roles
   assert.ok(ok(P('boot')).boot.me.perms.includes('kpiFinal'));
 }
@@ -37,7 +37,7 @@ ok(HR('staffSave', { row: Object.assign(row('S02'), { roles: ['HRASSIST'] }) }))
   const b = ok(S02('boot')).boot;
   assert.deepEqual(b.me.perms.sort(), ['peers', 'progress']);
   assert.ok(b.hr && Array.isArray(b.hr.progress));
-  assert.equal(b.results.length, 0);
+  assert.ok(b.results.every(r => r.emp === 'S02'));   // no 'results' perm: only their own score
 }
 ok(S02('evalAdd', { emps: ['S01'], fids: ['peer-spec'], raters: ['V01'] }));
 bad(S02('staffSave', { row: row('S01') }), /ສິດ/);
@@ -58,7 +58,7 @@ bad(V01('roleSave', { role: { code: 'CLERK', name: 'x', perms: ['roles'] } }), /
 // role edits take effect immediately; ADMIN keeps all perms even if stored data is edited
 ok(HR('roleSave', { role: { code: 'HRASSIST', name: 'ຜູ້ຊ່ວຍ HR', perms: ['results'] } }));
 assert.deepEqual(ok(S02('boot')).boot.me.perms, ['results']);
-assert.ok(ok(S02('boot')).boot.results.length > 0);
+assert.ok(ok(S02('boot')).boot.results.length > 1);   // everyone's, not just own
 store.raw().roles.find(r => r.code === 'ADMIN').perms = [];
 assert.ok(ok(HR('boot')).boot.me.perms.includes('roles'));
 

@@ -1451,8 +1451,9 @@ function boot(X, u, req) {
   const evals = X.active().filter(X.evaluated);
   let results = [];
   if (r && P.has('results')) results = evals.map(e => result(X, r, e));
-  else if (r && r.status === 'published')
-    results = evals.filter(e => e.code === u.code || e.sup === u.code || X.owner(e) === u.code).map(e => mask(result(X, r, e)));
+  // ຄະແນນຂອງຕົນເອງ ເຫັນໄດ້ທັນທີ (ຊົ່ວຄາວ); ຂອງລູກນ້ອງ ເຫັນເມື່ອ HR ປະກາດຜົນແລ້ວ
+  else if (r)
+    results = evals.filter(e => e.code === u.code || (r.status === 'published' && (e.sup === u.code || X.owner(e) === u.code))).map(e => mask(result(X, r, e)));
   const out = {
     me: Object.assign(pub(u, true), { perms: [...P], own: X.owner(u) }), staff: (full ? X.db.staff : X.active()).map(s => Object.assign(pub(s, full), { own: X.owner(s) })), config: X.cfg,
     roles: X.db.roles,
@@ -1640,14 +1641,14 @@ function makeDemoStore() {
   function sideHtml(B) {
     const m = B.me, r = B.round, org = String(B.config.orgName || '').trim();
     const roles = (m.roles || []).map(c => `<span class="gchip">${esc(roleName(c))}</span>`).join('');
-    const res = B.results.find(x => x.emp === m.code && x.total != null);   // ຄະແນນຂອງຂ້ອຍ ຢູ່ກ້ອງໂລໂກ້ (ຈໍກວ້າງ)
+    const res = B.results.find(x => x.emp === m.code && G(x.group));   // ຄະແນນຂອງຂ້ອຍ ຢູ່ກ້ອງໂລໂກ້ (ຈໍກວ້າງ)
     return `<div class="side-in${res ? ' has-score' : ''}"><div class="side-top">${r ? `<span class="gchip">${ic('cal')} ${esc(r.name)}</span>` : ''}</div>
       <div class="avatar xl" aria-hidden="true">${esc(initial(m.name))}</div>
       <div class="side-name">${esc(m.name)}</div><div class="side-pos">${esc(m.pos || '')}${m.dept ? ' · ' + esc(m.dept) : ''}</div>
       ${roles ? `<div class="side-roles">${roles}</div>` : ''}
       <button class="side-btn" data-act="logout">${ic('logout')} ອອກຈາກລະບົບ</button>
       ${r ? `<div class="side-lab">ຮອບປະເມີນ:</div><div class="side-box"><div class="sb-a"><small>ຮອບ</small><b>${esc(r.name)}</b></div><div class="sb-b"><small>ສະຖານະ</small><b>${ROUND_ST[r.status]}</b></div></div>` : ''}
-      <img class="side-logo" src="${LOGO}" alt="LaoTai Group"><div class="side-org">${esc(org || 'ປະເມີນ KPI')}</div><div class="side-sub">ລະບົບປະເມີນຜົນການປະຕິບັດວຽກ (KPI)</div>${res && G(res.group) ? `<a class="side-score" href="#res/${esc(m.code)}" aria-label="ເບິ່ງລາຍລະອຽດຄະແນນ">${radar(res)}</a>` : ''}</div>${CITY_SVG}`;
+      <img class="side-logo" src="${LOGO}" alt="LaoTai Group"><div class="side-org">${esc(org || 'ປະເມີນ KPI')}</div><div class="side-sub">ລະບົບປະເມີນຜົນການປະຕິບັດວຽກ (KPI)</div>${res ? `<div class="side-lab">ຄະແນນຂອງຂ້ອຍ${r && r.status === 'published' ? '' : ' (ຊົ່ວຄາວ)'}</div><a class="side-score" href="#res/${esc(m.code)}" aria-label="ເບິ່ງລາຍລະອຽດຄະແນນ">${radar(res)}</a>` : ''}</div>${CITY_SVG}`;
   }
   function chrome() {
     const B = A.B, top = $('#top'), nav = $('#nav'), bar = $('#demo-bar'), side = $('#side');
@@ -1759,10 +1760,10 @@ function makeDemoStore() {
     const B = A.B, me = B.me, r = B.results.find(x => x.emp === me.code), own = kpiOf(me.code);
     if (!r && !G(me.group)) return '';
     let h = `<div class="card"><div class="card-h">${ic('chart')}<h3>ຄະແນນຂອງຂ້ອຍ</h3></div>`;
-    if (r && r.total != null) {
-      h += `<div class="my-radar">${radar(r)}</div>
+    if (r && G(r.group)) {
+      h += `${B.round && B.round.status === 'published' ? '' : '<div class="alert info">ຄະແນນຊົ່ວຄາວ — ຈະປ່ຽນໄປເລື່ອຍໆ ເມື່ອມີຄົນສົ່ງຟອມ. ຜົນສຸດທ້າຍ ເມື່ອ HR ປະກາດ.</div>'}<div class="my-radar">${radar(r)}</div>
         <a class="pill-btn" href="#res/${esc(me.code)}">ເບິ່ງລາຍລະອຽດ ${ic('go')}</a>`;
-    } else h += `<p class="muted">${r ? 'ຜົນຂອງທ່ານຍັງບໍ່ຄົບ (ຜູ້ປະເມີນລວມຍັງບໍ່ໄດ້ສົ່ງ ຫຼື KPI ຍັງບໍ່ອະນຸມັດ).' : 'ຄະແນນຂອງທ່ານຈະສະແດງຢູ່ນີ້ ເມື່ອ HR ປະກາດຜົນ.'}</p>`;
+    } else h += `<p class="muted">ຄະແນນຂອງທ່ານຈະສະແດງຢູ່ນີ້ ເມື່ອມີຄົນປະເມີນທ່ານ.</p>`;
     if (own || G(me.group)) h += `<p class="muted small" style="margin-top:10px">KPI ຂອງຂ້ອຍ: ${own ? kchip(own.status) + ` <a href="#kpi/${esc(me.code)}">ເບິ່ງ</a>` : 'ຍັງບໍ່ໄດ້ຕັ້ງ (' + esc(nm(ownerOf(me))) + ')'}</p>`;
     return h + '</div>';
   }
