@@ -216,11 +216,22 @@
     if (x.blocked) return `<div class="fbtn off">${t}${chip('ລໍ KPI ອະນຸມັດ', 'grey')}</div>`;
     return `<a class="fbtn${d.done ? ' done' : ''}" href="${x.href}">${t}${d.done ? chip('✓ ສົ່ງແລ້ວ', 'ok') : `<span class="pill-btn">ກອກ ${ic('go')}</span>`}</a>`;
   }
-  function personCard(p) {
-    const e = S(p.emp) || { name: p.emp }, n = p.L.filter(d => d.done).length;
-    return `<div class="pcard${n === p.L.length ? ' all' : ''}"><div class="pc-h"><span class="avatar" aria-hidden="true">${esc(initial(e.name))}</span>
-      <div class="grow"><b>${esc(e.name)}</b><div class="muted small">${esc([e.pos, e.dept].filter(Boolean).join(' · '))}</div></div>
-      ${chip(n + '/' + p.L.length, n === p.L.length ? 'ok' : 'grey')}</div>${p.L.map(formBtn).join('')}</div>`;
+  // ໜ້າຫຼັກສະແດງແຕ່ຊື່; ກົດເຂົ້າໄປ (#p/ລະຫັດ) ຈຶ່ງເຫັນວຽກທີ່ຕ້ອງເຮັດ
+  const PERSON_K = [...FORM_K, 'kpiSet'];
+  const personDuties = emp => A.B.duties.filter(d => d.emp === emp && PERSON_K.includes(d.kind)).sort((x, y) => (x.kind === 'kpiSet' ? -1 : 0) - (y.kind === 'kpiSet' ? -1 : 0) || x.kind.localeCompare(y.kind));
+  const personHead = (e, right) => `<div class="pc-h"><span class="avatar" aria-hidden="true">${esc(initial(e.name))}</span>
+      <div class="grow"><b>${esc(e.name)}</b><div class="muted small">${esc([e.pos, e.dept].filter(Boolean).join(' · '))}</div></div>${right}</div>`;
+  function personCard(emp) {
+    const e = S(emp) || { name: emp }, L = personDuties(emp), n = L.filter(d => d.done).length;
+    return `<a class="pcard pc-link${n === L.length ? ' all' : ''}" href="#p/${esc(emp)}">${personHead(e, chip(n + '/' + L.length, n === L.length ? 'ok' : 'grey') + ic('go'))}</a>`;
+  }
+  function vPerson(emp) {
+    const e = S(emp), L = e ? personDuties(emp) : [];
+    if (!L.length) return notFound();
+    const soon = L.some(d => d.soon);
+    return `<a class="back" href="#home">${ic('back')} ກັບຄືນ</a><div class="pcard">${personHead(e, '')}
+      ${soon ? `<div class="alert info">ຮອບປະເມີນຍັງບໍ່ເປີດ — ຟອມຈະກົດກອກໄດ້ ເມື່ອ HR ເປີດຮອບປະເມີນ.${L.some(d => d.kind === 'kpiSet') ? ' ຕອນນີ້ ຕັ້ງ KPI ໄດ້ກ່ອນ.' : ''}</div>` : ''}
+      ${L.map(d => d.kind === 'kpiSet' ? dutyRow(d) : formBtn(d)).join('')}</div>`;
   }
   function myScore() {
     const B = A.B, me = B.me, r = B.results.find(x => x.emp === me.code), own = kpiOf(me.code);
@@ -239,9 +250,10 @@
     const B = A.B, r = B.round;
     if (!r) return `<div class="card"><h2>ຍັງບໍ່ມີຮອບປະເມີນ</h2><p>${can('round') ? '<a href="#hr/round">ສ້າງຮອບປະເມີນ</a>' : 'ລໍຖ້າ HR ເປີດຮອບປະເມີນ'}</p></div>`;
     const ev = B.duties.filter(d => FORM_K.includes(d.kind)).sort((x, y) => x.kind.localeCompare(y.kind));
-    const kpiT = B.duties.filter(d => !FORM_K.includes(d.kind) && d.kind !== 'kpiPres' && !d.done), pres = B.duties.filter(d => d.kind === 'kpiPres');
-    const people = [...new Set(ev.map(d => d.emp))].map(emp => ({ emp, L: ev.filter(d => d.emp === emp) }))
-      .sort((x, y) => (x.L.every(d => d.done) - y.L.every(d => d.done)) || nm(x.emp).localeCompare(nm(y.emp)));
+    const kpiT = B.duties.filter(d => !PERSON_K.includes(d.kind) && d.kind !== 'kpiPres' && !d.done), pres = B.duties.filter(d => d.kind === 'kpiPres');
+    const fin = emp => personDuties(emp).every(d => d.done);
+    const people = [...new Set(B.duties.filter(d => PERSON_K.includes(d.kind)).map(d => d.emp))]
+      .sort((x, y) => (fin(x) - fin(y)) || nm(x).localeCompare(nm(y)));
     const nDone = ev.filter(d => d.done).length, pct = ev.length ? Math.round(nDone / ev.length * 100) : 0;
     let h = `<h1>ສະບາຍດີ ${esc(B.me.name)}</h1><p class="muted">${esc(r.name)} · ${ROUND_ST[r.status]}</p>`;
     if (r.id !== (B.rounds.find(x => x.status === 'setup' || x.status === 'eval') || {}).id && A.roundSel)
@@ -1049,7 +1061,7 @@
   function notFound() { return `<a class="back" href="#home">${ic('back')} ກັບຄືນ</a><div class="card"><p>ບໍ່ພົບໜ້ານີ້ ຫຼື ທ່ານບໍ່ມີສິດເບິ່ງ</p></div>`; }
 
   // ---------- render ----------
-  const CRUMB = { home: 'ວຽກຂອງຂ້ອຍ', kpi: 'KPI ດ້ານ I', pres: 'ອະນຸມັດ KPI', form: 'ຟອມປະເມີນ', res: 'ຜົນປະເມີນ', print: 'ພິມຟອມ', hr: 'HR' };
+  const CRUMB = { home: 'ວຽກຂອງຂ້ອຍ', p: 'ຄົນທີ່ຕ້ອງປະເມີນ', kpi: 'KPI ດ້ານ I', pres: 'ອະນຸມັດ KPI', form: 'ຟອມປະເມີນ', res: 'ຜົນປະເມີນ', print: 'ພິມຟອມ', hr: 'HR' };
   function crumbs(r, p) {
     const parts = [`<a href="#home">${ic('home')}</a>`];
     if (r === 'hr') {
@@ -1067,7 +1079,7 @@
     else {
       chrome();
       const [r, ...p] = (location.hash.slice(1) || 'home').split('/').map(decodeURIComponent);
-      const R = { home: vHome, kpi: vKpi, pres: vPres, form: vForm, res: p.length ? vRes : vResList, print: vPrint, hr: vHr };
+      const R = { home: vHome, p: vPerson, kpi: vKpi, pres: vPres, form: vForm, res: p.length ? vRes : vResList, print: vPrint, hr: vHr };
       if (r !== 'kpi') A.kedit = null;
       if (r !== 'hr' || p[0] !== 'forms') A.fdraft = null;
       if (r !== 'hr' || p[0] !== 'work') A.work = null;
