@@ -442,3 +442,19 @@ a.fbtn:hover { border-color: var(--accent); }
 .fbtn.done { border-color: transparent; background: #eef7f1; }
 .fbtn.off { background: #f7f8f8; color: var(--muted); }
 .folder.mine { border-color: var(--accent); background: #f3fbf6; }
+/* ຄະແນນແບບຮັງເຜິ້ງ */
+.honey { --hw: 104px; --hg: 6px; display: flex; flex-direction: column; align-items: center; margin: 4px 0 8px; }
+.hrow { display: flex; gap: var(--hg); }
+.hrow + .hrow { margin-top: calc(var(--hw) * -0.2887 + var(--hg) * .866); }
+.hex { width: var(--hw); height: calc(var(--hw) * 1.1547); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: linear-gradient(to top, #f6bd45 var(--p), #fdf3d8 var(--p)); color: #4a3500;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 12px; line-height: 1.25; }
+.hex b { font-size: 15px; }
+.hex .hv { font-size: 18px; font-weight: 700; }
+.hex .hv small { font-size: 11px; font-weight: 400; opacity: .75; }
+.hex .hn { font-size: 10.5px; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.hex.mid { background: linear-gradient(to top, #e89b12 var(--p), #fbe7b4 var(--p)); color: #3a2900; }
+.hex.mid .hg { font-size: 26px; line-height: 1; }
+.hex.blank { background: #fbf6ea; }
+@media (min-width: 900px) { .honey { --hw: 124px; } .hex .hv { font-size: 21px; } .hex .hn { font-size: 12px; } }
+.center { text-align: center; }

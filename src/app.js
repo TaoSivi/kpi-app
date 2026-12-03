@@ -238,9 +238,7 @@
     if (!r && !G(me.group)) return '';
     let h = `<div class="card"><div class="card-h">${ic('chart')}<h3>ຄະແນນຂອງຂ້ອຍ</h3></div>`;
     if (r && r.total != null) {
-      const g = G(r.group), sec = [['I. ວຽກງານວິຊາສະເພາະ', r.I, g.w[0]], ['II. ' + g.iiName, r.II, g.w[1]], ['III. ລະບຽບວິໄນ', r.III, g.w[2]], ['IV. ເສດຖະກິດ ການເມືອງ-ສັງຄົມ', r.IV, g.w[3]]].filter(s => s[2]);
-      h += `<div class="row">${gradeBox(r)}<div class="grow"><div class="big">${f1d(r.total)}%</div><div>ລະດັບ ${esc(r.grade)} — ${esc(gradeText(r.grade))}</div></div></div>
-        ${sec.map(([t, v, w]) => `<div class="pr"><div class="row between"><span>${esc(t)}</span><b>${f1d(v)} <span class="muted small">/ ${w}</span></b></div><div class="pbar"><i style="width:${Math.max(0, Math.min(100, (v || 0) / w * 100))}%"></i></div></div>`).join('')}
+      h += `${honey(r)}<p class="center">ລະດັບ <b>${esc(r.grade)}</b> — ${esc(gradeText(r.grade))}</p>
         <a class="pill-btn" href="#res/${esc(me.code)}">ເບິ່ງລາຍລະອຽດ ${ic('go')}</a>`;
     } else h += `<p class="muted">${r ? 'ຜົນຂອງທ່ານຍັງບໍ່ຄົບ (ຜູ້ປະເມີນລວມຍັງບໍ່ໄດ້ສົ່ງ ຫຼື KPI ຍັງບໍ່ອະນຸມັດ).' : 'ຄະແນນຂອງທ່ານຈະສະແດງຢູ່ນີ້ ເມື່ອ HR ປະກາດຜົນ.'}</p>`;
     if (own || G(me.group)) h += `<p class="muted small" style="margin-top:10px">KPI ຂອງຂ້ອຍ: ${own ? kchip(own.status) + ` <a href="#kpi/${esc(me.code)}">ເບິ່ງ</a>` : 'ຍັງບໍ່ໄດ້ຕັ້ງ (' + esc(nm(ownerOf(me))) + ')'}</p>`;
@@ -465,6 +463,15 @@
     return h;
   }
   const gradeBox = r => `<div class="grade ${r.grade || 'none'}">${r.grade || 'ບໍ່ຄົບ'}</div>`;
+  // ຄະແນນແບບຮັງເຜິ້ງ: ກາງ = ຄະແນນລວມ, ອ້ອມ = ດ້ານ I–IV; ນ້ຳເຜິ້ງເຕັມຕາມ % ທີ່ໄດ້ຈາກນ້ຳໜັກ
+  function honey(r) {
+    const g = G(r.group), pc = (v, w) => Math.max(0, Math.min(100, (v || 0) / w * 100)).toFixed(0);
+    const hex = (k, name, v, w) => `<div class="hex" style="--p:${pc(v, w)}%" role="img" aria-label="${k} ${esc(name)} ${f1d(v)} ຈາກ ${w}"><b>${k}</b><span class="hv">${f1d(v)}<small>/${w}</small></span><small class="hn">${esc(name)}</small></div>`;
+    const S4 = [['I', 'ວິຊາສະເພາະ', r.I, g.w[0]], ['II', g.iiName, r.II, g.w[1]], ['III', 'ລະບຽບວິໄນ', r.III, g.w[2]], ['IV', 'ການເມືອງ-ສັງຄົມ', r.IV, g.w[3]]].filter(s => s[3]).map(s => hex(...s));
+    while (S4.length < 4) S4.push('<div class="hex blank" aria-hidden="true"></div>');
+    const mid = `<div class="hex mid" style="--p:${pc(r.total, 100)}%" role="img" aria-label="ຄະແນນລວມ ${f1d(r.total)}% ລະດັບ ${esc(r.grade || 'ບໍ່ຄົບ')}"><b class="hg">${esc(r.grade || '—')}</b><span class="hv">${f1d(r.total)}%</span><small class="hn">ຄະແນນລວມ</small></div>`;
+    return `<div class="honey"><div class="hrow">${S4[0]}${S4[1]}</div><div class="hrow">${mid}</div><div class="hrow">${S4[2]}${S4[3]}</div></div>`;
+  }
   const resRow = r => `<a class="list-row" href="#res/${esc(r.emp)}" style="color:inherit;text-decoration:none">${gradeBox(r).replace('grade ', 'grade sm ')}
     <div class="grow"><b>${esc(r.name)}</b><div class="muted">${esc(r.dept)} · ${esc((G(r.group) || {}).name)}</div></div><b>${r.total == null ? '—' : f1d(r.total) + '%'}</b></a>`;
   function resBody(r) {
@@ -489,8 +496,8 @@
     const back = can('results') ? '#hr/results' : '#res';
     if (!r) return `<a class="back" href="${back}">${ic('back')} ກັບຄືນ</a><div class="card"><p>ຍັງບໍ່ມີຜົນ</p></div>`;
     return `<a class="back" href="${back}">${ic('back')} ກັບຄືນ</a><h1>${esc(r.name)}</h1><p class="muted">${esc(r.dept)} · ກຸ່ມ ${esc(G(r.group).name)} · ${esc(A.B.round.name)}</p>
-      <div class="card"><div class="row">${gradeBox(r)}<div class="grow"><div class="big">${r.total == null ? '—' : f1d(r.total) + '%'}</div>
-      <div>${r.grade ? 'ລະດັບ ' + r.grade + ' — ' + esc(gradeText(r.grade)) : 'ຍັງບໍ່ຄົບ: ຫົວໜ້າຍັງບໍ່ໄດ້ສົ່ງຟອມປະເມີນລວມ ຫຼື KPI ຍັງບໍ່ອະນຸມັດ'}</div></div></div></div>
+      <div class="card">${honey(r)}
+      <p class="center">${r.grade ? 'ລະດັບ <b>' + r.grade + '</b> — ' + esc(gradeText(r.grade)) : 'ຍັງບໍ່ຄົບ: ຫົວໜ້າຍັງບໍ່ໄດ້ສົ່ງຟອມປະເມີນລວມ ຫຼື KPI ຍັງບໍ່ອະນຸມັດ'}</p></div>
       <div class="card">${resBody(r)}</div><a class="btn block no-print" href="#print/${esc(emp)}">${ic('print')} ພິມຟອມ (A4)</a>`;
   }
   function vPrint(emp) {
