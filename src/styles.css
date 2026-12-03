@@ -464,3 +464,12 @@ a.fbtn:hover { border-color: var(--accent); }
 .side-logo + .side-org { margin-top: 10px; }
 @media (min-width: 1280px) { body.app .foot { display: none; } }
 @media print { .foot { display: none; } }
+/* ບັດຄົນ: ຫົວຂໍ້ອ່ານງ່າຍ, ຕຳແໜ່ງແຖວດຽວ */
+.pc-h .grow { min-width: 0; }
+.pc-h b { display: block; line-height: 1.4; }
+.pc-h .muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-page .pc-h { padding-bottom: 12px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.pc-page .pc-h b { font-size: 19px; }
+.pc-page .pc-h .muted { white-space: normal; }
+.pc-page .alert { margin: 10px 0 2px; }
+.fbtn .pill-btn { flex: none; }

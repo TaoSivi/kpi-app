@@ -225,13 +225,15 @@
     const e = S(emp) || { name: emp }, L = personDuties(emp), n = L.filter(d => d.done).length;
     return `<a class="pcard pc-link${n === L.length ? ' all' : ''}" href="#p/${esc(emp)}">${personHead(e, chip(n + '/' + L.length, n === L.length ? 'ok' : 'grey') + ic('go'))}</a>`;
   }
+  const backTo = emp => (personDuties(emp).length ? '#p/' + emp : '#home');
+  const kpiBtn = d => `<a class="fbtn${d.done ? ' done' : ''}" href="#kpi/${esc(d.emp)}"><span class="grow">ຕັ້ງ KPI ດ້ານ I</span>${d.done ? kchip(d.status) : `<span class="pill-btn">ຕັ້ງ ${ic('go')}</span>`}</a>`;
   function vPerson(emp) {
     const e = S(emp), L = e ? personDuties(emp) : [];
     if (!L.length) return notFound();
     const soon = L.some(d => d.soon);
-    return `<a class="back" href="#home">${ic('back')} ກັບຄືນ</a><div class="pcard">${personHead(e, '')}
+    return `<a class="back" href="#home">${ic('back')} ກັບຄືນ</a><div class="pcard pc-page">${personHead(e, '')}
       ${soon ? `<div class="alert info">ຮອບປະເມີນຍັງບໍ່ເປີດ — ຟອມຈະກົດກອກໄດ້ ເມື່ອ HR ເປີດຮອບປະເມີນ.${L.some(d => d.kind === 'kpiSet') ? ' ຕອນນີ້ ຕັ້ງ KPI ໄດ້ກ່ອນ.' : ''}</div>` : ''}
-      ${L.map(d => d.kind === 'kpiSet' ? dutyRow(d) : formBtn(d)).join('')}</div>`;
+      ${L.map(d => d.kind === 'kpiSet' ? kpiBtn(d) : formBtn(d)).join('')}</div>`;
   }
   function myScore() {
     const B = A.B, me = B.me, r = B.results.find(x => x.emp === me.code), own = kpiOf(me.code);
@@ -286,7 +288,7 @@
     if (!e) return notFound();
     const g = G(e.group), k = kpiOf(emp), st = k ? k.status : 'none', m = me();
     const canEdit = ownerOf(e) === m.code && openRound() && (st === 'none' || st === 'draft');
-    let h = `<a class="back" href="#home">${ic('back')} ກັບຄືນ</a><h1>KPI ດ້ານ I — ${esc(e.name)}</h1>
+    let h = `<a class="back" href="${backTo(emp)}">${ic('back')} ກັບຄືນ</a><h1>KPI ດ້ານ I — ${esc(e.name)}</h1>
       <p class="muted">${esc(e.pos)} · ${esc(e.dept)} · ກຸ່ມ ${esc(g ? g.name : '-')} · ນ້ຳໜັກດ້ານ I = ${g ? g.w[0] : '?'}%</p>${steps(st)}`;
     const last = k && (k.hist || []).slice(-1)[0];
     if (st === 'draft' && last && (last.act === 'ສົ່ງກັບ' || last.act === 'ຂໍສົນທະນາ'))
@@ -377,7 +379,7 @@
     const sv = name => (name === 'sac' && st.sac != null && !Array.isArray(st.sac) ? [st.sac] : st[name]);
     const noForm = n > 1 && !sp.F;
     const kind = { 1: 'ປະເມີນລວມ', 2: f2Title(g), 3: 'ປະເມີນເພື່ອນຮ່ວມງານ', 4: 'ປະເມີນຫົວໜ້າ' }[n];
-    let h = `<a class="back" href="#home">${ic('back')} ກັບຄືນ</a><div class="card fhead"><div class="fh-top"><div class="avatar lg" aria-hidden="true">${esc(initial(e.name))}</div>
+    let h = `<a class="back" href="${backTo(e.code)}">${ic('back')} ກັບຄືນ</a><div class="card fhead"><div class="fh-top"><div class="avatar lg" aria-hidden="true">${esc(initial(e.name))}</div>
       <div class="grow"><div class="fh-kind"><span class="chip fkind">${esc(kind)}</span></div>
       <h1>${esc(e.name)}</h1><div class="muted">${esc(e.pos)} · ${esc(e.dept)} · ກຸ່ມ ${esc(g.name)}</div></div>${done ? chip('ສົ່ງແລ້ວ ' + fdate(prev.at), 'ok') : ''}</div>`;
     if (done) h += `<div class="alert ok" style="margin:14px 0 0">ທ່ານສົ່ງຟອມນີ້ແລ້ວ. ຖ້າຕ້ອງແກ້ ໃຫ້ຕິດຕໍ່ HR.</div>`;
@@ -1138,7 +1140,7 @@
       if (submit !== true) { A.kedit = null; toast('ບັນທຶກຮ່າງແລ້ວ', 'ok'); return render(); }
       const r2 = await call('kpiSubmit', { emp }, { noRender: true });
       A.kedit = null;
-      if (r2.ok) { toast('ສົ່ງໃຫ້ HR ກວດແລ້ວ', 'ok'); go('#home'); } else render();
+      if (r2.ok) { toast('ສົ່ງໃຫ້ HR ກວດແລ້ວ', 'ok'); go(backTo(emp)); } else render();
     },
     kpiSubmit(el) {
       const e = S(A.kedit.emp), need = G(e.group).w[0], sum = A.kedit.items.reduce((s, it) => s + (Number(it.w) || 0), 0);
@@ -1172,7 +1174,7 @@
       if (!confirm('ສົ່ງຟອມນີ້? ສົ່ງແລ້ວຈະແກ້ໄຂບໍ່ໄດ້.')) return;
       const ans = Object.assign({}, c.ans); if (ans.sac) ans.sac = ans.sac[0];
       const r = await call('answerSubmit', { form: c.n, emp: c.e.code, fid: c.fid, ans }, { noRender: true });
-      if (r.ok) { LSS(draftKey(c.n, c.e.code, c.fid), null); toast('ສົ່ງແລ້ວ ຂອບໃຈ!', 'ok'); go('#home'); } else render();
+      if (r.ok) { LSS(draftKey(c.n, c.e.code, c.fid), null); toast('ສົ່ງແລ້ວ ຂອບໃຈ!', 'ok'); go(backTo(c.e.code)); } else render();
     },
     print() { window.print(); },
     async reopen(el) { if (confirm('ເປີດຟອມນີ້ຄືນ ໃຫ້ຜູ້ປະເມີນແກ້ໄຂ ແລະ ສົ່ງໃໝ່?')) await call('answerReopen', { id: el.dataset.id }); },
