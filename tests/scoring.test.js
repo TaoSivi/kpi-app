@@ -55,7 +55,7 @@ for (const k of Object.keys(C.groups)) {
 
 // library + config validation
 assert.deepEqual(S.validateConfig(C), []);
-assert.equal(C.forms.length, 12);
+assert.equal(C.forms.length, 14);
 for (const f of C.forms) near(f.items.reduce((s, i) => s + i.w, 0), 100);                // every Excel form sums to 100%
 {
   const bad = JSON.parse(JSON.stringify(C)); bad.groups.SPEC.w = [75, 7, 15, 2];
@@ -70,7 +70,7 @@ for (const f of C.forms) near(f.items.reduce((s, i) => s + i.w, 0), 100);       
 for (const [k, g] of Object.entries(C.groups)) {
   assert.equal(g.w.reduce((a, b) => a + b, 0), 100, k);
   assert.equal(Object.values(g.split).reduce((a, b) => a + b, 0), 100, k);
-  near(g.iii.reduce((s, i) => s + i.w, 0) , k === 'AUDIT' || k === 'SECRET' ? g.iii.length : 15);
+  near(g.iii.reduce((s, i) => s + i.w, 0), k === 'AUDIT' ? g.iii.length : g.w[2]);   // III items sum to the group's III weight
 }
 assert.equal(S.hasSub(C, 'HEAD_DEPT'), true); assert.equal(S.hasSub(C, 'HEAD_SEC'), true);
 assert.equal(S.hasSub(C, 'SPEC'), false); assert.equal(S.hasSub(C, 'AUDIT'), false);

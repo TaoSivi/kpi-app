@@ -13,7 +13,7 @@ bad(as('S01')('configSave', { config: { forms: [] } }), /ສິດ/);
 // add a 2-item peer form with uneven weights and give it to SPEC
 const mine = { id: 'peer-mini', name: 'ເພື່ອນ (ສັ້ນ)', kind: 'peer', items: [{ t: 'ຂໍ້ 1', u: '%', tg: '≥ 80%', w: 3 }, { t: 'ຂໍ້ 2', u: '%', tg: '', w: 1 }] };
 ok(HR('configSave', { config: { forms: cfgOf().forms.concat(mine) } }));
-assert.equal(cfgOf().forms.length, 13);
+assert.equal(cfgOf().forms.length, 15);
 bad(HR('configSave', { config: { groups: { SPEC: { fs: { sup: 'peer-mini', peer: 'peer-spec' } } } } }));        // wrong kind
 ok(HR('configSave', { config: { groups: { SPEC: { fs: { sup: 'sup-spec', peer: 'peer-mini' } } } } }));
 assert.equal(cfgOf().groups.SPEC.fs.peer, 'peer-mini');
@@ -21,14 +21,14 @@ assert.equal(cfgOf().groups.SPEC.fs.peer, 'peer-mini');
 bad(HR('configSave', { config: { forms: cfgOf().forms.concat({ id: 'x', name: 'x', kind: 'peer', items: [{ t: 'a', w: 0 }] }) } }), /ນ້ຳໜັກ/);
 bad(HR('configSave', { config: { forms: cfgOf().forms.concat({ id: 'x', name: 'x', kind: 'peer', items: [] }) } }));
 bad(HR('configSave', { config: { forms: cfgOf().forms.concat({ id: 'x', name: 'x', kind: 'zzz', items: [{ t: 'a', w: 1 }] }) } }), /ປະເພດ/);
-assert.equal(cfgOf().forms.length, 13);
+assert.equal(cfgOf().forms.length, 15);
 // a form that a group still uses cannot be deleted; an unused one can
 bad(HR('configSave', { config: { forms: cfgOf().forms.filter(f => f.id !== 'peer-mini') } }), /ເພື່ອນຮ່ວມງານປະເມີນ/);
 const mini = k => ({ fs: Object.assign({}, cfgOf().groups[k].fs, { peer: 'peer-mini' }) });
 bad(HR('configSave', { config: { forms: cfgOf().forms.filter(f => f.id !== 'peer-spec') } }), /ເພື່ອນຮ່ວມງານປະເມີນ/);   // still used by other groups
 ok(HR('configSave', { config: { groups: { SENIOR: mini('SENIOR'), SERVICE: mini('SERVICE'), HEAD_SEC: mini('HEAD_SEC'), AUDIT: mini('AUDIT'), SECRET: mini('SECRET') } } }));
 ok(HR('configSave', { config: { forms: cfgOf().forms.filter(f => f.id !== 'peer-spec') } }));
-assert.equal(cfgOf().forms.length, 12);
+assert.equal(cfgOf().forms.length, 14);
 
 // answers follow the chosen form + its weights: peer V01 gives [100, 0] on weights 3:1 → 75
 ok(HR('evalAdd', { emps: ['S01'], fids: ['peer-mini'], raters: ['V01'] }));
@@ -46,6 +46,6 @@ assert.equal(ok(HR('boot')).boot.results.find(r => r.emp === 'S01').parts.peer, 
   const s2 = memStore(); s2.raw().config = { orgName: 'ບໍລິສັດທົດສອບ', peerCount: 3, groups: {}, questions: {} };
   const t = handle({ a: 'login', code: 'H01', pin: '1234' }, s2).token;
   const c = handle({ a: 'boot', t }, s2).boot.config;
-  assert.equal(c.orgName, 'ບໍລິສັດທົດສອບ'); assert.equal(c.forms.length, 12);
+  assert.equal(c.orgName, 'ບໍລິສັດທົດສອບ'); assert.equal(c.forms.length, 14);
 }
 console.log('forms-lib: all passed');

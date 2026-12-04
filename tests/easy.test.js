@@ -48,7 +48,7 @@ assert.ok(!rows('S02', 3).includes('V01:peer-spec') && rows('S02', 3).includes('
   bad(hr('evalAdd', { emps: ['S02'], fids: ['overall:HEAD_SEC'], raters: ['HD1'] }), /ມີ KPI/); assert.equal(grp('S02'), 'SPEC');
   st.raw().kpi.pop();
   const lib = ok(hr('boot')).boot.config;
-  assert.equal(lib.forms.length, 12); assert.equal(lib.groups.HEAD_SEC.file, 'KPI_ຫົວໜ້າຂະແໜງ_2026');
+  assert.equal(lib.forms.length, 14); assert.equal(lib.groups.HEAD_SEC.file, 'KPI_ຫົວໜ້າຂະແໜງ_2026');
   assert.ok(lib.forms.every(f => f.folder && f.name));                                                          // every file is named and has its folder
 }
 
