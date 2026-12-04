@@ -2831,7 +2831,8 @@ function makeDemoStore() {
   const SUBMIT = {
     // ໃສ່ແຕ່ລະຫັດກ່ອນ. ຖ້າບັນຊີນັ້ນມີ PIN (HR/ປະທານ/ຜູ້ທີ່ HR ຕັ້ງ PIN ໃຫ້) ຈຶ່ງສະແດງຊ່ອງ PIN
     login() {
-      call('login', { code: $('#lg-code').value, pin: $('#lg-pin').value }, { noRender: true }).then(r => {
+      // ສົ່ງ PIN ສະເພາະເມື່ອຊ່ອງ PIN ສະແດງແລ້ວ: browser ອາດ autofill PIN ເກົ່າ ໃສ່ຊ່ອງທີ່ເຊື່ອງໄວ້ → "PIN ບໍ່ຖືກ" ໂດຍບໍ່ເຫັນຊ່ອງ
+      call('login', { code: $('#lg-code').value, pin: $('#lg-pin-box').hidden ? '' : $('#lg-pin').value }, { noRender: true }).then(r => {
         if (r.ok) return go('#home');
         if (/ບັນຊີນີ້ມີ PIN|ບັນຊີນີ້ຕ້ອງມີ PIN/.test(r.err || '')) { const b = $('#lg-pin-box'); if (b) { b.hidden = false; if (/ມີ PIN —/.test(r.err)) $('#lg-pin').focus(); } }
       });
