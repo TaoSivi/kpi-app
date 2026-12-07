@@ -102,11 +102,6 @@ svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor;
 #side .city { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: min(46%, 340px); z-index: 0; }
 
 /* page head */
-.crumbs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; color: var(--muted); margin: 2px 0 12px; }
-.crumbs a { color: var(--muted); text-decoration: none; }
-.crumbs a:hover { color: var(--pri); }
-.crumbs .sep { color: #b4c4bd; }
-.crumbs b { color: var(--head); font-weight: 600; }
 
 /* cards + buttons */
 .card { background: var(--card); border-radius: var(--r); padding: 18px 20px; margin: 0 0 16px; border: 1px solid var(--line); box-shadow: 0 10px 28px -20px rgba(11,79,73,.35); }
@@ -503,3 +498,22 @@ a.fbtn:hover { border-color: var(--accent); }
 .has-score .side-logo { width: 76px; margin-top: 14px; }
 .has-score .side-org { font-size: 17px; }
 .has-score .side-sub { font-size: 13px; }
+
+/* ---------- ເມນູຈັດການ (HR): ປຸ່ມໃຫຍ່ ແທນແຖບ 9 ອັນ ---------- */
+.hub { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 760px) { .hub { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.tile { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 16px; min-height: 128px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); color: var(--head); text-decoration: none; box-shadow: 0 10px 28px -20px rgba(11,79,73,.35); }
+.tile:hover, .tile:focus-visible { border-color: var(--accent); }
+.tile b { font-size: 17px; line-height: 1.4; }
+.tile .tic { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: var(--pri-2); color: var(--pri); margin-bottom: 6px; }
+.tile .tic svg.i { width: 26px; height: 26px; }
+.tile .tnum { position: absolute; top: 12px; right: 14px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.tile.warn .muted { color: var(--warn); font-weight: 700; }
+/* ຈໍແຄບ: ບໍ່ມີແຖບເມນູ (ໃຊ້ປຸ່ມ "ຈັດການ" ກັບ); ຈໍກວ້າງ: ມີແຖບ, ບໍ່ຕ້ອງມີປຸ່ມກັບ */
+@media (max-width: 899px) { .hr-tabs { display: none; } }
+@media (min-width: 900px) { .hr-back { display: none; } }
+/* ສະຫຼັບ 2 ມຸມມອງໃນໜ້າດຽວ (ລາຍຄົນ / ສະຫຼຸບຝ່າຍ) */
+.seg { display: flex; gap: 4px; padding: 4px; margin: 0 0 14px; background: #fff; border: 1px solid var(--line); border-radius: 999px; }
+.seg a { flex: 1; text-align: center; padding: 8px 12px; min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 99px; text-decoration: none; color: var(--ink); font-weight: 700; }
+.seg a.on { background: var(--pri); color: #fff; }
+@media (min-width: 900px) { .seg { width: max-content; } .seg a { min-width: 150px; } }

@@ -243,7 +243,7 @@
     if (!r && !G(me.group)) return '';
     let h = `<div class="card"><div class="card-h">${ic('chart')}<h3>ຄະແນນຂອງຂ້ອຍ</h3></div>`;
     if (r && G(r.group)) {
-      h += `${B.round && B.round.status === 'published' ? '' : '<div class="alert info">ຄະແນນຊົ່ວຄາວ — ຈະປ່ຽນໄປເລື່ອຍໆ ເມື່ອມີຄົນສົ່ງຟອມ. ຜົນສຸດທ້າຍ ເມື່ອ HR ປະກາດ.</div>'}<div class="my-radar">${radar(r)}</div>
+      h += `${B.round && B.round.status === 'published' ? '' : '<p class="muted small">ຄະແນນຊົ່ວຄາວ · ຜົນສຸດທ້າຍ ເມື່ອ HR ປະກາດ</p>'}<div class="my-radar">${radar(r)}</div>
         <a class="pill-btn" href="#res/${esc(me.code)}">ເບິ່ງລາຍລະອຽດ ${ic('go')}</a>`;
     } else h += `<p class="muted">ຄະແນນຂອງທ່ານຈະສະແດງຢູ່ນີ້ ເມື່ອມີຄົນປະເມີນທ່ານ.</p>`;
     if (own || G(me.group)) h += `<p class="muted small" style="margin-top:10px">KPI ຂອງຂ້ອຍ: ${own ? kchip(own.status) + ` <a href="#kpi/${esc(me.code)}">ເບິ່ງ</a>` : 'ຍັງບໍ່ໄດ້ຕັ້ງ (' + esc(nm(ownerOf(me))) + ')'}</p>`;
@@ -458,11 +458,11 @@
 
   // ---------- results ----------
   function vResList() {
-    if (can('results')) return vHr('results');
-    const R = A.B.results;
-    let h = `<h1>ຜົນປະເມີນ</h1>`;
-    if (!R.length) return h + `<div class="card"><p>ຜົນຈະສະແດງຢູ່ນີ້ ຫຼັງຈາກ HR ປະກາດຜົນ.</p></div>`;
-    const mine = R.filter(r => r.emp === me().code), subs = R.filter(r => r.emp !== me().code);
+    // ແຖບລຸ່ມ = ຜົນຂອງຂ້ອຍ + ລູກນ້ອງ; ຜົນທຸກຄົນ ຢູ່ ຈັດການ › ຜົນ (ບໍ່ສະແດງຊ້ຳສອງບ່ອນ)
+    const R = A.B.results, me0 = me().code;
+    let h = `<h1>ຜົນປະເມີນ</h1>` + (can('results') ? `<a class="card go" href="#hr/results"><div class="card-h">${ic('chart')}<h3>ຜົນຂອງທຸກຄົນ</h3></div></a>` : '');
+    const mine = R.filter(r => r.emp === me0), subs = R.filter(r => { const e = S(r.emp) || {}; return r.emp !== me0 && (!can('results') || e.sup === me0 || ownerOf(e) === me0); });   // HR ໄດ້ຜົນທຸກຄົນ: ເອົາແຕ່ລູກນ້ອງ
+    if (!mine.length && !subs.length) return h + (can('results') ? '' : `<div class="card"><p>ຜົນຈະສະແດງຢູ່ນີ້ ຫຼັງຈາກ HR ປະກາດຜົນ.</p></div>`);
     h += mine.map(resRow).join('');
     if (subs.length) h += `<h2 style="margin-top:16px">ລູກນ້ອງໂດຍກົງ</h2><div class="card">${subs.map(resRow).join('')}</div>`;
     return h;
@@ -531,19 +531,37 @@
 
   // ---------- HR ----------
   // [tab, ຊື່, ສິດທີ່ຕ້ອງມີ]
-  // ລຳດັບຕາມຄວາມສຳຄັນ/ຂັ້ນຕອນ: ຄວາມຄືບໜ້າ → ພະນັກງານ → ຟອມ → ມອບໝາຍ → ຮອບປະເມີນ → ຜົນ → ສິດ → ຕັ້ງຄ່າ
-  const HR_TABS = [['progress', 'ຄວາມຄືບໜ້າ', 'progress'], ['staff', 'ພະນັກງານ', 'staff'], ['forms', 'ຟອມ', 'config'], ['work', 'ມອບໝາຍ', 'peers'],
-    ['round', 'ຮອບປະເມີນ', 'round'], ['results', 'ຜົນ', 'results'], ['sum', 'ສະຫຼຸບຝ່າຍ', 'results'], ['roles', 'ສິດ ແລະ ໜ້າທີ່', 'roles'], ['config', 'ຕັ້ງຄ່າ', 'config']];
-  const TAB_IC = { progress: 'pulse', staff: 'users', roles: 'shield', work: 'target', peers: 'users', results: 'chart', sum: 'list', round: 'cal', forms: 'file', config: 'gear' };
+  // ລຳດັບຕາມຂັ້ນຕອນວຽກ (ເລກ 1–6 ໃນເມນູ); ສິດ ຢູ່ທ້າຍ ບໍ່ມີເລກ. ຜົນ+ສະຫຼຸບຝ່າຍ ແລະ ຟອມ+ຕັ້ງຄ່າ ລວມເປັນອັນດຽວ (ສະຫຼັບດ້ວຍ seg)
+  const HR_TABS = [['staff', 'ພະນັກງານ', 'staff'], ['forms', 'ຟອມ ແລະ ນ້ຳໜັກ', 'config'], ['work', 'ມອບໝາຍ', 'peers'],
+    ['round', 'ຮອບປະເມີນ', 'round'], ['progress', 'ຄວາມຄືບໜ້າ', 'progress'], ['results', 'ຜົນ', 'results'], ['roles', 'ສິດ ແລະ ໜ້າທີ່', 'roles']];
+  const TAB_IC = { progress: 'pulse', staff: 'users', roles: 'shield', work: 'target', results: 'chart', round: 'cal', forms: 'file' };
+  const TAB_OF = { who: 'progress', import: 'staff', sum: 'results', config: 'forms' };   // ໜ້າຍ່ອຍ → ເມນູທີ່ມັນຢູ່
   const hrTabs = () => HR_TABS.filter(t => can(t[2]));
+  const seg = (L, cur) => `<div class="seg no-print" role="tablist">${L.map(([k, t]) => `<a role="tab" href="#hr/${k}" class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-selected="true"' : ''}>${t}</a>`).join('')}</div>`;
+  function hrHub(tabs) {
+    const B = A.B, r = B.round, owe = Object.keys(owing()).length;
+    const note = {
+      staff: B.staff.filter(s => s.active !== false).length + ' ຄົນ', forms: B.config.forms.length + ' ຟອມ', work: 'ໃຜປະເມີນໃຜ',
+      round: r ? r.name + ' · ' + ROUND_ST[r.status] : 'ຍັງບໍ່ມີຮອບ', progress: !B.hr ? '' : owe ? 'ຄ້າງວຽກ ' + owe + ' ຄົນ' : 'ບໍ່ມີໃຜຄ້າງ',
+      results: 'ລາຍຄົນ · ສະຫຼຸບຝ່າຍ', roles: B.roles.length + ' ບົດບາດ'
+    };
+    let n = 0;
+    return `<h1>ຈັດການ</h1><div class="hub">${tabs.map(([k, t]) => `<a class="tile${k === 'progress' && owe ? ' warn' : ''}" href="#hr/${k}">
+      ${k === 'roles' ? '' : `<span class="tnum">${++n}</span>`}<span class="tic">${ic(TAB_IC[k])}</span><b>${t}</b><span class="muted small">${esc(note[k] || '')}</span></a>`).join('')}</div>`;
+  }
   function vHr(tab, arg) {
     const tabs = hrTabs();
     if (!tabs.length) return notFound();
-    tab = tab || tabs[0][0];
+    if (!tab) return hrHub(tabs);
     if (tab === 'peers' || tab === 'peer') { tab = 'work'; arg = undefined; }   // ໜ້າເກົ່າ "ໃຜປະເມີນໃຜ" ຖືກລວມເຂົ້າ "ມອບໝາຍ"
-    const cur = { who: 'progress', import: 'staff' }[tab] || tab;
-    if (!tabs.some(t => t[0] === cur)) return notFound();
-    let h = `<h1 class="no-print">ຈັດການລະບົບ (HR)</h1><div class="tabs no-print">${tabs.map(([k, t]) => `<a href="#hr/${k}" class="${cur === k ? 'on' : ''}">${ic(TAB_IC[k] || 'list')} ${t}</a>`).join('')}</div>`;
+    const cur = TAB_OF[tab] || tab, T = tabs.find(t => t[0] === cur);
+    if (!T) return notFound();
+    // ຈໍແຄບ: ປຸ່ມກັບໄປເມນູ + ຫົວຂໍ້; ຈໍກວ້າງ: ແຖບເມນູ. ໜ້າຍ່ອຍ (ແກ້ໄຂ, ນຳເຂົ້າ...) ມີປຸ່ມກັບຂອງມັນເອງ
+    const sub = arg || tab === 'who' || tab === 'import';
+    let h = `<div class="tabs hr-tabs no-print">${tabs.map(([k, t]) => `<a href="#hr/${k}" class="${cur === k ? 'on' : ''}">${ic(TAB_IC[k])} ${t}</a>`).join('')}</div>`;
+    if (!sub) h += `<a class="back hr-back no-print" href="#hr">${ic('back')} ຈັດການ</a><h1 class="no-print">${T[1]}</h1>`;
+    if (cur === 'results' && !sub) h += seg([['results', 'ລາຍຄົນ'], ['sum', 'ສະຫຼຸບຝ່າຍ']], tab);
+    if (cur === 'forms' && !sub) h += seg([['forms', 'ຟອມ'], ['config', 'ນ້ຳໜັກ ແລະ ອື່ນໆ']], tab);
     const V = { progress: hrProgress, who: hrWho, staff: arg ? hrStaffEdit : hrStaff, import: hrImport, results: hrResults, sum: hrSum, round: hrRound, work: hrWork, forms: hrForms, config: hrConfig, roles: arg ? hrRoleEdit : hrRoles }[tab];
     return h + (V ? V(arg) : '');
   }
@@ -581,9 +599,9 @@
       f4n = cnt(p => p.f4), f4d = cnt(p => p.f4 && p.f4.done >= p.f4.of), noPeer = cnt(p => !p.f3.of);
     let h = `<div class="card-h"><h2>${esc(A.B.round.name)}</h2>${chip(ROUND_ST[A.B.round.status], 'teal')}</div><div class="stats">
       ${stat('KPI ອະນຸມັດແລ້ວ', 'file', `${kOk}<small> / ${N}</small>`, N - kOk ? `ຍັງເຫຼືອ ${N - kOk} ຄົນ` : 'ຄົບທຸກຄົນ', N ? kOk / N : 0)}
-      ${stat('ຫົວໜ້າປະເມີນລູກນ້ອງ', 'shield', `${f12}<small> / ${N}</small>`, 'ສົ່ງຄົບທັງ 2 ຟອມ', N ? f12 / N : 0)}
+      ${stat('ຫົວໜ້າປະເມີນ', 'shield', `${f12}<small> / ${N}</small>`, 'ສົ່ງຄົບທັງ 2 ຟອມ', N ? f12 / N : 0)}
       ${stat('ເພື່ອນປະເມີນ', 'users', `${f3d}<small> / ${f3n}</small>`, noPeer ? `${noPeer} ຄົນ ຍັງບໍ່ມີເພື່ອນ` : 'ຄົນທີ່ເພື່ອນສົ່ງຄົບ', f3n ? f3d / f3n : 0)}
-      ${stat('ລູກນ້ອງປະເມີນຫົວໜ້າ', 'pulse', `${f4d}<small> / ${f4n}</small>`, 'ຫົວໜ້າທີ່ລູກນ້ອງສົ່ງຄົບ', f4n ? f4d / f4n : 0)}</div>`;
+      ${stat('ລູກນ້ອງປະເມີນ', 'pulse', `${f4d}<small> / ${f4n}</small>`, 'ຫົວໜ້າທີ່ລູກນ້ອງສົ່ງຄົບ', f4n ? f4d / f4n : 0)}</div>`;
     const noSup = P.filter(p => p.noSup);
     if (noSup.length) h += `<details class="alert"><summary><b>${noSup.length} ຄົນ ຍັງບໍ່ໄດ້ເລືອກຜູ້ປະເມີນລວມ</b> (ຜູ້ຕັ້ງ KPI + ໃຫ້ຄະແນນລວມ) — <a href="#hr/work/emp">ໄປເລືອກ</a></summary><p class="small" style="margin:8px 0 0">${noSup.map(p => esc(nm(p.emp))).join(', ')}</p></details>`;
     const owe = owing(), oweK = Object.keys(owe).sort((a, b) => owe[b].length - owe[a].length);
@@ -849,11 +867,11 @@
     if (mode === 'io') return hrIO();
     if (mode) return notFound();
     return `<a class="card go" href="#hr/work/easy" style="border:2px solid var(--accent)"><div class="card-h">${ic('check')}<h3>ມອບໝາຍແບບງ່າຍ</h3>${chip('ໃຊ້ອັນນີ້ກ່ອນ', 'ok')}</div>
-        <p class="muted small"><b>ຕິກ 3 ຢ່າງ ແລ້ວບັນທຶກ:</b> ຜູ້ປະເມີນ → ຜູ້ຖືກປະເມີນ → ຟອມ (ຈັດເປັນໂຟເດີ KPI 2026, ຕິກຫຼາຍອັນໄດ້). ຕິກຫຼາຍຄົນ ຫຼາຍຟອມ ພ້ອມກັນໄດ້. ຕ້ອງມີຮອບທີ່ເປີດຢູ່.</p></a>
-      <a class="card go" href="#hr/work/io"><div class="card-h">${ic('down')}<h3>ນຳເຂົ້າ / ສົ່ງອອກ ດ້ວຍ Excel</h3>${chip('ເຮັດຫຼາຍຄົນພ້ອມກັນ', 'teal')}</div>
-        <p class="muted small">ດາວໂຫຼດການມອບໝາຍເປັນ Excel/CSV → ແກ້ໃນ Excel → ນຳເຂົ້າກັບ. ຫຼື ເອົາຕາຕະລາງທີ່ມີຢູ່ແລ້ວມາວາງ.</p></a>
+        <p class="muted small">ຜູ້ປະເມີນ → ຜູ້ຖືກປະເມີນ → ຟອມ → ບັນທຶກ</p></a>
+      <a class="card go" href="#hr/work/io"><div class="card-h">${ic('down')}<h3>ນຳເຂົ້າ / ສົ່ງອອກ ດ້ວຍ Excel</h3></div>
+        <p class="muted small">ແກ້ຫຼາຍຄົນພ້ອມກັນໃນ Excel</p></a>
       <a class="card go" href="#hr/work/head"><div class="card-h">${ic('shield')}<h3>ຕັ້ງຫົວໜ້າໂດຍກົງ (ໂຄງສ້າງ)</h3></div>
-        <p class="muted small">ເລືອກຫົວໜ້າ → ຕິກພະນັກງານທີ່ຢູ່ໃຕ້. ໃຊ້ສຳລັບສາຍອະນຸມັດ KPI ເທົ່ານັ້ນ — ບໍ່ໄດ້ມອບໝາຍຟອມໃຫ້ໃຜ.</p></a>` + hrPeople();
+        <p class="muted small">ສຳລັບສາຍອະນຸມັດ KPI ເທົ່ານັ້ນ</p></a>` + hrPeople();
   }
   function hrHead() {
     const W = A.work && A.work.mode === 'head' ? A.work : (A.work = { mode: 'head', who: '', sel: [], q: '' });
@@ -1037,7 +1055,7 @@
     if (id) return hrFormEdit(id);
     const C = A.B.config, locked = A.B.rounds.some(r => r.status === 'eval');
     let h = locked ? `<div class="alert">ກຳລັງປະເມີນຢູ່ — ແກ້ຟອມບໍ່ໄດ້ຈົນກວ່າຈະປິດຮອບ</div>` :
-      `<div class="alert info">ຟອມ = ລາຍການຂໍ້ ພ້ອມນ້ຳໜັກ. ຜູ້ປະເມີນໃສ່ <b>% ທີ່ໄດ້</b> ແຕ່ລະຂໍ້. ເພີ່ມຟອມຈາກໄຟລ໌ Excel ໄດ້ ແລ້ວຕິກເລືອກວ່າກຸ່ມໃດໃຊ້ຟອມໃດ.</div>`;
+      '';
     h += `<div class="card"><div class="card-h">${ic('file')}<h3>ຄັງຟອມ (${C.forms.length})</h3></div>`
       + C.forms.map(f => {
         const u = formUsers(f.id);
@@ -1048,7 +1066,7 @@
       + `<div class="btns"><label class="btn pri" ${locked ? 'style="opacity:.5;pointer-events:none"' : ''}>${ic('down')} ເພີ່ມຟອມຈາກໄຟລ໌ Excel<input type="file" id="f-xlsx" accept=".xlsx" hidden></label>
         <a class="btn" href="#hr/forms/new">+ ເພີ່ມຟອມເປົ່າ</a></div></div>`;
     h += `<fieldset id="fsel" ${locked ? 'disabled' : ''} style="border:0;padding:0;margin:0"><div class="card"><div class="card-h">${ic('target')}<h3>ແຕ່ລະກຸ່ມ ໃຊ້ຟອມໃດ</h3></div>
-      <p class="muted small">ຕິກເລືອກຟອມຂອງແຕ່ລະກຸ່ມ. ຄົນໃນກຸ່ມນັ້ນຈະຖືກປະເມີນດ້ວຍຟອມທີ່ເລືອກ. ເລືອກວ່າໃຜເປັນຜູ້ປະເມີນ ໃນແຖບ "ໃຜປະເມີນໃຜ".</p>`
+      `
       + Object.entries(C.groups).map(([gk, g]) => `<details data-gk="${gk}" open style="margin-bottom:8px"><summary><b>${esc(g.name)}</b></summary>`
         + ['sup', 'peer'].concat(g.split.sub > 0 ? ['team'] : []).map(k => `<div class="f"><span>${esc(FORM_KINDS[k])}</span>`
           + (C.forms.filter(f => f.kind === k).map(f => `<label class="check"><input type="radio" name="fs-${gk}-${k}" value="${esc(f.id)}" ${(g.fs || {})[k] === f.id ? 'checked' : ''}><span class="grow">${esc(f.name)}</span></label>`).join('')
@@ -1075,7 +1093,7 @@
     const C = A.B.config, locked = A.B.rounds.some(r => r.status === 'eval');
     const lines = a => esc((a || []).join('\n'));
     const num = (k, i, v) => `<input class="in" type="number" min="0" max="100" data-c="${k}" data-ci="${i}" value="${v}" style="min-height:40px;padding:4px 6px" aria-label="${i}">`;
-    let h = locked ? `<div class="alert">ກຳລັງປະເມີນຢູ່ — ແກ້ການຕັ້ງຄ່າບໍ່ໄດ້ຈົນກວ່າຈະປິດຮອບ</div>` : `<div class="alert info">ໜຶ່ງແຖວ = ໜຶ່ງຂໍ້. ນ້ຳໜັກ 4 ດ້ານ ແລະ ສັດສ່ວນດ້ານ II ຕ້ອງລວມ = 100. ດ້ານ III/IV ຂຽນເປັນ: ຫົວຂໍ້ | ຫົວໜ່ວຍ | ເປົ້າໝາຍ | ນ້ຳໜັກ.</div>`;
+    let h = locked ? `<div class="alert">ກຳລັງປະເມີນຢູ່ — ແກ້ການຕັ້ງຄ່າບໍ່ໄດ້ຈົນກວ່າຈະປິດຮອບ</div>` : `<p class="muted small">ນ້ຳໜັກ 4 ດ້ານ ແລະ ສັດສ່ວນດ້ານ II ຕ້ອງລວມ = 100</p>`;
     h += `
     <fieldset id="cfg\" ${locked ? 'disabled' : ''} style="border:0;padding:0;margin:0">
       <div class="card"><label class="f"><span>ຊື່ບໍລິສັດ (ສະແດງໃນໃບພິມ)</span><input class="in" id="c-org" value="${esc(C.orgName || '')}"></label>
@@ -1088,8 +1106,7 @@
         <label class="f"><span>ລາຍການດ້ານ III (ລະບຽບວິໄນ) — ຫົວຂໍ້ | ຫົວໜ່ວຍ | ເປົ້າໝາຍ | ນ້ຳໜັກ</span><textarea class="in" data-c="iii" rows="7">${esc(fmtItems(g.iii))}</textarea></label>
         <label class="f"><span>ລາຍການດ້ານ IV — ຫົວຂໍ້ | ຫົວໜ່ວຍ | ເປົ້າໝາຍ | ນ້ຳໜັກ</span><textarea class="in" data-c="iv" rows="4">${esc(fmtItems(g.iv))}</textarea></label></details>`;
     }
-    h += `<p class="muted small">ຟອມຄຳຖາມ ຂອງຫົວໜ້າສາຍງານ/ເພື່ອນ/ລູກນ້ອງ ຕັ້ງຢູ່ແຖບ <a href="#hr/forms">ຟອມ</a>.</p>
-      <button class="btn pri block" data-act="cfgSave">ບັນທຶກການຕັ້ງຄ່າ</button></fieldset>`;
+    h += `<button class="btn pri block" data-act="cfgSave">ບັນທຶກການຕັ້ງຄ່າ</button></fieldset>`;
     return h;
   }
   function roleMembers(code) { return A.B.staff.filter(s => s.active !== false && (s.roles || []).includes(code)); }
@@ -1097,8 +1114,7 @@
     const R2 = A.B.roles, act = A.B.staff.filter(s => s.active !== false), none = act.filter(s => !(s.roles || []).length).length;
     const segs = R2.map(r => [r.name, roleMembers(r.code).length]).concat([['ພະນັກງານທົ່ວໄປ', none]]).filter(x => x[1]);
     const COL = ['var(--accent)', 'var(--teal)', '#1f2937', '#e7b416', '#7cbf3b', '#ef8a2f', '#6b7280'], tot = segs.reduce((a, b) => a + b[1], 0) || 1;
-    let h = `<div class="alert info">ສິດ ແມ່ນສິ່ງທີ່ບົດບາດນັ້ນເຮັດໄດ້ໃນໜ້າ HR. ໜ້າທີ່ປະເມີນ (ຫົວໜ້າ, ຜູ້ອະນຸມັດ, ເພື່ອນ) ກຳນົດໃນໜ້າ "ພະນັກງານ" ແລະ "ເພື່ອນຮ່ວມງານ". ປ່ຽນແລ້ວ ມີຜົນທັນທີ.</div>
-      <div class="card"><div class="card-h">${ic('users')}<h3>ການແບ່ງບົດບາດ</h3><span class="muted small">${act.length} ຄົນ</span></div>
+    let h = `<div class="card"><div class="card-h">${ic('users')}<h3>ການແບ່ງບົດບາດ</h3><span class="muted small">${act.length} ຄົນ</span></div>
       <div class="rbar" role="img" aria-label="${segs.map(x => esc(x[0]) + ' ' + x[1]).join(', ')}">${segs.map((x, i) => `<i style="flex:${x[1]};background:${COL[i % COL.length]}"></i>`).join('')}</div>
       <div class="legend" style="margin-top:8px">${segs.map((x, i) => `<span><i style="background:${COL[i % COL.length]}"></i>${esc(x[0])} <b>${x[1]}</b></span>`).join('')}</div></div>
       <div class="btns" style="margin-top:0;margin-bottom:12px"><a class="btn pri" href="#hr/roles/new">+ ສ້າງບົດບາດໃໝ່</a></div>`;
@@ -1136,15 +1152,6 @@
   function notFound() { return `<a class="back" href="#home">${ic('back')} ກັບຄືນ</a><div class="card"><p>ບໍ່ພົບໜ້ານີ້ ຫຼື ທ່ານບໍ່ມີສິດເບິ່ງ</p></div>`; }
 
   // ---------- render ----------
-  const CRUMB = { home: 'ວຽກຂອງຂ້ອຍ', p: 'ຄົນທີ່ຕ້ອງປະເມີນ', kpi: 'KPI ດ້ານ I', pres: 'ອະນຸມັດ KPI', form: 'ຟອມປະເມີນ', res: 'ຜົນປະເມີນ', print: 'ພິມຟອມ', hr: 'HR' };
-  function crumbs(r, p) {
-    const parts = [`<a href="#home">${ic('home')}</a>`];
-    if (r === 'hr') {
-      const k = { who: 'progress', import: 'staff' }[p[0]] || p[0] || 'progress';
-      parts.push(`<a href="#hr">HR</a>`, `<b>${(HR_TABS.find(t => t[0] === k) || [0, ''])[1]}</b>`);
-    } else parts.push(`<b>${CRUMB[r] || CRUMB.home}</b>`);
-    return `<nav class="crumbs no-print" aria-label="breadcrumb">${parts.join('<span class="sep">›</span>')}</nav>`;
-  }
   let lastRoute = '';
   function render() {
     A.after = null;
@@ -1160,13 +1167,10 @@
       if (r !== 'hr' || p[0] !== 'work') A.work = null;
       if (r !== 'hr' || p[1] !== 'io') A.io = null;
       if (r !== 'hr' || p[0] !== 'roles' || !p[1]) { A.rsel = null; A.rq = ''; }
-      html = crumbs(r, p) + (R[r] || vHome)(...p);
+      html = (R[r] || vHome)(...p);
     }
     $('#view').innerHTML = `<div class="wrap">${html}<footer class="foot"><span>ກຸ່ມບໍລິສັດ ລາວໃຕ້</span><img src="${LOGO}" alt="LaoTai Group"></footer></div>`;
     if (location.hash !== lastRoute) { window.scrollTo(0, 0); lastRoute = location.hash; }
-    // ແທັບທີ່ເລືອກ ເລື່ອນມາຢູ່ກາງແຖບ (ຈໍແຄບ): ບໍ່ໃຫ້ຫຼຸດອອກນອກຈໍ ຫຼັງ render ໃໝ່
-    const tb = $('#view .tabs'), on = tb && tb.querySelector('.on');
-    if (on) tb.scrollLeft += on.getBoundingClientRect().left - tb.getBoundingClientRect().left - (tb.clientWidth - on.offsetWidth) / 2;
     if (A.after) A.after();
   }
 
