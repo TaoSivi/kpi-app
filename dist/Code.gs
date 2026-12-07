@@ -701,6 +701,34 @@ function setOnePin(X, req) {
 }
 // ມອບໝາຍແບບງ່າຍ: ຕິກ "ໃຜຖືກປະເມີນ" + "ຟອມ (ຫຼາຍອັນ)" + "ຜູ້ປະເມີນ" ແລ້ວເພີ່ມທຸກຄູ່ພ້ອມກັນ (ຫຼື ເອົາອອກ). ບໍ່ແຕະລາຍການອື່ນ.
 // req = {emps:[ລະຫັດ], fids:[ລະຫັດຟອມ | 'overall'], raters:[ລະຫັດ], remove?:true}
+// ---------- ເລືອກຄົນປະເມີນເອງ (ຟອມດຽວ) ----------
+// ທຸກຄົນເລືອກໄດ້ເອງວ່າຈະປະເມີນໃຜ ດ້ວຍຟອມ PICK.fid ບໍ່ເກີນ PICK.max ຄົນ. ຜູ້ຖືກປະເມີນບໍ່ເຫັນວ່າໃຜເລືອກ (ເຫັນແຕ່ HR).
+// shortcut: ຟອມ ແລະ ຈຳນວນ ຂຽນຕາຍໄວ້ນີ້, ຖ້າ HR ຢາກປ່ຽນເອງ ຍ້າຍໄປໄວ້ໃນ config
+const PICK = { fid: 'peer-head_sec', max: 5 };
+const pickOf = (X, r, u) => X.db.peers.filter(p => p.round === r.id && p.self && p.by === u.code);
+// ແຖວທີ່ HR ສ້າງໃໝ່ (evalAdd/evalImport) ຮັກສາເຄື່ອງໝາຍ self ຂອງແຖວເກົ່າທີ່ຄືກັນ ບໍ່ໃຫ້ການເລືອກຂອງພະນັກງານຫາຍ
+function keepSelf(X, rows) {
+  const k = p => [p.round, p.emp, p.by, p.form || 3, p.fid].join('|'), old = new Set(X.db.peers.filter(p => p.self).map(k));
+  return rows.map(p => (old.has(k(p)) ? Object.assign(p, { self: 1 }) : p));
+}
+function pickSet(X, u, req) {
+  const r = X.openRound();
+  if (!r) throw E('ບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່');
+  const F = X.cfg.forms.find(f => f.id === PICK.fid);
+  if (!F) throw E('ບໍ່ພົບຟອມ');
+  const want = [...new Set((req.emps || []).map(String))];
+  if (want.length > PICK.max) throw E(`ເລືອກໄດ້ບໍ່ເກີນ ${PICK.max} ຄົນ`);
+  for (const c of want) {
+    if (c === u.code) throw E('ປະເມີນຕົນເອງບໍ່ໄດ້');
+    const e = X.by(c);
+    if (!e || e.active === false || !X.evaluated(e)) throw E(`ບໍ່ພົບຜູ້ຖືກປະເມີນ ${c}`);
+  }
+  const sent = c => X.db.answers.some(a => a.round === r.id && a.form === 3 && a.emp === c && a.by === u.code && a.status === 'sub' && a.ans && a.ans.f === F.id);
+  for (const p of pickOf(X, r, u)) if (!want.includes(p.emp) && sent(p.emp)) throw E(`${X.by(p.emp).name}: ສົ່ງຟອມແລ້ວ — ເອົາອອກບໍ່ໄດ້`);
+  X.db.peers = X.db.peers.filter(p => !(p.round === r.id && p.self && p.by === u.code))
+    .concat(want.map(c => ({ round: r.id, emp: c, by: u.code, form: 3, fid: F.id, self: 1 })));
+  X.ch.add('peers');
+}
 function evalAdd(X, u, req) {
   X.need(X.can(u, 'peers'));
   const r = X.openRound();
@@ -747,7 +775,7 @@ function evalAdd(X, u, req) {
   }
   applyRegroup(X, regroup);
   X.db.peers = X.db.peers.filter(p => !(p.round === r.id && next.has(p.emp + '|' + (p.form || 3))))
-    .concat([...next.values()].flatMap(x => x.list.map(p => ({ round: r.id, emp: x.emp, by: p.by, form: x.num, fid: p.fid }))));
+    .concat(keepSelf(X, [...next.values()].flatMap(x => x.list.map(p => ({ round: r.id, emp: x.emp, by: p.by, form: x.num, fid: p.fid })))));
   X.ch.add('peers');
 }
 // ປ່ຽນກຸ່ມ KPI ຕາມໄຟລ໌ KPI ທີ່ HR ເລືອກ (ເອີ້ນຫຼັງກວດຄົບແລ້ວເທົ່ານັ້ນ)
@@ -807,7 +835,7 @@ function evalImport(X, u, req) {
   applyRegroup(X, regroup);
   const has = new Set(written.map(w => w.emp + '|' + w.num));
   X.db.peers = X.db.peers.filter(p => !(p.round === r.id && has.has(p.emp + '|' + (p.form || 3))))
-    .concat(written.flatMap(w => w.list.map(p => ({ round: r.id, emp: w.emp, by: p.by, form: w.num, fid: p.fid }))));
+    .concat(keepSelf(X, written.flatMap(w => w.list.map(p => ({ round: r.id, emp: w.emp, by: p.by, form: w.num, fid: p.fid })))));
   X.ch.add('peers');
 }
 // ຫົວໜ້າ → ເລືອກພະນັກງານທີ່ຈະປະເມີນ → ເລືອກຟອມ. ຄົນທີ່ຕິກ ຈະມີຫົວໜ້າຄົນນີ້ (ປະເມີນລວມ + ຟອມຫົວໜ້າສາຍງານ); ຄົນທີ່ເຄີຍຢູ່ໃຕ້ ແລ້ວບໍ່ຕິກ = ເອົາອອກ
@@ -929,7 +957,8 @@ function boot(X, u, req) {
     kpi: r ? X.db.kpi.filter(k => k.round === r.id && canSeeKpi(X, u, k)) : [],
     duties: duties(X, u, r),
     answersMine: r ? X.db.answers.filter(a => a.round === r.id && a.by === u.code) : [],
-    results, approvers: {}, hr: null
+    results, approvers: {}, hr: null,
+    pick: { fid: PICK.fid, max: PICK.max, mine: r ? pickOf(X, r, u).map(p => p.emp) : [] }
   };
   for (const k of out.kpi) { const e = X.by(k.emp); out.approvers[k.emp] = e ? X.approverOf(e) : null; }
   if (hr && r) {
@@ -960,7 +989,7 @@ function boot(X, u, req) {
 
 const ACTIONS = {
   boot: () => { }, logout, kpiSave, kpiSubmit, kpiAck, kpiHr, kpiAppr, kpiPres, kpiUnlock,
-  answerSubmit, answerReopen, staffSave, staffImport, setPin, roundCreate, roundStatus, workHead, evalAdd, evalImport, configSave, roleSave, roleDelete
+  answerSubmit, answerReopen, staffSave, staffImport, setPin, roundCreate, roundStatus, workHead, evalAdd, evalImport, pickSet, configSave, roleSave, roleDelete
 };
 
 if (typeof module !== 'undefined') module.exports = { handle };
@@ -973,7 +1002,7 @@ const GS_TABS = {
     ['ລະຫັດ', 'ຊື່ ແລະ ນາມສະກຸນ', 'ພະແນກ', 'ຝ່າຍ', 'ຕຳແໜ່ງ', 'ກຸ່ມ KPI', 'ຫົວໜ້າ (ລະຫັດ)', 'ຜູ້ອະນຸມັດ (ລະຫັດ)', 'ບົດບາດ', 'ໃຊ້ງານ', 'PIN (hash)', 'ຜິດ', 'ລັອກເຖິງ']],
   rounds: ['ຮອບ', ['id', 'name', 'status', 'at'], ['id', 'ຊື່ຮອບ', 'ສະຖານະ', 'ສ້າງເມື່ອ']],
   kpi: ['KPI', ['id', 'round', 'emp', 'items', 'status', 'hist'], ['id', 'ຮອບ', 'ພະນັກງານ', 'ຕົວຊີ້ວັດ', 'ສະຖານະ', 'ປະຫວັດ']],
-  peers: ['ເພື່ອນ', ['round', 'emp', 'by', 'form', 'fid'], ['ຮອບ', 'ຜູ້ຖືກປະເມີນ', 'ຜູ້ປະເມີນ', 'ຟອມ (1-4)', 'ລະຫັດຟອມ']],
+  peers: ['ເພື່ອນ', ['round', 'emp', 'by', 'form', 'fid', 'self'], ['ຮອບ', 'ຜູ້ຖືກປະເມີນ', 'ຜູ້ປະເມີນ', 'ຟອມ (1-4)', 'ລະຫັດຟອມ', 'ເລືອກເອງ']],
   answers: ['ຄຳຕອບ', ['id', 'round', 'form', 'emp', 'by', 'ans', 'status', 'at'], ['id', 'ຮອບ', 'ຟອມ', 'ຜູ້ຖືກປະເມີນ', 'ຜູ້ປະເມີນ', 'ຄຳຕອບ', 'ສະຖານະ', 'ເວລາ']],
   sessions: ['sessions', ['t', 'code', 'exp'], ['token', 'ລະຫັດ', 'ໝົດອາຍຸ']],
   roles: ['ສິດ', ['code', 'name', 'perms'], ['ລະຫັດບົດບາດ', 'ຊື່ບົດບາດ', 'ສິດ']],

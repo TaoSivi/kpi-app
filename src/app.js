@@ -142,7 +142,7 @@
     const [cur] = (location.hash.slice(1) || 'home').split('/');
     const tabs = [['home', 'list', 'ວຽກຂອງຂ້ອຍ'], ['res', 'chart', 'ຜົນປະເມີນ']].concat(hrTabs().length ? [['hr', 'gear', 'ຈັດການ']] : []);
     nav.innerHTML = `<a class="brand side-only" href="#home" aria-label="ປະເມີນ KPI" title="ປະເມີນ KPI"><span class="mark">${ic('target')}</span></a>` +
-      tabs.map(([h, i, t]) => `<a href="#${h}" class="${cur === h || (h === 'home' && ['kpi', 'form', 'pres'].includes(cur)) ? 'on' : ''}" ${cur === h ? 'aria-current="page"' : ''}>${ic(i)}<span>${t}</span></a>`).join('');
+      tabs.map(([h, i, t]) => `<a href="#${h}" class="${cur === h || (h === 'home' && ['kpi', 'form', 'pres', 'pick'].includes(cur)) ? 'on' : ''}" ${cur === h ? 'aria-current="page"' : ''}>${ic(i)}<span>${t}</span></a>`).join('');
     side.innerHTML = sideHtml(B);
     bar.hidden = A.mode !== 'demo';
     if (A.mode === 'demo') {
@@ -271,9 +271,36 @@
     if (kpiT.length || pres.length) h += `<div class="card"><div class="card-h">${ic('file')}<h3>ວຽກ KPI</h3>${chip(kpiT.length + pres.length + ' ລາຍການ', 'teal')}</div>
       ${pres.length ? `<a class="srow" href="#pres"><span class="sico">${ic('shield')}</span><div class="grow"><div class="t">ອະນຸມັດ KPI ສຸດທ້າຍ</div>
       <div class="muted small">${pres.length} ຄົນ ລໍຖ້າປະທານອະນຸມັດ</div></div><span class="pill-btn">ເປີດເບິ່ງ ${ic('go')}</span></a>` : ''}${kpiT.map(dutyRow).join('')}</div>`;
+    h += pickCard();
     // ຄົນທີ່ຂ້ອຍຕ້ອງປະເມີນ
     if (people.length) h += `<h2 class="sec-t">ຄົນທີ່ຂ້ອຍຕ້ອງປະເມີນ</h2><div class="pc-grid">${people.map(personCard).join('')}</div>`;
     return h + myScore();
+  }
+
+  // ---------- ເລືອກຄົນທີ່ຈະປະເມີນເອງ (ຟອມດຽວ, ບໍ່ເກີນ pick.max ຄົນ; ຜູ້ຖືກປະເມີນບໍ່ເຫັນວ່າໃຜເລືອກ) ----------
+  const pickForm = () => { const P = A.B.pick; return P && openRound() ? A.B.config.forms.find(f => f.id === P.fid) : null; };
+  function pickCard() {
+    const P = A.B.pick, F = pickForm();
+    if (!F) return '';
+    return `<a class="card go" href="#pick"><div class="card-h">${ic('users')}<h3>ເລືອກຄົນທີ່ຈະປະເມີນ</h3>${chip(P.mine.length + ' / ' + P.max, P.mine.length ? 'teal' : 'grey')}</div>
+      <p class="muted small">${esc(F.name)}</p></a>`;
+  }
+  function vPick() {
+    const P = A.B.pick, F = pickForm();
+    if (!F) return notFound();
+    const L = A.pick || (A.pick = P.mine.slice()), full = L.length >= P.max, q = (A.pq || '').trim().toLowerCase();
+    const sent = new Set(A.B.duties.filter(d => d.kind === 'f3' && d.fid === P.fid && d.done).map(d => d.emp));
+    const people = A.B.staff.filter(s => s.code !== me().code && s.active !== false && G(s.group) && (!q || (s.name + ' ' + (s.dept || '') + ' ' + (s.pos || '')).toLowerCase().includes(q)))
+      .sort((x, y) => x.name.localeCompare(y.name));   // ບໍ່ຍ້າຍແຖວຕອນຕິກ: ຄົນທີ່ເລືອກ ຂຶ້ນຢູ່ແຖບດ້ານເທິງແລ້ວ
+    return `<a class="back" href="#home">${ic('back')} ກັບຄືນ</a><h1>ເລືອກຄົນທີ່ຈະປະເມີນ</h1>
+      <p class="muted">${esc(F.name)}<br>ເລືອກໄດ້ບໍ່ເກີນ ${P.max} ຄົນ · ຄົນທີ່ຖືກປະເມີນ ບໍ່ເຫັນວ່າໃຜປະເມີນ</p>
+      <div class="card">${selBar(L, 'pick')}<input class="in" id="pq" placeholder="ຄົ້ນຫາຊື່ / ພະແນກ" value="${esc(A.pq || '')}" style="margin-bottom:8px">
+      <div class="asglist">${people.map(s => {
+        const on = L.includes(s.code), lock = sent.has(s.code);
+        return `<label class="check" style="border-bottom:1px solid var(--line)"><input type="checkbox" class="pk" value="${esc(s.code)}" ${on ? 'checked' : ''} ${lock || (full && !on) ? 'disabled' : ''}>
+          <span class="grow">${esc(s.name)} <span class="muted small">${esc([s.pos, s.dept].filter(Boolean).join(' · '))}</span></span>${lock ? chip('ສົ່ງແລ້ວ', 'ok') : ''}</label>`;
+      }).join('') || '<p class="muted">ບໍ່ພົບ</p>'}</div></div>
+      <div class="fbar no-print"><div class="fb-prog"><div class="t">ເລືອກແລ້ວ ${L.length} / ${P.max} ຄົນ</div></div><button class="btn pri" data-act="pickSave">${ic('check')} ບັນທຶກ</button></div>`;
   }
 
   // ---------- KPI ----------
@@ -1161,10 +1188,11 @@
     else {
       chrome();
       const [r, ...p] = (location.hash.slice(1) || 'home').split('/').map(decodeURIComponent);
-      const R = { home: vHome, p: vPerson, kpi: vKpi, pres: vPres, form: vForm, res: p.length ? vRes : vResList, print: vPrint, hr: vHr };
+      const R = { home: vHome, pick: vPick, p: vPerson, kpi: vKpi, pres: vPres, form: vForm, res: p.length ? vRes : vResList, print: vPrint, hr: vHr };
       if (r !== 'kpi') A.kedit = null;
       if (r !== 'hr' || p[0] !== 'forms') A.fdraft = null;
       if (r !== 'hr' || p[0] !== 'work') A.work = null;
+      if (r !== 'pick') { A.pick = null; A.pq = ''; }
       if (r !== 'hr' || p[1] !== 'io') A.io = null;
       if (r !== 'hr' || p[0] !== 'roles' || !p[1]) { A.rsel = null; A.rq = ''; }
       html = (R[r] || vHome)(...p);
@@ -1274,7 +1302,12 @@
         $('#rsel-bar').innerHTML = selBar(l, 'rsel');
         return;
       }
+      if (w === 'pick') { A.pick = A.pick.filter(x => x !== c); return render(); }
       A.work[w] = A.work[w].filter(x => x !== c); render();
+    },
+    async pickSave() {
+      const r = await call('pickSet', { emps: A.pick || [] });
+      if (r.ok) { toast('ບັນທຶກແລ້ວ', 'ok'); A.pick = null; go('#home'); }
     },
     resCsv() {
       const g = c => (G(c) || {}).name || c, f1d = x => (x == null ? '' : (Math.round(x * 10) / 10).toFixed(1));
@@ -1452,6 +1485,7 @@
     else if (t.id === 'e-q1' || t.id === 'e-q3') { A.work[t.id === 'e-q1' ? 'q1' : 'q3'] = t.value; render(); const q = $('#' + t.id); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     else if (t.id === 'w-q') { A.work.q = t.value; render(); const q = $('#w-q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     else if (t.id === 'f-items') { const s = $('#f-wsum'); if (s) s.textContent = wsumOf(parseItems(t.value).map(i => ({ w: i.w }))); }
+    else if (t.id === 'pq') { A.pq = t.value; render(); const q = $('#pq'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     else if (t.id === 'rq') { A.rq = t.value; render(); const q = $('#rq'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     else if (t.id === 'hr-q') { A.hrQ = t.value; render(); const q = $('#hr-q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
   });
@@ -1485,6 +1519,10 @@
     else if (t.classList.contains('e-emp') || t.classList.contains('e-rater') || t.classList.contains('e-fid')) {
       const l = A.work[t.classList.contains('e-emp') ? 'emps' : t.classList.contains('e-rater') ? 'raters' : 'fids'];
       if (t.checked) { if (!l.includes(t.value)) l.push(t.value); } else l.splice(l.indexOf(t.value), 1);
+      render();
+    }
+    else if (t.classList.contains('pk')) {
+      if (t.checked) { if (!A.pick.includes(t.value)) A.pick.push(t.value); } else A.pick = A.pick.filter(x => x !== t.value);
       render();
     }
     else if (t.id === 'e-remove') { A.work.remove = t.checked; render(); }
