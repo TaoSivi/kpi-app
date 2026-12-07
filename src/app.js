@@ -206,8 +206,10 @@
   }
   // ໜ້າຫຼັກ: 1) ຂ້ອຍຕ້ອງປະເມີນໃຜ (ແຕ່ລະຄົນ + ຟອມ) 2) ວຽກ KPI (ຖ້າມີ) 3) ຄະແນນຂອງຂ້ອຍ
   const FORM_K = ['f1', 'f2', 'f3', 'f4'];
+  // ໄຟລ໌ KPI ຂອງແຕ່ລະຄົນ ຕາມ KPI_TO_Audit: KPI_<ຊື່>_2026 (ປີ ເອົາຈາກຊື່ໄຟລ໌ຂອງກຸ່ມ)
+  const kpiFile = e => { const g = G(e.group); return g && g.file ? 'KPI_' + e.name + (g.file.match(/_\d{4}$/) || [''])[0] : ''; };
   const dutyForm = d => {
-    if (d.kind === 'f1') { const g = G((S(d.emp) || {}).group); return (g && g.file) || 'ປະເມີນລວມ (ຟອມ KPI ຫຼັກ)'; }
+    if (d.kind === 'f1') { const e = S(d.emp); return (e && kpiFile(e)) || 'ປະເມີນລວມ (ຟອມ KPI ຫຼັກ)'; }
     const f = A.B.config.forms.find(x => x.id === d.fid);
     return f ? f.name : dutyInfo(d).t;
   };
@@ -776,9 +778,8 @@
         ${f.kind === 'overall' ? chip('KPI ລວມ', 'ok') : chip(KS[f.kind], 'teal') + chip(f.items.length + ' ຂໍ້', 'grey')}</label>`;
     };
     // ໄຟລ໌ KPI ຂອງແຕ່ລະຄົນ (KPI_<ຊື່>_2026) ຕາມໂຟເດີ: ຕິກ = ເລືອກຄົນນັ້ນ + ໄຟລ໌ KPI ຂອງກຸ່ມ. ຊື່ມາຈາກຂໍ້ມູນພະນັກງານ, ບໍ່ຢູ່ໃນໂຄດ
-    const prows = k => { const yr = ((C.groups[k] || {}).file || '').match(/_\d{4}$/) || [''];
-      return evaluatedPeople.filter(e => e.group === k).map(e => `<label class="check frm" style="padding-left:26px"><input type="checkbox" class="e-pk" value="${esc(e.code)}" data-g="${esc(k)}" ${W.emps.includes(e.code) && W.fids.includes('overall:' + k) ? 'checked' : ''}>
-        <span class="grow">KPI_${esc(e.name)}${yr[0]}</span>${chip('KPI ຂອງຄົນນີ້', 'ok')}</label>`).join(''); };
+    const prows = k => evaluatedPeople.filter(e => e.group === k).map(e => `<label class="check frm" style="padding-left:26px"><input type="checkbox" class="e-pk" value="${esc(e.code)}" data-g="${esc(k)}" ${W.emps.includes(e.code) && W.fids.includes('overall:' + k) ? 'checked' : ''}>
+        <span class="grow">${esc(kpiFile(e))}</span>${chip('KPI ຂອງຄົນນີ້', 'ok')}</label>`).join('');
     const folder = (name, ids) => `<details class="folder${ids.some(i => i.startsWith('overall:') && selG.has(i.slice(8))) ? ' mine' : ''}" open><summary>${ic('file')} <b>${esc(name)}</b>${ids.some(i => i.startsWith('overall:') && selG.has(i.slice(8))) ? ' ' + chip('ກຸ່ມຂອງຄົນທີ່ເລືອກ', 'ok') : ''}${ids.filter(i => W.fids.includes(i)).length ? ' ' + chip('ຕິກ ' + ids.filter(i => W.fids.includes(i)).length, 'teal') : ''}</summary>${ids.map(i => frow(i) + (i.startsWith('overall:') ? prows(i.slice(8)) : '')).join('')}</details>`;
     h += `<div class="card">${step(3, 'ເລືອກຟອມ (ຕິກໄດ້ຫຼາຍອັນ)', W.fids.length, 'fids')}
       <p class="muted small" style="margin:0 0 8px">ຊື່ຟອມ ແລະ ໂຟເດີ ຕາມໄຟລ໌ KPI 2026 ທຸກຢ່າງ. ໄຟລ໌ KPI_..._2026 = ປະເມີນລວມ (ຕັ້ງ KPI + ໃຫ້ຄະແນນລວມ) ຂອງກຸ່ມນັ້ນ. ເລືອກໄດ້ເລີຍ: ຕິກໄຟລ໌ KPI ອັນໃດ ຄົນທີ່ເລືອກຈະໃຊ້ໄຟລ໌ນັ້ນ.</p>
