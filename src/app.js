@@ -775,6 +775,9 @@
     return out;
   }
   // ---------- ມອບໝາຍແບບງ່າຍ: ຜູ້ປະເມີນ → ຜູ້ຖືກປະເມີນ → ຟອມ (ໂຟເດີ KPI 2026) ----------
+  // ແຖບ "ເລືອກແລ້ວ": ຄົນທີ່ຕິກ ຂຶ້ນມາຢູ່ເທິງລາຍຊື່ທັນທີ ບໍ່ຕ້ອງເລື່ອນຫາ; ກົດ × ເພື່ອເອົາອອກ
+  const selBar = (list, w) => (list.length ? '<div class="selbar"><span class="muted small">ເລືອກແລ້ວ ' + list.length + ':</span>'
+    + list.map(c => '<button type="button" class="chip-btn on" data-act="selDrop" data-w="' + w + '" data-c="' + esc(c) + '" aria-label="ເອົາ ' + esc(nm(c)) + ' ອອກ">' + esc(nm(c)) + ' ×</button>').join('') + '</div>' : '');
   function hrEasy() {
     const C = A.B.config;
     const W = A.work && A.work.mode === 'easy' ? A.work : (A.work = { mode: 'easy', emps: [], fids: [], raters: [], q1: '', q3: '', remove: false });
@@ -787,14 +790,14 @@
       <span class="grow">${esc(s.name)} <span class="muted small">${esc(s.dept || '')} · ${esc(s.pos || '')}</span></span>${!G(s.group) ? chip('ບໍ່ຖືກປະເມີນ', 'grey') : cls === 'e-emp' ? chip('ກຸ່ມ ' + G(s.group).name, 'teal') : ''}</label>`;
     // 1) ຜູ້ປະເມີນ
     h += `<div class="card">${step(1, 'ຜູ້ປະເມີນ (ໃຜເປັນຄົນປະເມີນ)', W.raters.length, 'raters')}
-      <input class="in" id="e-q3" placeholder="ຄົ້ນຫາຊື່ / ພະແນກ / ຕຳແໜ່ງ" value="${esc(W.q3)}" style="margin:0 0 8px">
+      ${selBar(W.raters, 'raters')}<input class="in" id="e-q3" placeholder="ຄົ້ນຫາຊື່ / ພະແນກ / ຕຳແໜ່ງ" value="${esc(W.q3)}" style="margin:0 0 8px">
       <div class="asglist">${all.filter(s => match(s, W.q3)).map(s => person('e-rater', W.raters, s)).join('') || '<p class="muted">ບໍ່ພົບ</p>'}</div></div>`;
     // 2) ຜູ້ຖືກປະເມີນ
     const evaluatedPeople = all.filter(s => G(s.group));
     h += `<div class="card">${step(2, 'ຜູ້ຖືກປະເມີນ (ປະເມີນໃຜ)', W.emps.length, 'emps')}
       <div class="chips-row">${Object.entries(C.groups).map(([k, g]) => { const ps = evaluatedPeople.filter(s => s.group === k); const full = ps.length && ps.every(s => W.emps.includes(s.code));
         return ps.length ? `<button class="chip-btn ${full ? 'on' : ''}" data-act="easyGroup" data-g="${k}">${full ? '✓ ' : ''}${esc(g.name)} (${ps.length})</button>` : ''; }).join('')}</div>
-      <input class="in" id="e-q1" placeholder="ຄົ້ນຫາຊື່ / ພະແນກ / ຕຳແໜ່ງ" value="${esc(W.q1)}" style="margin:8px 0">
+      ${selBar(W.emps, 'emps')}<input class="in" id="e-q1" placeholder="ຄົ້ນຫາຊື່ / ພະແນກ / ຕຳແໜ່ງ" value="${esc(W.q1)}" style="margin:8px 0">
       <div class="asglist">${evaluatedPeople.filter(s => match(s, W.q1)).map(s => person('e-emp', W.emps, s)).join('') || '<p class="muted">ບໍ່ພົບ</p>'}</div></div>`;
     // 3) ຟອມ — ຈັດເປັນໂຟເດີ ຄືໃນ KPI 2026
     const KS = { sup: 'ຫົວໜ້າ', peer: 'ເພື່ອນ', team: 'ລູກນ້ອງ' };
@@ -1123,7 +1126,7 @@
           <input type="checkbox" name="perm" value="${k}" ${r.perms.includes(k) || locked ? 'checked' : ''} ${locked ? 'disabled' : ''} style="margin-top:4px">
           <span><b>${t}</b><br><span class="muted small">${d}</span></span></label>`).join('')}
         <div class="sec-h" style="margin-top:16px"><h3 id="rmem-n">ຄົນທີ່ມີບົດບາດນີ້ (${A.rsel.list.length})</h3></div>
-        ${can('staff') ? `<input class="in" id="rq" placeholder="ຄົ້ນຫາຊື່ / ລະຫັດ / ພະແນກ" value="${esc(A.rq || '')}" style="margin-bottom:8px">
+        ${can('staff') ? `<div id="rsel-bar">${selBar(A.rsel.list, 'rsel')}</div><input class="in" id="rq" placeholder="ຄົ້ນຫາຊື່ / ລະຫັດ / ພະແນກ" value="${esc(A.rq || '')}" style="margin-bottom:8px">
         <div style="max-height:320px;overflow-y:auto">${people.map(s => `<label class="check" style="border-bottom:1px solid var(--line)"><input type="checkbox" class="rmem" value="${esc(s.code)}" ${A.rsel.list.includes(s.code) ? 'checked' : ''}>
           <span class="grow">${esc(s.name)} <span class="muted small">${esc(s.code)} · ${esc(s.pos)} · ${esc(s.dept)}</span></span></label>`).join('')}</div>`
         : `<p class="muted small">ການເລືອກຄົນ ຕ້ອງມີສິດ "ຈັດການພະນັກງານ" ນຳ</p>`}
@@ -1254,6 +1257,17 @@
       const out = [['ຝ່າຍ', 'ພະແນກ', 'ຄົນ', 'ປະເມີນຄົບ', 'ສະເລ່ຍ %', 'ລະດັບ'].concat(GR)];
       for (const [d, L] of groupBy(A.B.results, divOf)) { out.push(row(d, '(ທັງຝ່າຍ)', sumOf(L))); for (const [p, M] of groupBy(L, q => q.dept)) out.push(row(d, p, sumOf(M))); }
       dlCsv('ສະຫຼຸບຝ່າຍ_' + A.B.round.name + '.csv', out);
+    },
+    selDrop(el) {
+      const c = el.dataset.c, w = el.dataset.w;
+      if (w === 'rsel') {
+        const l = A.rsel.list; if (l.includes(c)) l.splice(l.indexOf(c), 1);
+        const box = document.querySelector('.rmem[value="' + CSS.escape(c) + '"]'); if (box) box.checked = false;
+        const h3 = $('#rmem-n'); if (h3) h3.textContent = `ຄົນທີ່ມີບົດບາດນີ້ (${l.length})`;
+        $('#rsel-bar').innerHTML = selBar(l, 'rsel');
+        return;
+      }
+      A.work[w] = A.work[w].filter(x => x !== c); render();
     },
     resCsv() {
       const g = c => (G(c) || {}).name || c, f1d = x => (x == null ? '' : (Math.round(x * 10) / 10).toFixed(1));
@@ -1471,6 +1485,7 @@
       const l = A.rsel.list;
       if (t.checked) { if (!l.includes(t.value)) l.push(t.value); } else l.splice(l.indexOf(t.value), 1);
       const h3 = $('#rmem-n'); if (h3) h3.textContent = `ຄົນທີ່ມີບົດບາດນີ້ (${l.length})`;
+      const b = $('#rsel-bar'); if (b) b.innerHTML = selBar(l, 'rsel');   // ບໍ່ render ໃໝ່: ຮັກສາສິດທີ່ຕິກໄວ້ ແລະ ຕຳແໜ່ງເລື່ອນ
     }
     else if (t.id === 'pres-all') $$('.pres-k').forEach(x => { x.checked = t.checked; });
     else if (t.id === 'demo-who') {
