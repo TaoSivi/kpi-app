@@ -2716,6 +2716,9 @@ function makeDemoStore() {
     }
     $('#view').innerHTML = `<div class="wrap">${html}<footer class="foot"><span>ກຸ່ມບໍລິສັດ ລາວໃຕ້</span><img src="${LOGO}" alt="LaoTai Group"></footer></div>`;
     if (location.hash !== lastRoute) { window.scrollTo(0, 0); lastRoute = location.hash; }
+    // ແທັບທີ່ເລືອກ ເລື່ອນມາຢູ່ກາງແຖບ (ຈໍແຄບ): ບໍ່ໃຫ້ຫຼຸດອອກນອກຈໍ ຫຼັງ render ໃໝ່
+    const tb = $('#view .tabs'), on = tb && tb.querySelector('.on');
+    if (on) tb.scrollLeft += on.getBoundingClientRect().left - tb.getBoundingClientRect().left - (tb.clientWidth - on.offsetWidth) / 2;
     if (A.after) A.after();
   }
 
