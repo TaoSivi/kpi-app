@@ -763,6 +763,13 @@
       <div class="asglist">${evaluatedPeople.filter(s => match(s, W.q1)).map(s => person('e-emp', W.emps, s)).join('') || '<p class="muted">ບໍ່ພົບ</p>'}</div></div>`;
     // 3) ຟອມ — ຈັດເປັນໂຟເດີ ຄືໃນ KPI 2026
     const KS = { sup: 'ຫົວໜ້າ', peer: 'ເພື່ອນ', team: 'ລູກນ້ອງ' };
+    // ມອບໝາຍແລ້ວ: ຄົນທີ່ເລືອກມີໄຟລ໌/ຟອມນີ້ແລ້ວ → ສະແດງຕິກ ແລະ ຕິກຊ້ຳບໍ່ໄດ້ (ໂໝດເອົາອອກ ຕິກໄດ້ປົກກະຕິ).
+    // ໄຟລ໌ KPI ຫຼັກ ມີຜູ້ປະເມີນ 1 ຄົນ → ນັບວ່າມີແລ້ວ ບໍ່ວ່າໃຜ; ຟອມອື່ນ → ນັບສະເພາະຜູ້ປະເມີນທີ່ເລືອກ (ຖ້າເລືອກແລ້ວ)
+    const EV = (A.B.hr || {}).evals || [];
+    const has = (emp, id) => EV.filter(p => p.emp === emp && p.fid === id && (id.startsWith('overall:') || !W.raters.length || W.raters.includes(p.by)));
+    const doneN = id => W.remove ? 0 : W.emps.filter(c => has(c, id).length).length;
+    const done = id => W.emps.length > 0 && doneN(id) === W.emps.length;
+    W.fids = W.fids.filter(i => !done(i));
     const folders = foldersOf(C), selG = new Set(W.emps.map(c => (S(c) || {}).group).filter(Boolean));
     // ຍັງບໍ່ມີຜັງອົງກອນ: ເລືອກໄດ້ເລີຍ. ຕິກໄຟລ໌ KPI 1 ອັນ = ທຸກຄົນທີ່ເລືອກໃຊ້ໄຟລ໌ນັ້ນ (ຍ້າຍກຸ່ມຕາມ); ຫຼາຍອັນ = ແຕ່ລະຄົນໃຊ້ໄຟລ໌ຂອງກຸ່ມຕົນເອງ
     const ppl = W.emps.map(S).filter(Boolean), kf = W.fids.filter(i => i.startsWith('overall:')).map(i => i.slice(8));
@@ -774,12 +781,15 @@
     const frow = id => {
       const f = id.startsWith('overall:') ? { name: (C.groups[id.slice(8)] || {}).file || id, kind: 'overall', items: [] } : C.forms.find(x => x.id === id);
       if (!f) return '';
-      return `<label class="check frm"><input type="checkbox" class="e-fid" value="${esc(id)}" ${W.fids.includes(id) ? 'checked' : ''}><span class="grow">${esc(f.name)}</span>
-        ${f.kind === 'overall' ? chip('KPI ລວມ', 'ok') : chip(KS[f.kind], 'teal') + chip(f.items.length + ' ຂໍ້', 'grey')}</label>`;
+      const d = done(id), n = doneN(id);
+      return `<label class="check frm"><input type="checkbox" class="e-fid" value="${esc(id)}" ${W.fids.includes(id) || d ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="grow">${esc(f.name)}</span>
+        ${d ? chip('ມອບໝາຍແລ້ວ', 'ok') : n ? chip(`ມອບໝາຍແລ້ວ ${n}/${W.emps.length} ຄົນ`, 'grey') : ''}${f.kind === 'overall' ? chip('KPI ລວມ', 'ok') : chip(KS[f.kind], 'teal') + chip(f.items.length + ' ຂໍ້', 'grey')}</label>`;
     };
     // ໄຟລ໌ KPI ຂອງແຕ່ລະຄົນ (KPI_<ຊື່>_2026) ຕາມໂຟເດີ: ຕິກ = ເລືອກຄົນນັ້ນ + ໄຟລ໌ KPI ຂອງກຸ່ມ. ຊື່ມາຈາກຂໍ້ມູນພະນັກງານ, ບໍ່ຢູ່ໃນໂຄດ
-    const prows = k => evaluatedPeople.filter(e => e.group === k).map(e => `<label class="check frm" style="padding-left:26px"><input type="checkbox" class="e-pk" value="${esc(e.code)}" data-g="${esc(k)}" ${W.emps.includes(e.code) && W.fids.includes('overall:' + k) ? 'checked' : ''}>
-        <span class="grow">${esc(kpiFile(e))}</span>${chip('KPI ຂອງຄົນນີ້', 'ok')}</label>`).join('');
+    const prows = k => evaluatedPeople.filter(e => e.group === k).map(e => {
+      const by = W.remove ? [] : has(e.code, 'overall:' + k).map(p => nm(p.by));
+      return `<label class="check frm" style="padding-left:26px"><input type="checkbox" class="e-pk" value="${esc(e.code)}" data-g="${esc(k)}" ${by.length || (W.emps.includes(e.code) && W.fids.includes('overall:' + k)) ? 'checked' : ''} ${by.length ? 'disabled' : ''}>
+        <span class="grow">${esc(kpiFile(e))}</span>${by.length ? chip('ມອບໝາຍແລ້ວ · ' + by.join(', '), 'ok') : chip('KPI ຂອງຄົນນີ້', 'ok')}</label>`; }).join('');
     const folder = (name, ids) => `<details class="folder${ids.some(i => i.startsWith('overall:') && selG.has(i.slice(8))) ? ' mine' : ''}" open><summary>${ic('file')} <b>${esc(name)}</b>${ids.some(i => i.startsWith('overall:') && selG.has(i.slice(8))) ? ' ' + chip('ກຸ່ມຂອງຄົນທີ່ເລືອກ', 'ok') : ''}${ids.filter(i => W.fids.includes(i)).length ? ' ' + chip('ຕິກ ' + ids.filter(i => W.fids.includes(i)).length, 'teal') : ''}</summary>${ids.map(i => frow(i) + (i.startsWith('overall:') ? prows(i.slice(8)) : '')).join('')}</details>`;
     h += `<div class="card">${step(3, 'ເລືອກຟອມ (ຕິກໄດ້ຫຼາຍອັນ)', W.fids.length, 'fids')}
       <p class="muted small" style="margin:0 0 8px">ຊື່ຟອມ ແລະ ໂຟເດີ ຕາມໄຟລ໌ KPI 2026 ທຸກຢ່າງ. ໄຟລ໌ KPI_..._2026 = ປະເມີນລວມ (ຕັ້ງ KPI + ໃຫ້ຄະແນນລວມ) ຂອງກຸ່ມນັ້ນ. ເລືອກໄດ້ເລີຍ: ຕິກໄຟລ໌ KPI ອັນໃດ ຄົນທີ່ເລືອກຈະໃຊ້ໄຟລ໌ນັ້ນ.</p>
