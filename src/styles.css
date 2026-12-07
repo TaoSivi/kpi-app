@@ -470,7 +470,7 @@ a.fbtn:hover { border-color: var(--accent); }
 .foot img { height: 56px; width: auto; }
 .side-logo { width: 112px; height: auto; margin-top: 26px; filter: drop-shadow(0 8px 16px rgba(0,0,0,.35)); }
 .side-logo + .side-org { margin-top: 10px; }
-@media (min-width: 1280px) { body.app .foot { display: none; } }
+body.app .foot { display: none; }   /* ໂລໂກ້+ຊື່ບໍລິສັດ ທ້າຍໜ້າ: ສະແດງແຕ່ໜ້າເຂົ້າລະບົບ */
 @media print { .foot { display: none; } }
 /* ບັດຄົນ: ຫົວຂໍ້ອ່ານງ່າຍ, ຕຳແໜ່ງແຖວດຽວ */
 .pc-h .grow { min-width: 0; }
