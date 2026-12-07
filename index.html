@@ -261,6 +261,14 @@ a.card:hover { border-color: var(--line-2); box-shadow: 0 12px 26px -16px rgba(1
   .tbl th, .tbl td { border: 1px solid #555; padding: 4px 6px; }
   .tbl th { background: #eee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+/* ສະຫຼຸບຝ່າຍ: ແຖບລະດັບ A–E */
+.gbar { display: flex; height: 30px; border-radius: 10px; overflow: hidden; background: var(--line); font-size: 13px; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.gbar span { display: grid; place-items: center; color: #fff; min-width: 44px; white-space: nowrap; }
+.gbar .g5 { background: var(--g5); } .gbar .g4 { background: var(--g4); } .gbar .g3 { background: var(--g3); color: #3d2e00; } .gbar .g2 { background: var(--g2); } .gbar .g1 { background: var(--g1); }
+.gbar .none { flex: 1; color: var(--muted); font-weight: 500; }
+.sumtbl td, .sumtbl th { text-align: center; } .sumtbl td:first-child, .sumtbl th:first-child { text-align: left; }
+.div-card .card-h h3 { flex: 1; }
+@media print { .div-card { break-inside: avoid; margin-top: 14px; } .grade { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; text-align: center; margin-top: 28px; }
 .sign div { padding-top: 70px; }
 
@@ -2072,8 +2080,8 @@ function makeDemoStore() {
   // [tab, ຊື່, ສິດທີ່ຕ້ອງມີ]
   // ລຳດັບຕາມຄວາມສຳຄັນ/ຂັ້ນຕອນ: ຄວາມຄືບໜ້າ → ພະນັກງານ → ຟອມ → ມອບໝາຍ → ຮອບປະເມີນ → ຜົນ → ສິດ → ຕັ້ງຄ່າ
   const HR_TABS = [['progress', 'ຄວາມຄືບໜ້າ', 'progress'], ['staff', 'ພະນັກງານ', 'staff'], ['forms', 'ຟອມ', 'config'], ['work', 'ມອບໝາຍ', 'peers'],
-    ['round', 'ຮອບປະເມີນ', 'round'], ['results', 'ຜົນ', 'results'], ['roles', 'ສິດ ແລະ ໜ້າທີ່', 'roles'], ['config', 'ຕັ້ງຄ່າ', 'config']];
-  const TAB_IC = { progress: 'pulse', staff: 'users', roles: 'shield', work: 'target', peers: 'users', results: 'chart', round: 'cal', forms: 'file', config: 'gear' };
+    ['round', 'ຮອບປະເມີນ', 'round'], ['results', 'ຜົນ', 'results'], ['sum', 'ສະຫຼຸບຝ່າຍ', 'results'], ['roles', 'ສິດ ແລະ ໜ້າທີ່', 'roles'], ['config', 'ຕັ້ງຄ່າ', 'config']];
+  const TAB_IC = { progress: 'pulse', staff: 'users', roles: 'shield', work: 'target', peers: 'users', results: 'chart', sum: 'list', round: 'cal', forms: 'file', config: 'gear' };
   const hrTabs = () => HR_TABS.filter(t => can(t[2]));
   function vHr(tab, arg) {
     const tabs = hrTabs();
@@ -2082,8 +2090,8 @@ function makeDemoStore() {
     if (tab === 'peers' || tab === 'peer') { tab = 'work'; arg = undefined; }   // ໜ້າເກົ່າ "ໃຜປະເມີນໃຜ" ຖືກລວມເຂົ້າ "ມອບໝາຍ"
     const cur = { who: 'progress', import: 'staff' }[tab] || tab;
     if (!tabs.some(t => t[0] === cur)) return notFound();
-    let h = `<h1>ຈັດການລະບົບ (HR)</h1><div class="tabs">${tabs.map(([k, t]) => `<a href="#hr/${k}" class="${cur === k ? 'on' : ''}">${ic(TAB_IC[k] || 'list')} ${t}</a>`).join('')}</div>`;
-    const V = { progress: hrProgress, who: hrWho, staff: arg ? hrStaffEdit : hrStaff, import: hrImport, results: hrResults, round: hrRound, work: hrWork, forms: hrForms, config: hrConfig, roles: arg ? hrRoleEdit : hrRoles }[tab];
+    let h = `<h1 class="no-print">ຈັດການລະບົບ (HR)</h1><div class="tabs no-print">${tabs.map(([k, t]) => `<a href="#hr/${k}" class="${cur === k ? 'on' : ''}">${ic(TAB_IC[k] || 'list')} ${t}</a>`).join('')}</div>`;
+    const V = { progress: hrProgress, who: hrWho, staff: arg ? hrStaffEdit : hrStaff, import: hrImport, results: hrResults, sum: hrSum, round: hrRound, work: hrWork, forms: hrForms, config: hrConfig, roles: arg ? hrRoleEdit : hrRoles }[tab];
     return h + (V ? V(arg) : '');
   }
   const evaluated = () => A.B.staff.filter(s => s.active !== false && G(s.group));
@@ -2247,6 +2255,41 @@ function makeDemoStore() {
     h += deptFilter().replace(/<label class="check">.*<\/label>/, '');
     h += `<button class="btn block" data-act="resCsv">${ic('down')} ດາວໂຫຼດ Excel (CSV)</button><div class="card" style="margin-top:12px">${R.map(resRow).join('') || '<p class="muted">ບໍ່ມີ</p>'}</div>`;
     return h;
+  }
+  // ---------- ສະຫຼຸບຕາມຝ່າຍ: ທຸກຝ່າຍໃນໜ້າດຽວ — ຄະແນນສະເລ່ຍ, ລະດັບ A–E, ຄວາມຄົບ, ແຍກພະແນກ ----------
+  const GR = ['A', 'B', 'C', 'D', 'E'];
+  const sumOf = L => { const d = L.filter(r => r.grade); return { n: L.length, done: d.length, avg: d.length ? d.reduce((a, r) => a + r.total, 0) / d.length : null, dist: GR.map(g => d.filter(r => r.grade === g).length) }; };
+  const groupBy = (L, key) => { const o = {}; for (const r of L) { const k = key(r) || 'ບໍ່ລະບຸ'; (o[k] = o[k] || []).push(r); } return Object.entries(o).sort((a, b) => a[0].localeCompare(b[0])); };
+  const divOf = r => (S(r.emp) || {}).div;
+  const avgTxt = x => (x.avg == null ? '—' : f1d(x.avg) + '%');
+  const gbar = dist => (dist.some(Boolean) ? '<div class="gbar" role="img" aria-label="' + GR.map((g, i) => g + ' ' + dist[i] + ' ຄົນ').join(', ') + '">'
+    + GR.map((g, i) => (dist[i] ? '<span class="g' + (5 - i) + '" style="flex:' + dist[i] + '">' + g + ' · ' + dist[i] + '</span>' : '')).join('') + '</div>'
+    : '<div class="gbar"><span class="none">ຍັງບໍ່ມີຜົນທີ່ຄົບ</span></div>');
+  const gsm = x => (x.avg == null ? '<span class="grade sm none">—</span>' : '<span class="grade sm ' + grade(x.avg) + '">' + grade(x.avg) + '</span>');
+  function hrSum() {
+    const r = A.B.round;
+    if (!r) return '<div class="card"><p>ຍັງບໍ່ມີຮອບປະເມີນ</p></div>';
+    const D = groupBy(A.B.results, divOf), all = sumOf(A.B.results);
+    let h = r.status === 'published' ? '' : '<div class="alert info no-print">ສະຫຼຸບນີ້ ຄິດຈາກຟອມທີ່ສົ່ງແລ້ວ — ' + (r.status === 'closed' ? 'ຍັງບໍ່ໄດ້ປະກາດຜົນ' : 'ຍັງບໍ່ແມ່ນຜົນສຸດທ້າຍ') + '.</div>';
+    h += '<div class="row no-print" style="justify-content:flex-end;margin-bottom:10px"><button class="btn" data-act="sumCsv">' + ic('down') + ' ດາວໂຫຼດ CSV</button><button class="btn pri" data-act="print">' + ic('print') + ' ພິມ / PDF</button></div>'
+      + '<h2>ສະຫຼຸບຜົນປະເມີນ ຕາມຝ່າຍ — ' + esc(r.name) + '</h2><p class="muted small">' + esc(A.B.config.orgName || '') + '</p><div class="stats">'
+      + stat('ຝ່າຍ', 'list', D.length, 'ທັງໝົດ', 1)
+      + stat('ພະນັກງານ', 'users', all.n, 'ທີ່ຖືກປະເມີນ', 1)
+      + stat('ປະເມີນຄົບ', 'check', all.done + '<small> / ' + all.n + '</small>', all.n - all.done ? 'ຍັງບໍ່ຄົບ ' + (all.n - all.done) + ' ຄົນ' : 'ຄົບທຸກຄົນ', all.n ? all.done / all.n : 0)
+      + stat('ຄະແນນສະເລ່ຍ', 'chart', avgTxt(all), all.avg == null ? '' : 'ລະດັບ ' + grade(all.avg), all.avg == null ? 0 : all.avg / 100) + '</div>'
+      + '<div class="card"><h3>ລະດັບ A–E ທັງບໍລິສັດ</h3>' + gbar(all.dist) + '</div>';
+    h += '<div class="card"><h3>ປຽບທຽບແຕ່ລະຝ່າຍ</h3><div class="scroll"><table class="tbl sumtbl"><thead><tr><th>ຝ່າຍ</th><th>ຄົນ</th><th>ຄົບ</th><th>ສະເລ່ຍ</th><th>ລະດັບ</th>' + GR.map(g => '<th>' + g + '</th>').join('') + '</tr></thead><tbody>'
+      + D.map(([d, L]) => { const x = sumOf(L); return '<tr><td><b>' + esc(d) + '</b></td><td>' + x.n + '</td><td>' + x.done + '</td><td>' + avgTxt(x) + '</td><td>' + gsm(x) + '</td>' + x.dist.map(n => '<td>' + (n || '') + '</td>').join('') + '</tr>'; }).join('')
+      + '</tbody></table></div></div>';
+    for (const [d, L] of D) {
+      const x = sumOf(L);
+      h += '<div class="card div-card"><div class="card-h">' + gsm(x) + '<h3>' + esc(d) + '</h3>' + chip(x.n + ' ຄົນ', 'teal') + '</div>'
+        + '<p class="small" style="margin:0 0 8px">ຄະແນນສະເລ່ຍ <b>' + avgTxt(x) + '</b> · ປະເມີນຄົບ <b>' + x.done + '/' + x.n + '</b> ຄົນ</p>' + gbar(x.dist)
+        + '<div class="scroll"><table class="tbl" style="margin-top:10px"><thead><tr><th>ພະແນກ</th><th>ຄົນ</th><th>ຄົບ</th><th>ສະເລ່ຍ</th><th>ລະດັບ</th></tr></thead><tbody>'
+        + groupBy(L, q => q.dept).map(([p, M]) => { const y = sumOf(M); return '<tr><td>' + esc(p) + '</td><td>' + y.n + '</td><td>' + y.done + '</td><td>' + avgTxt(y) + '</td><td>' + (y.avg == null ? '—' : grade(y.avg)) + '</td></tr>'; }).join('')
+        + '</tbody></table></div></div>';
+    }
+    return h + '<p class="muted small">ສະເລ່ຍ ແລະ ລະດັບ ນັບສະເພາະຄົນທີ່ປະເມີນຄົບ (ມີລະດັບແລ້ວ). ຝ່າຍ ແລະ ພະແນກ ຕາມຂໍ້ມູນພະນັກງານ (HR › ພະນັກງານ).</p>';
   }
   function hrRound() {
     const r = A.B.round, open = A.B.rounds.find(x => x.status === 'setup' || x.status === 'eval');
@@ -2752,6 +2795,12 @@ function makeDemoStore() {
     async impGo() {
       const r = await call('staffImport', { rows: A.imp.map(x => Object.assign({}, x, { roles: x.roles })) }, { noRender: true });
       if (r.ok) { toast(`ນຳເຂົ້າແລ້ວ ${A.imp.length} ຄົນ`, 'ok'); A.imp = null; go('#hr/staff'); } else render();
+    },
+    sumCsv() {   // ສະຫຼຸບຝ່າຍ: ແຖວຝ່າຍ (ລວມ) ຕາມດ້ວຍແຖວພະແນກ
+      const row = (d, p, x) => [d, p, x.n, x.done, x.avg == null ? '' : f1d(x.avg), x.avg == null ? '' : grade(x.avg)].concat(x.dist);
+      const out = [['ຝ່າຍ', 'ພະແນກ', 'ຄົນ', 'ປະເມີນຄົບ', 'ສະເລ່ຍ %', 'ລະດັບ'].concat(GR)];
+      for (const [d, L] of groupBy(A.B.results, divOf)) { out.push(row(d, '(ທັງຝ່າຍ)', sumOf(L))); for (const [p, M] of groupBy(L, q => q.dept)) out.push(row(d, p, sumOf(M))); }
+      dlCsv('ສະຫຼຸບຝ່າຍ_' + A.B.round.name + '.csv', out);
     },
     resCsv() {
       const g = c => (G(c) || {}).name || c, f1d = x => (x == null ? '' : (Math.round(x * 10) / 10).toFixed(1));

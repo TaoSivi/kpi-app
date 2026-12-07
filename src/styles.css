@@ -253,6 +253,14 @@ a.card:hover { border-color: var(--line-2); box-shadow: 0 12px 26px -16px rgba(1
   .tbl th, .tbl td { border: 1px solid #555; padding: 4px 6px; }
   .tbl th { background: #eee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+/* ສະຫຼຸບຝ່າຍ: ແຖບລະດັບ A–E */
+.gbar { display: flex; height: 30px; border-radius: 10px; overflow: hidden; background: var(--line); font-size: 13px; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.gbar span { display: grid; place-items: center; color: #fff; min-width: 44px; white-space: nowrap; }
+.gbar .g5 { background: var(--g5); } .gbar .g4 { background: var(--g4); } .gbar .g3 { background: var(--g3); color: #3d2e00; } .gbar .g2 { background: var(--g2); } .gbar .g1 { background: var(--g1); }
+.gbar .none { flex: 1; color: var(--muted); font-weight: 500; }
+.sumtbl td, .sumtbl th { text-align: center; } .sumtbl td:first-child, .sumtbl th:first-child { text-align: left; }
+.div-card .card-h h3 { flex: 1; }
+@media print { .div-card { break-inside: avoid; margin-top: 14px; } .grade { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; text-align: center; margin-top: 28px; }
 .sign div { padding-top: 70px; }
 
