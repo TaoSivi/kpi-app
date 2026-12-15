@@ -644,46 +644,28 @@
         return o;
       });
   }
-  // ສະຫຼຸບການມອບໝາຍ (ຢູ່ໃນແຖບ "ມອບໝາຍ")
-  function hrPeople() {
+  // ແຖບຂ້າງ "ໃຜປະເມີນໃຜ" (ໜ້າມອບໝາຍ): ຈັດຕາມຜູ້ປະເມີນ — × ລຶບຟອມ / ລຶບຄົນ, + ເພີ່ມຄົນ/ຟອມ (ໄປມອບໝາຍແບບງ່າຍ ທີ່ເລືອກຜູ້ປະເມີນໄວ້ແລ້ວ)
+  function wPanel() {
     const H = A.B.hr;
     if (!H || !openRound()) return '';
-    const load = {};
-    for (const p of H.evals) if (p.form === 3) load[p.by] = (load[p.by] || 0) + 1;
-    let h = '';
-    h += `<div class="card"><div class="card-h">${ic('list')}<h3>ສະຫຼຸບ: ໃຜປະເມີນໃຜ</h3></div>` + deptFilter().replace(/<label class="check">.*<\/label>/, '')
-      + H.assign.filter(x => !A.hrDept || S(x.emp).dept === A.hrDept).map(x => {
-        const e = S(x.emp), g = G(e.group), who = l => (l.length ? l.map(nm).join(', ') : '');
-        const c = [chip('ປະເມີນລວມ: ' + (who(x.f[1]) || 'ຍັງບໍ່ມີ'), x.f[1].length ? 'teal' : 'warn'), chip('ຫົວໜ້າສາຍງານ: ' + (who(x.f[2]) || 'ຍັງບໍ່ມີ'), x.f[2].length ? 'teal' : 'warn'),
-          chip('ເພື່ອນ: ' + (x.f[3].length ? x.f[3].length + ' ຄົນ' : 'ຍັງບໍ່ມີ'), x.f[3].length ? '' : 'warn')];
-        if (g && g.split.sub > 0) c.push(chip('ລູກນ້ອງ: ' + x.f[4].length + ' ຄົນ', x.f[4].length ? '' : 'warn'));
-        if (x.f[3].some(b => load[b] > 5)) c.push(chip('ມີຄົນປະເມີນຫຼາຍເກີນໄປ', 'warn'));
-        const mine = H.evals.filter(p => p.emp === x.emp);
-        const rows = mine.map(p => `<div class="row" style="justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)">
-            <span class="grow">${esc(nm(p.by))} <span class="muted">→ ${esc(fidName(p.fid))}</span></span>
-            <button class="btn sm bad" data-act="evalDel" data-emp="${esc(p.emp)}" data-by="${esc(p.by)}" data-form="${p.form}" data-fid="${esc(p.fid)}">ລຶບ</button></div>`).join('');
-        return `<div class="list-row" style="cursor:default"><div class="grow"><b>${esc(e.name)}</b> <span class="muted small">${esc(e.dept)} · ${esc(e.pos)}</span>
-          <div class="small" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">${c.join('')}</div>
-          ${mine.length ? `<details class="small" style="margin-top:6px"><summary>ແກ້ / ລຶບ ຜູ້ປະເມີນ (${mine.length})</summary>${rows}</details>` : ''}</div></div>`;
-      }).join('') + `</div>`;
-    return h;
-  }
-  // ມຸມກັບກັນ: ຜູ້ປະເມີນແຕ່ລະຄົນ → ປະເມີນໃຜແດ່ (#hr/work/raters)
-  function hrRaters() {
-    const H = A.B.hr;
-    let h = `<a class="back" href="#hr/work">${ic('back')} ມອບໝາຍ</a><h2>ຜູ້ປະເມີນ: ແຕ່ລະຄົນປະເມີນໃຜ</h2>`;
-    if (!H || !openRound()) return h + '<p class="muted">ຍັງບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່</p>';
-    h += deptFilter().replace(/<label class="check">.*<\/label>/, '');
+    const O = A.wpOpen || (A.wpOpen = new Set()), q = (A.wpq || '').trim().toLowerCase();
     const sent = new Set((H.answers || []).filter(a => a.status === 'sub').map(a => a.emp + '|' + a.by + '|' + a.form));
-    const byR = groupBy(H.evals.filter(p => !A.hrDept || (S(p.by) || {}).dept === A.hrDept), p => p.by).sort((a, b) => b[1].length - a[1].length);
-    h += `<div class="card"><div class="card-h">${ic('users')}<h3>ຜູ້ປະເມີນ (${byR.length} ຄົນ) — ກົດຊື່ ເບິ່ງວ່າປະເມີນໃຜ</h3></div>`
-      + (byR.map(([by, L]) => {
-        const r = S(by) || { name: by }, done = L.filter(p => sent.has(p.emp + '|' + by + '|' + p.form)).length, ppl = new Set(L.map(p => p.emp)).size;
-        return `<details class="list-row" style="display:block;cursor:pointer"><summary><b>${esc(r.name)}</b> <span class="muted small">${esc(r.dept || '')} · ${esc(r.pos || '')}</span>
-            ${chip('ປະເມີນ ' + ppl + ' ຄົນ · ' + L.length + ' ຟອມ', 'teal')} ${chip('ສົ່ງແລ້ວ ' + done + '/' + L.length, done === L.length ? 'ok' : 'grey')}</summary>
-          ${L.map(p => `<div class="small" style="padding:4px 0 4px 12px;border-bottom:1px solid var(--line)">${sent.has(p.emp + '|' + by + '|' + p.form) ? '✅' : '⏳'} ${esc(nm(p.emp))} <span class="muted">→ ${esc(fidName(p.fid))}</span></div>`).join('')}</details>`;
-      }).join('') || '<p class="muted">ຍັງບໍ່ມີການມອບໝາຍ</p>') + `</div>`;
-    return h;
+    const hit = c => { const s = S(c) || { name: c }; return (s.name + ' ' + c + ' ' + (s.dept || '') + ' ' + (s.pos || '')).toLowerCase().includes(q); };
+    const byR = groupBy(H.evals, p => p.by).filter(([by, L]) => !q || hit(by) || L.some(p => hit(p.emp))).sort((a, b) => nm(a[0]).localeCompare(nm(b[0])));
+    const noOv = H.assign.filter(x => !x.f[1].length).map(x => x.emp);
+    const d = (p, by) => `data-emp="${esc(p)}" data-by="${esc(by)}"`;
+    let h = `<div class="card-h">${ic('users')}<h3>ໃຜປະເມີນໃຜ</h3>${chip(byR.length + ' ຜູ້ປະເມີນ', 'teal')}</div>
+      <input class="in" id="wp-q" placeholder="ຄົ້ນຫາ ຜູ້ປະເມີນ / ຜູ້ຖືກປະເມີນ" value="${esc(A.wpq || '')}" style="margin:0 0 8px">`;
+    if (noOv.length) h += `<details class="alert small"><summary>ຍັງບໍ່ມີຜູ້ປະເມີນລວມ: <b>${noOv.length}</b> ຄົນ</summary>${noOv.map(nm).map(esc).join(', ')}</details>`;
+    h += byR.map(([by, L]) => {
+      const r = S(by) || { name: by }, E = groupBy(L, p => p.emp);
+      return `<details class="wp-r" data-by="${esc(by)}" ${q || O.has(by) ? 'open' : ''}><summary><b>${esc(r.name)}</b> <span class="muted small">${esc(r.pos || '')}</span> ${chip(E.length + ' ຄົນ · ' + L.length + ' ຟອມ', 'grey')}</summary>
+        ${E.map(([emp, M]) => `<div class="wp-e"><div class="row" style="gap:6px"><b class="grow">${esc(nm(emp))}</b>
+            <button class="link" data-act="wpAdd" ${d(emp, by)}>+ ຟອມ</button><button class="link wp-del" data-act="evalDelEmp" ${d(emp, by)}>ລຶບຄົນນີ້</button></div>
+          <div class="wp-f">${M.map(p => `<span class="fchip">${sent.has(emp + '|' + by + '|' + p.form) ? '✅ ' : ''}${esc(fidName(p.fid))}<button class="xbtn" data-act="evalDel" ${d(emp, by)} data-form="${p.form}" data-fid="${esc(p.fid)}" aria-label="ລຶບຟອມ ${esc(fidName(p.fid))}">×</button></span>`).join('')}</div></div>`).join('')}
+        <button class="btn sm block" style="margin-top:6px" data-act="wpAdd" data-by="${esc(by)}">+ ເພີ່ມຄົນ / ຟອມ ໃຫ້ ${esc(r.name)}</button></details>`;
+    }).join('') || '<p class="muted">ຍັງບໍ່ມີການມອບໝາຍ</p>';
+    return h + `<a class="btn block" style="margin-top:10px" href="#hr/work/easy">+ ຜູ້ປະເມີນໃໝ່</a>`;
   }
   function hrResults() {
     const R = A.B.results.filter(r => !A.hrDept || r.dept === A.hrDept).slice().sort((a, b) => (b.total == null ? -1 : b.total) - (a.total == null ? -1 : a.total));
@@ -834,22 +816,20 @@
 
   // ---------- ມອບໝາຍ (ລຳດັບ: ແບບງ່າຍ → ຕັ້ງຫົວໜ້າ → ແບ່ງເພື່ອນ → ສະຫຼຸບ) ----------
   function hrWork(mode) {
-    if (mode === 'easy') return hrEasy();
+    const side = h => { const p = wPanel(); return p ? `<div class="wsplit"><div class="wmain">${h}</div><aside class="card wpanel" aria-label="ໃຜປະເມີນໃຜ">${p}</aside></div>` : h; };
+    if (mode === 'easy') return side(hrEasy());
     if (mode === 'head') return hrHead();
     if (mode === 'io') return hrIO();
     if (mode === 'kpi') return hrKpiUp();
-    if (mode === 'raters') return hrRaters();
     if (mode) return notFound();
-    return `<a class="card go" href="#hr/work/kpi"><div class="card-h">${ic('file')}<h3>ອັບໂຫລດ KPI ລາຍຄົນ</h3></div>
+    return side(`<a class="card go" href="#hr/work/kpi"><div class="card-h">${ic('file')}<h3>ອັບໂຫລດ KPI ລາຍຄົນ</h3></div>
         <p class="muted small">ໄຟລ໌ KPI_ຊື່_2026.xlsx → ດ້ານ I ຂອງຄົນນັ້ນ</p></a>
       <a class="card go" href="#hr/work/easy" style="border:2px solid var(--accent)"><div class="card-h">${ic('check')}<h3>ມອບໝາຍແບບງ່າຍ</h3>${chip('ໃຊ້ອັນນີ້ກ່ອນ', 'ok')}</div>
         <p class="muted small">ຜູ້ປະເມີນ → ຜູ້ຖືກປະເມີນ → ຟອມ → ບັນທຶກ</p></a>
-      <a class="card go" href="#hr/work/raters"><div class="card-h">${ic('users')}<h3>ຜູ້ປະເມີນ: ແຕ່ລະຄົນປະເມີນໃຜ</h3></div>
-        <p class="muted small">ລາຍຊື່ຜູ້ປະເມີນທີ່ HR ກຳນົດ → ກົດຊື່ ເບິ່ງຄົນທີ່ລາວປະເມີນ</p></a>
       <a class="card go" href="#hr/work/io"><div class="card-h">${ic('down')}<h3>ນຳເຂົ້າ / ສົ່ງອອກ ດ້ວຍ Excel</h3></div>
         <p class="muted small">ແກ້ຫຼາຍຄົນພ້ອມກັນໃນ Excel</p></a>
       <a class="card go" href="#hr/work/head"><div class="card-h">${ic('shield')}<h3>ຕັ້ງຫົວໜ້າໂດຍກົງ (ໂຄງສ້າງ)</h3></div>
-        <p class="muted small">ກຳນົດຫົວໜ້າສາຍງານຂອງແຕ່ລະຄົນ</p></a>` + hrPeople();
+        <p class="muted small">ກຳນົດຫົວໜ້າສາຍງານຂອງແຕ່ລະຄົນ</p></a>`);
   }
   function hrHead() {
     const W = A.work && A.work.mode === 'head' ? A.work : (A.work = { mode: 'head', who: '', sel: [], q: '' });
@@ -1333,6 +1313,19 @@
       const r = await call('configSave', { config: { forms: C.forms } }, { noRender: true });
       if (r.ok) { toast('ບັນທຶກຟອມແລ້ວ', 'ok'); go('#hr/forms'); } else render();
     },
+    wpAdd(el) {   // + ຈາກແຖບຂ້າງ: ເປີດມອບໝາຍແບບງ່າຍ ເລືອກຜູ້ປະເມີນ (ແລະ ຄົນ) ໄວ້ໃຫ້ → ເຫຼືອແຕ່ຕິກຟອມ
+      const { by, emp } = el.dataset;
+      A.work = { mode: 'easy', emps: emp ? [emp] : [], fids: [], raters: [by], q1: '', q3: '', remove: false };
+      go('#hr/work/easy');
+      setTimeout(() => { const s = document.querySelectorAll('.wmain .snum')[emp ? 2 : 1]; if (s) s.scrollIntoView({ block: 'start' }); }, 60);
+    },
+    async evalDelEmp(el) {   // ລຶບຄົນນີ້ອອກຈາກລາຍການຂອງຜູ້ປະເມີນ (ທຸກຟອມ)
+      const { emp, by } = el.dataset, L = A.B.hr.evals.filter(p => p.emp === emp && p.by === by);
+      const sent = (A.B.hr.answers || []).some(a => a.emp === emp && a.by === by && a.status === 'sub');
+      if (!confirm(`ລຶບ: ${nm(by)} ບໍ່ຕ້ອງປະເມີນ ${nm(emp)} (${L.length} ຟອມ)?` + (sent ? '\n\n⚠️ ສົ່ງຟອມແລ້ວ — ລຶບແລ້ວ ຄະແນນທີ່ສົ່ງມາຈະບໍ່ຖືກນັບ.' : ''))) return;
+      const r = await call('evalAdd', { emps: [emp], fids: [...new Set(L.map(p => (p.form === 1 ? 'overall' : p.fid)))], raters: [by], remove: true });
+      if (r.ok) toast('ລຶບແລ້ວ', 'ok');
+    },
     async evalDel(el) {   // ລຶບ 1 ຄູ່ (ຜູ້ປະເມີນ × ຟອມ) ຂອງຄົນນີ້ — ໃຊ້ evalAdd remove ທີ່ມີຢູ່ແລ້ວ
       const { emp, by, fid } = el.dataset, form = Number(el.dataset.form);
       // shortcut: answers ບໍ່ມີລະຫັດຟອມ → ກວດແຕ່ປະເພດຟອມ, ອາດເຕືອນເກີນ ຖ້າຜູ້ປະເມີນຄົນນີ້ມີຫຼາຍຟອມປະເພດດຽວກັນ
@@ -1452,6 +1445,10 @@
     e.preventDefault();
     ACT[el.dataset.act](el, e);
   });
+  document.addEventListener('toggle', e => {   // ຈື່ວ່າເປີດຜູ້ປະເມີນຄົນໃດໄວ້ ບໍ່ໃຫ້ຫຸບເມື່ອລຶບ/ວາດໃໝ່
+    const d = e.target;
+    if (d.classList && d.classList.contains('wp-r') && !A.wpq) A.wpOpen[d.open ? 'add' : 'delete'](d.dataset.by);
+  }, true);
   document.addEventListener('submit', e => {
     const f = e.target.closest('[data-submit]');
     if (!f) return;
@@ -1465,6 +1462,7 @@
     else if (t.id === 'f-items') { const s = $('#f-wsum'); if (s) s.textContent = wsumOf(parseItems(t.value).map(i => ({ w: i.w }))); }
     else if (t.id === 'pq') { A.pq = t.value; render(); const q = $('#pq'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     else if (t.id === 'rq') { A.rq = t.value; render(); const q = $('#rq'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+    else if (t.id === 'wp-q') { A.wpq = t.value; render(); const q = $('#wp-q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     else if (t.id === 'hr-q') { A.hrQ = t.value; render(); const q = $('#hr-q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
   });
   document.addEventListener('change', e => {
