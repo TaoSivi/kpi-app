@@ -342,11 +342,11 @@ const SC = typeof require !== 'undefined' && typeof module !== 'undefined'
 const TABLES = ['staff', 'rounds', 'kpi', 'peers', 'answers', 'sessions', 'results', 'roles'];
 const ROUND_FLOW = { setup: ['eval'], eval: ['setup', 'closed'], closed: ['eval', 'published'], published: ['closed'] };
 // ສິດທີ່ Admin ກຳນົດໃຫ້ແຕ່ລະບົດບາດໄດ້. ADMIN ມີທຸກສິດ ແລະ ແກ້ໄຂບໍ່ໄດ້.
-const PERMS = ['staff', 'roles', 'round', 'peers', 'config', 'kpiReview', 'kpiFinal', 'progress', 'results'];
+const PERMS = ['staff', 'roles', 'round', 'peers', 'config', 'kpiReview', 'progress', 'results'];
 const DEFAULT_ROLES = [
   { code: 'ADMIN', name: 'ຜູ້ດູແລລະບົບ (Admin)', perms: PERMS.slice() },
-  { code: 'HR', name: 'HR', perms: PERMS.filter(p => p !== 'roles' && p !== 'kpiFinal') },
-  { code: 'PRESIDENT', name: 'ປະທານ', perms: ['kpiFinal'] }
+  { code: 'HR', name: 'HR', perms: PERMS.filter(p => p !== 'roles') },
+  { code: 'PRESIDENT', name: 'ປະທານ', perms: [] }
 ];
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -369,6 +369,8 @@ function run(req, store) {
   const adm = db.roles.find(r => r.code === 'ADMIN');
   if (adm) adm.perms = PERMS.slice(); else db.roles.unshift(clone(DEFAULT_ROLES[0]));
   const X = ctx(db, loadConfig(db.config), store);
+  // ບໍ່ມີຂັ້ນກວດ KPI ແລ້ວ: KPI ທີ່ຄ້າງຢູ່ຂັ້ນກວດເກົ່າ (HR/ຮັບຮູ້/ຜູ້ອະນຸມັດ/ປະທານ) ຖືວ່າອະນຸມັດແລ້ວ
+  for (const k of db.kpi) if (['hr', 'ack', 'appr', 'pres'].includes(k.status)) { k.status = 'ok'; X.ch.add('kpi'); }
   if (req.a === 'login') return login(X, req);
   const fn = ACTIONS[req.a];
   if (!fn) throw E('ບໍ່ຮູ້ຈັກຄຳສັ່ງ');
@@ -402,7 +404,6 @@ function ctx(db, cfg, store) {
     return p;
   };
   X.can = (u, p) => X.perms(u).has(p);
-  X.pres = () => X.active().find(s => X.can(s, 'kpiFinal'));
   X.owner = e => { const r = X.openRound() || db.rounds[db.rounds.length - 1]; return (r && e && evaluators(X, r, e, 1)[0]) || ''; };   // ຜູ້ທີ່ HR ມອບໄຟລ໌ KPI ຂອງຄົນນີ້ໃຫ້
   X.approverOf = e => { if (e.appr) return e.appr; const s = X.by(e.sup); return (s && s.sup) || null; };
   X.openRound = () => db.rounds.find(r => r.status === 'setup' || r.status === 'eval');
@@ -455,12 +456,6 @@ function kpiFor(X, u, emp, wantSup) {
   return { r, e, k: X.kpi(r.id, e.code) };
 }
 function hist(X, k, u, act, msg) { k.hist = (k.hist || []).concat({ at: X.now, by: u.code, act, msg: msg || '' }); X.ch.add('kpi'); }
-function decide(X, u, k, ok, msg, next) {
-  if (!ok && !String(msg || '').trim()) throw E('ກະລຸນາຂຽນເຫດຜົນທີ່ສົ່ງກັບ');
-  k.status = ok ? next : 'draft';
-  hist(X, k, u, ok ? 'ອະນຸມັດ' : 'ສົ່ງກັບ', msg);
-}
-const afterAppr = X => X.pres() ? 'pres' : 'ok';
 
 function kpiSave(X, u, req) {
   const { r, e, k } = kpiFor(X, u, req.emp, true);
@@ -482,34 +477,7 @@ function kpiSubmit(X, u, req) {
   if (!k || k.status !== 'draft') throw E('ບໍ່ມີ KPI ຮ່າງ ໃຫ້ສົ່ງ');
   const need = X.cfg.groups[e.group].w[0], sum = k.items.reduce((s, it) => s + it.w, 0);
   if (Math.abs(sum - need) > 1e-9) throw E(`ນ້ຳໜັກລວມຕ້ອງ = ${need}% (ດຽວນີ້ ${sum}%)`);
-  k.status = 'hr'; hist(X, k, u, 'ສົ່ງໃຫ້ HR ກວດ');
-}
-function kpiAck(X, u, req) {
-  const { e, k } = kpiFor(X, u, u.code, false);
-  if (!k || k.status !== 'ack') throw E('ບໍ່ມີ KPI ລໍຖ້າຮັບຮູ້');
-  if (!req.ok && !String(req.msg || '').trim()) throw E('ກະລຸນາຂຽນເຫດຜົນທີ່ຂໍສົນທະນາ');
-  k.status = req.ok ? (X.approverOf(e) ? 'appr' : afterAppr(X)) : 'draft';
-  hist(X, k, u, req.ok ? 'ຮັບຮູ້' : 'ຂໍສົນທະນາ', req.msg);
-}
-function kpiHr(X, u, req) {
-  X.need(X.can(u, 'kpiReview'));
-  const { k } = kpiFor(X, u, req.emp, false);
-  if (!k || k.status !== 'hr') throw E('KPI ນີ້ບໍ່ໄດ້ລໍຖ້າ HR ກວດ');
-  decide(X, u, k, req.ok, req.msg, 'ack');
-}
-function kpiAppr(X, u, req) {
-  const { e, k } = kpiFor(X, u, req.emp, false);
-  X.need(X.approverOf(e) === u.code);
-  if (!k || k.status !== 'appr') throw E('KPI ນີ້ບໍ່ໄດ້ລໍຖ້າອະນຸມັດ');
-  decide(X, u, k, req.ok, req.msg, afterAppr(X));
-}
-function kpiPres(X, u, req) {
-  X.need(X.can(u, 'kpiFinal'));
-  for (const emp of req.emps || []) {
-    const { k } = kpiFor(X, u, emp, false);
-    if (!k || k.status !== 'pres') throw E('KPI ບາງລາຍການບໍ່ໄດ້ລໍຖ້າປະທານ');
-    decide(X, u, k, req.ok, req.msg, 'ok');
-  }
+  k.status = 'ok'; hist(X, k, u, 'ສົ່ງ (ອະນຸມັດທັນທີ)');
 }
 function kpiUnlock(X, u, req) {
   X.need(X.can(u, 'kpiReview'));
@@ -912,23 +880,14 @@ function pub(s, full) {
 function canSeeKpi(X, u, k) {
   const e = X.by(k.emp);
   if (!e) return false;
-  return X.can(u, 'kpiReview') || X.can(u, 'results') || (k.emp === u.code && !['draft', 'hr'].includes(k.status)) || e.sup === u.code || X.owner(e) === u.code ||
-    (X.approverOf(e) === u.code && ['appr', 'pres', 'ok'].includes(k.status)) ||
-    (X.can(u, 'kpiFinal') && ['pres', 'ok'].includes(k.status));
+  return X.can(u, 'kpiReview') || X.can(u, 'results') || (k.emp === u.code && k.status === 'ok') || e.sup === u.code || X.owner(e) === u.code ||
+    (X.approverOf(e) === u.code && k.status === 'ok');
 }
 function duties(X, u, r) {
   const D = [];
   if (!r || !(r.status === 'setup' || r.status === 'eval')) return D;
   const subs = X.active().filter(X.evaluated).filter(e => X.owner(e) === u.code);
   for (const e of subs) { const k = X.kpi(r.id, e.code); D.push({ kind: 'kpiSet', emp: e.code, status: k ? k.status : 'none', done: !!k && k.status !== 'draft' }); }
-  const own = X.kpi(r.id, u.code);
-  if (own && own.status === 'ack') D.push({ kind: 'kpiAck', emp: u.code, done: false });
-  for (const k of X.db.kpi.filter(k => k.round === r.id)) {
-    const e = X.by(k.emp); if (!X.evaluated(e)) continue;
-    if (k.status === 'hr' && X.can(u, 'kpiReview')) D.push({ kind: 'kpiHr', emp: e.code, done: false });
-    if (k.status === 'appr' && X.approverOf(e) === u.code) D.push({ kind: 'kpiAppr', emp: e.code, done: false });
-    if (k.status === 'pres' && X.can(u, 'kpiFinal')) D.push({ kind: 'kpiPres', emp: e.code, done: false });
-  }
   {   // ຟອມທີ່ຖືກມອບໝາຍ ສະແດງແຕ່ໄລຍະຕັ້ງ KPI (soon = ຍັງສົ່ງບໍ່ໄດ້ ຈົນກວ່າ HR ຈະເປີດຮອບປະເມີນ)
     const mine = (f, emp, fid) => X.db.answers.some(a => a.round === r.id && a.form === f && a.emp === emp && a.by === u.code && a.status === 'sub' && (f === 1 || (a.ans && a.ans.f === fid)));
     for (const e of X.active().filter(X.evaluated)) for (const f of [1, 2, 3, 4]) for (const p of pairsOf(X, r, e, f).filter(p => p.by === u.code)) {
@@ -957,10 +916,9 @@ function boot(X, u, req) {
     kpi: r ? X.db.kpi.filter(k => k.round === r.id && canSeeKpi(X, u, k)) : [],
     duties: duties(X, u, r),
     answersMine: r ? X.db.answers.filter(a => a.round === r.id && a.by === u.code) : [],
-    results, approvers: {}, hr: null,
+    results, hr: null,
     pick: { fid: PICK.fid, max: PICK.max, mine: r ? pickOf(X, r, u).map(p => p.emp) : [] }
   };
-  for (const k of out.kpi) { const e = X.by(k.emp); out.approvers[k.emp] = e ? X.approverOf(e) : null; }
   if (hr && r) {
     out.hr = {
       peers: X.db.peers.filter(p => p.round === r.id && (p.form || 3) === 3),
@@ -988,7 +946,7 @@ function boot(X, u, req) {
 }
 
 const ACTIONS = {
-  boot: () => { }, logout, kpiSave, kpiSubmit, kpiAck, kpiHr, kpiAppr, kpiPres, kpiUnlock,
+  boot: () => { }, logout, kpiSave, kpiSubmit, kpiUnlock,
   answerSubmit, answerReopen, staffSave, staffImport, setPin, roundCreate, roundStatus, workHead, evalAdd, evalImport, pickSet, configSave, roleSave, roleDelete
 };
 

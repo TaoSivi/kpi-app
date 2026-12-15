@@ -29,16 +29,11 @@ const ok = r => { assert.equal(r.ok, true, r.err); return r; };
 const evald = staff.filter(s => C.groups[s.group]);
 const HR = as('H01');
 
-// 1) KPI: each supervisor sets 2 items = group's weight I; full approval chain
+// 1) KPI: each supervisor sets 2 items = group's weight I; sending approves at once
 for (const e of evald) {
   const w = C.groups[e.group].w[0];
   ok(as(e.sup)('kpiSave', { emp: e.code, items: [{ t: 'ຕົວຊີ້ວັດ 1', target: 'x', w: w - 5 }, { t: 'ຕົວຊີ້ວັດ 2', target: '', w: 5 }] }));
   ok(as(e.sup)('kpiSubmit', { emp: e.code }));
-  ok(HR('kpiHr', { emp: e.code, ok: true }));
-  ok(as(e.code)('kpiAck', { ok: true }));
-  let st = store.raw().kpi.find(k => k.emp === e.code).status;
-  if (st === 'appr') { const who = Object.keys(tok).find(c => ok(as(c)('boot')).boot.duties.some(d => d.kind === 'kpiAppr' && d.emp === e.code)); assert.ok(who, 'no approver for ' + e.code); ok(as(who)('kpiAppr', { emp: e.code, ok: true })); }
-  ok(as('P01')('kpiPres', { emps: [e.code], ok: true }));
   assert.equal(store.raw().kpi.find(k => k.emp === e.code).status, 'ok', 'KPI not approved ' + e.code);
 }
 // 2) open the round (peers were picked by HR above; nothing is split automatically)

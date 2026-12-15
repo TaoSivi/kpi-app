@@ -159,12 +159,6 @@ a.srow:hover .t { color: var(--pri); }
 .srow .t { font-weight: 700; color: var(--head); line-height: 1.4; }
 details > summary.pill-sum { display: flex; justify-content: center; align-items: center; min-height: 46px; margin: 14px auto 4px; max-width: 300px; padding: 0 22px; background: var(--pri); color: #fff; border-radius: 99px; font-weight: 600; list-style: none; cursor: pointer; box-shadow: 0 12px 20px -10px rgba(11,79,73,.55); }
 details > summary.pill-sum::-webkit-details-marker { display: none; }
-/* chevron step bar (like the reference's activity bars) */
-.chev { display: flex; flex-wrap: wrap; gap: 6px 0; margin: 4px 0 12px; }
-.chev span { padding: 5px 16px 5px 22px; font-size: 13.5px; background: #edf3f0; color: var(--muted); margin-right: -6px; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%, 10px 50%); }
-.chev span:first-child { padding-left: 14px; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%); border-radius: 8px 0 0 8px; }
-.chev span.done { background: var(--lime); color: #0b3d38; }
-.chev span.cur { background: var(--teal); color: #fff; font-weight: 600; }
 
 /* duty cards (kept for other screens) */
 .duty { display: flex; gap: 12px; align-items: center; }

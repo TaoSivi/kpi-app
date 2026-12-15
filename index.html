@@ -167,12 +167,6 @@ a.srow:hover .t { color: var(--pri); }
 .srow .t { font-weight: 700; color: var(--head); line-height: 1.4; }
 details > summary.pill-sum { display: flex; justify-content: center; align-items: center; min-height: 46px; margin: 14px auto 4px; max-width: 300px; padding: 0 22px; background: var(--pri); color: #fff; border-radius: 99px; font-weight: 600; list-style: none; cursor: pointer; box-shadow: 0 12px 20px -10px rgba(11,79,73,.55); }
 details > summary.pill-sum::-webkit-details-marker { display: none; }
-/* chevron step bar (like the reference's activity bars) */
-.chev { display: flex; flex-wrap: wrap; gap: 6px 0; margin: 4px 0 12px; }
-.chev span { padding: 5px 16px 5px 22px; font-size: 13.5px; background: #edf3f0; color: var(--muted); margin-right: -6px; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%, 10px 50%); }
-.chev span:first-child { padding-left: 14px; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%); border-radius: 8px 0 0 8px; }
-.chev span.done { background: var(--lime); color: #0b3d38; }
-.chev span.cur { background: var(--teal); color: #fff; font-weight: 600; }
 
 /* duty cards (kept for other screens) */
 .duty { display: flex; gap: 12px; align-items: center; }
@@ -920,11 +914,11 @@ const SC = typeof require !== 'undefined' && typeof module !== 'undefined'
 const TABLES = ['staff', 'rounds', 'kpi', 'peers', 'answers', 'sessions', 'results', 'roles'];
 const ROUND_FLOW = { setup: ['eval'], eval: ['setup', 'closed'], closed: ['eval', 'published'], published: ['closed'] };
 // ສິດທີ່ Admin ກຳນົດໃຫ້ແຕ່ລະບົດບາດໄດ້. ADMIN ມີທຸກສິດ ແລະ ແກ້ໄຂບໍ່ໄດ້.
-const PERMS = ['staff', 'roles', 'round', 'peers', 'config', 'kpiReview', 'kpiFinal', 'progress', 'results'];
+const PERMS = ['staff', 'roles', 'round', 'peers', 'config', 'kpiReview', 'progress', 'results'];
 const DEFAULT_ROLES = [
   { code: 'ADMIN', name: 'ຜູ້ດູແລລະບົບ (Admin)', perms: PERMS.slice() },
-  { code: 'HR', name: 'HR', perms: PERMS.filter(p => p !== 'roles' && p !== 'kpiFinal') },
-  { code: 'PRESIDENT', name: 'ປະທານ', perms: ['kpiFinal'] }
+  { code: 'HR', name: 'HR', perms: PERMS.filter(p => p !== 'roles') },
+  { code: 'PRESIDENT', name: 'ປະທານ', perms: [] }
 ];
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -947,6 +941,8 @@ function run(req, store) {
   const adm = db.roles.find(r => r.code === 'ADMIN');
   if (adm) adm.perms = PERMS.slice(); else db.roles.unshift(clone(DEFAULT_ROLES[0]));
   const X = ctx(db, loadConfig(db.config), store);
+  // ບໍ່ມີຂັ້ນກວດ KPI ແລ້ວ: KPI ທີ່ຄ້າງຢູ່ຂັ້ນກວດເກົ່າ (HR/ຮັບຮູ້/ຜູ້ອະນຸມັດ/ປະທານ) ຖືວ່າອະນຸມັດແລ້ວ
+  for (const k of db.kpi) if (['hr', 'ack', 'appr', 'pres'].includes(k.status)) { k.status = 'ok'; X.ch.add('kpi'); }
   if (req.a === 'login') return login(X, req);
   const fn = ACTIONS[req.a];
   if (!fn) throw E('ບໍ່ຮູ້ຈັກຄຳສັ່ງ');
@@ -980,7 +976,6 @@ function ctx(db, cfg, store) {
     return p;
   };
   X.can = (u, p) => X.perms(u).has(p);
-  X.pres = () => X.active().find(s => X.can(s, 'kpiFinal'));
   X.owner = e => { const r = X.openRound() || db.rounds[db.rounds.length - 1]; return (r && e && evaluators(X, r, e, 1)[0]) || ''; };   // ຜູ້ທີ່ HR ມອບໄຟລ໌ KPI ຂອງຄົນນີ້ໃຫ້
   X.approverOf = e => { if (e.appr) return e.appr; const s = X.by(e.sup); return (s && s.sup) || null; };
   X.openRound = () => db.rounds.find(r => r.status === 'setup' || r.status === 'eval');
@@ -1033,12 +1028,6 @@ function kpiFor(X, u, emp, wantSup) {
   return { r, e, k: X.kpi(r.id, e.code) };
 }
 function hist(X, k, u, act, msg) { k.hist = (k.hist || []).concat({ at: X.now, by: u.code, act, msg: msg || '' }); X.ch.add('kpi'); }
-function decide(X, u, k, ok, msg, next) {
-  if (!ok && !String(msg || '').trim()) throw E('ກະລຸນາຂຽນເຫດຜົນທີ່ສົ່ງກັບ');
-  k.status = ok ? next : 'draft';
-  hist(X, k, u, ok ? 'ອະນຸມັດ' : 'ສົ່ງກັບ', msg);
-}
-const afterAppr = X => X.pres() ? 'pres' : 'ok';
 
 function kpiSave(X, u, req) {
   const { r, e, k } = kpiFor(X, u, req.emp, true);
@@ -1060,34 +1049,7 @@ function kpiSubmit(X, u, req) {
   if (!k || k.status !== 'draft') throw E('ບໍ່ມີ KPI ຮ່າງ ໃຫ້ສົ່ງ');
   const need = X.cfg.groups[e.group].w[0], sum = k.items.reduce((s, it) => s + it.w, 0);
   if (Math.abs(sum - need) > 1e-9) throw E(`ນ້ຳໜັກລວມຕ້ອງ = ${need}% (ດຽວນີ້ ${sum}%)`);
-  k.status = 'hr'; hist(X, k, u, 'ສົ່ງໃຫ້ HR ກວດ');
-}
-function kpiAck(X, u, req) {
-  const { e, k } = kpiFor(X, u, u.code, false);
-  if (!k || k.status !== 'ack') throw E('ບໍ່ມີ KPI ລໍຖ້າຮັບຮູ້');
-  if (!req.ok && !String(req.msg || '').trim()) throw E('ກະລຸນາຂຽນເຫດຜົນທີ່ຂໍສົນທະນາ');
-  k.status = req.ok ? (X.approverOf(e) ? 'appr' : afterAppr(X)) : 'draft';
-  hist(X, k, u, req.ok ? 'ຮັບຮູ້' : 'ຂໍສົນທະນາ', req.msg);
-}
-function kpiHr(X, u, req) {
-  X.need(X.can(u, 'kpiReview'));
-  const { k } = kpiFor(X, u, req.emp, false);
-  if (!k || k.status !== 'hr') throw E('KPI ນີ້ບໍ່ໄດ້ລໍຖ້າ HR ກວດ');
-  decide(X, u, k, req.ok, req.msg, 'ack');
-}
-function kpiAppr(X, u, req) {
-  const { e, k } = kpiFor(X, u, req.emp, false);
-  X.need(X.approverOf(e) === u.code);
-  if (!k || k.status !== 'appr') throw E('KPI ນີ້ບໍ່ໄດ້ລໍຖ້າອະນຸມັດ');
-  decide(X, u, k, req.ok, req.msg, afterAppr(X));
-}
-function kpiPres(X, u, req) {
-  X.need(X.can(u, 'kpiFinal'));
-  for (const emp of req.emps || []) {
-    const { k } = kpiFor(X, u, emp, false);
-    if (!k || k.status !== 'pres') throw E('KPI ບາງລາຍການບໍ່ໄດ້ລໍຖ້າປະທານ');
-    decide(X, u, k, req.ok, req.msg, 'ok');
-  }
+  k.status = 'ok'; hist(X, k, u, 'ສົ່ງ (ອະນຸມັດທັນທີ)');
 }
 function kpiUnlock(X, u, req) {
   X.need(X.can(u, 'kpiReview'));
@@ -1490,23 +1452,14 @@ function pub(s, full) {
 function canSeeKpi(X, u, k) {
   const e = X.by(k.emp);
   if (!e) return false;
-  return X.can(u, 'kpiReview') || X.can(u, 'results') || (k.emp === u.code && !['draft', 'hr'].includes(k.status)) || e.sup === u.code || X.owner(e) === u.code ||
-    (X.approverOf(e) === u.code && ['appr', 'pres', 'ok'].includes(k.status)) ||
-    (X.can(u, 'kpiFinal') && ['pres', 'ok'].includes(k.status));
+  return X.can(u, 'kpiReview') || X.can(u, 'results') || (k.emp === u.code && k.status === 'ok') || e.sup === u.code || X.owner(e) === u.code ||
+    (X.approverOf(e) === u.code && k.status === 'ok');
 }
 function duties(X, u, r) {
   const D = [];
   if (!r || !(r.status === 'setup' || r.status === 'eval')) return D;
   const subs = X.active().filter(X.evaluated).filter(e => X.owner(e) === u.code);
   for (const e of subs) { const k = X.kpi(r.id, e.code); D.push({ kind: 'kpiSet', emp: e.code, status: k ? k.status : 'none', done: !!k && k.status !== 'draft' }); }
-  const own = X.kpi(r.id, u.code);
-  if (own && own.status === 'ack') D.push({ kind: 'kpiAck', emp: u.code, done: false });
-  for (const k of X.db.kpi.filter(k => k.round === r.id)) {
-    const e = X.by(k.emp); if (!X.evaluated(e)) continue;
-    if (k.status === 'hr' && X.can(u, 'kpiReview')) D.push({ kind: 'kpiHr', emp: e.code, done: false });
-    if (k.status === 'appr' && X.approverOf(e) === u.code) D.push({ kind: 'kpiAppr', emp: e.code, done: false });
-    if (k.status === 'pres' && X.can(u, 'kpiFinal')) D.push({ kind: 'kpiPres', emp: e.code, done: false });
-  }
   {   // ຟອມທີ່ຖືກມອບໝາຍ ສະແດງແຕ່ໄລຍະຕັ້ງ KPI (soon = ຍັງສົ່ງບໍ່ໄດ້ ຈົນກວ່າ HR ຈະເປີດຮອບປະເມີນ)
     const mine = (f, emp, fid) => X.db.answers.some(a => a.round === r.id && a.form === f && a.emp === emp && a.by === u.code && a.status === 'sub' && (f === 1 || (a.ans && a.ans.f === fid)));
     for (const e of X.active().filter(X.evaluated)) for (const f of [1, 2, 3, 4]) for (const p of pairsOf(X, r, e, f).filter(p => p.by === u.code)) {
@@ -1535,10 +1488,9 @@ function boot(X, u, req) {
     kpi: r ? X.db.kpi.filter(k => k.round === r.id && canSeeKpi(X, u, k)) : [],
     duties: duties(X, u, r),
     answersMine: r ? X.db.answers.filter(a => a.round === r.id && a.by === u.code) : [],
-    results, approvers: {}, hr: null,
+    results, hr: null,
     pick: { fid: PICK.fid, max: PICK.max, mine: r ? pickOf(X, r, u).map(p => p.emp) : [] }
   };
-  for (const k of out.kpi) { const e = X.by(k.emp); out.approvers[k.emp] = e ? X.approverOf(e) : null; }
   if (hr && r) {
     out.hr = {
       peers: X.db.peers.filter(p => p.round === r.id && (p.form || 3) === 3),
@@ -1566,7 +1518,7 @@ function boot(X, u, req) {
 }
 
 const ACTIONS = {
-  boot: () => { }, logout, kpiSave, kpiSubmit, kpiAck, kpiHr, kpiAppr, kpiPres, kpiUnlock,
+  boot: () => { }, logout, kpiSave, kpiSubmit, kpiUnlock,
   answerSubmit, answerReopen, staffSave, staffImport, setPin, roundCreate, roundStatus, workHead, evalAdd, evalImport, pickSet, configSave, roleSave, roleDelete
 };
 
@@ -1608,10 +1560,8 @@ function makeDemoStore() {
   const tokKey = () => 'kpi_token_' + A.mode;
 
   const KPI_ST = {
-    none: ['ຍັງບໍ່ໄດ້ຕັ້ງ', 'grey'], draft: ['ຮ່າງ', 'grey'], ack: ['ລໍຖ້າພະນັກງານຮັບຮູ້', 'warn'], hr: ['ລໍຖ້າ HR ກວດ', 'warn'],
-    appr: ['ລໍຖ້າຜູ້ອະນຸມັດ', 'warn'], pres: ['ລໍຖ້າປະທານ', 'warn'], ok: ['ອະນຸມັດແລ້ວ', 'ok']
+    none: ['ຍັງບໍ່ໄດ້ຕັ້ງ', 'grey'], draft: ['ຮ່າງ', 'grey'], ok: ['ອະນຸມັດແລ້ວ', 'ok']
   };
-  const KPI_STEPS = [['draft', 'ຫົວໜ້າຕັ້ງ'], ['hr', 'HR ກວດ'], ['ack', 'ພະນັກງານຮັບຮູ້'], ['appr', 'ຜູ້ອະນຸມັດ'], ['pres', 'ປະທານ'], ['ok', 'ອະນຸມັດແລ້ວ']];
   const ROUND_ST = { setup: 'ໄລຍະຕັ້ງ KPI', eval: 'ໄລຍະປະເມີນ', closed: 'ປິດຮອບແລ້ວ', published: 'ປະກາດຜົນແລ້ວ' };
   const FORM_NAME = { 1: 'ປະເມີນລວມ', 2: 'ປະເມີນດ້ານ II', 3: 'ເພື່ອນປະເມີນ', 4: 'ລູກນ້ອງປະເມີນຫົວໜ້າ' };
   const ROLE_T = { ADMIN: 'Admin', HR: 'HR', PRESIDENT: 'ປະທານ' };
@@ -1621,8 +1571,7 @@ function makeDemoStore() {
     round: ['ຈັດການຮອບປະເມີນ', 'ສ້າງຮອບ, ເປີດປະເມີນ, ປິດຮອບ, ປະກາດຜົນ'],
     peers: ['ກຳນົດໃຜປະເມີນໃຜ', 'ເລືອກວ່າໃຜຈະໃຫ້ຄະແນນແຕ່ລະຟອມ: ຫົວໜ້າ, ເພື່ອນ, ລູກນ້ອງ'],
     config: ['ຕັ້ງຄ່ານ້ຳໜັກ ແລະ ຟອມ', 'ແກ້ນ້ຳໜັກ 4 ດ້ານ, ເພີ່ມ/ລຶບຟອມ, ເລືອກຟອມຂອງແຕ່ລະກຸ່ມ'],
-    kpiReview: ['ກວດ KPI (ຂັ້ນ HR)', 'ຜ່ານ ຫຼື ສົ່ງກັບ KPI, ປົດລັອກ KPI'],
-    kpiFinal: ['ອະນຸມັດ KPI ສຸດທ້າຍ', 'ຂັ້ນປະທານ — ອະນຸມັດທັງໝົດໄດ້ດ້ວຍປຸ່ມດຽວ'],
+    kpiReview: ['ເບິ່ງ ແລະ ປົດລັອກ KPI', 'ເບິ່ງ KPI ທຸກຄົນ, ປົດລັອກໃຫ້ຫົວໜ້າແກ້'],
     progress: ['ເບິ່ງຄວາມຄືບໜ້າ', 'ເຫັນວ່າໃຜກອກຟອມໃດແລ້ວ, ເປີດຟອມຄືນໃຫ້ແກ້'],
     results: ['ເບິ່ງຜົນທຸກຄົນ', 'ເບິ່ງຄະແນນ ແລະ ດາວໂຫຼດຜົນຂອງທຸກຄົນ']
   };
@@ -1737,7 +1686,7 @@ function makeDemoStore() {
     const [cur] = (location.hash.slice(1) || 'home').split('/');
     const tabs = [['home', 'list', 'ວຽກຂອງຂ້ອຍ'], ['res', 'chart', 'ຜົນປະເມີນ']].concat(hrTabs().length ? [['hr', 'gear', 'ຈັດການ']] : []);
     nav.innerHTML = `<a class="brand side-only" href="#home" aria-label="ປະເມີນ KPI" title="ປະເມີນ KPI"><span class="mark">${ic('target')}</span></a>` +
-      tabs.map(([h, i, t]) => `<a href="#${h}" class="${cur === h || (h === 'home' && ['kpi', 'form', 'pres', 'pick'].includes(cur)) ? 'on' : ''}" ${cur === h ? 'aria-current="page"' : ''}>${ic(i)}<span>${t}</span></a>`).join('');
+      tabs.map(([h, i, t]) => `<a href="#${h}" class="${cur === h || (h === 'home' && ['kpi', 'form', 'pick'].includes(cur)) ? 'on' : ''}" ${cur === h ? 'aria-current="page"' : ''}>${ic(i)}<span>${t}</span></a>`).join('');
     side.innerHTML = sideHtml(B);
     bar.hidden = A.mode !== 'demo';
     if (A.mode === 'demo') {
@@ -1779,9 +1728,6 @@ function makeDemoStore() {
     const e = S(d.emp) || { name: d.emp, pos: '' }, g = G(e.group), who = `${esc(e.name)}${e.pos ? ' · ' + esc(e.pos) : ''}`;
     switch (d.kind) {
       case 'kpiSet': return { b: 'KPI', t: 'ຕັ້ງ KPI ໃຫ້ລູກນ້ອງ', sub: who, href: '#kpi/' + d.emp, chip: kchip(d.status) };
-      case 'kpiAck': return { b: 'KPI', t: 'ກວດ ແລະ ຮັບຮູ້ KPI ຂອງທ່ານ', sub: 'ຫົວໜ້າສົ່ງ KPI ມາໃຫ້ທ່ານແລ້ວ', href: '#kpi/' + d.emp };
-      case 'kpiHr': return { b: 'KPI', t: 'HR ກວດ KPI', sub: who, href: '#kpi/' + d.emp };
-      case 'kpiAppr': return { b: 'KPI', t: 'ອະນຸມັດ KPI', sub: who, href: '#kpi/' + d.emp };
       case 'f1': return { t: 'ປະເມີນລວມ', sub: who, href: '#form/1/' + d.emp, blocked: d.blocked };
       case 'f2': return { t: f2Title(g), sub: who, href: '#form/2/' + d.emp + '/' + d.fid };
       case 'f3': return { t: 'ປະເມີນເພື່ອນຮ່ວມງານ', sub: who, href: '#form/3/' + d.emp + '/' + d.fid };
@@ -1789,13 +1735,13 @@ function makeDemoStore() {
     }
     return { b: '?', t: d.kind, sub: who, href: '#home' };
   }
-  const KIND_IC = { kpiSet: 'file', kpiAck: 'file', kpiHr: 'shield', kpiAppr: 'shield', kpiPres: 'shield', f1: 'target', f2: 'pulse', f3: 'users', f4: 'users' };
+  const KIND_IC = { kpiSet: 'file', f1: 'target', f2: 'pulse', f3: 'users', f4: 'users' };
   function dutyRow(d) {
     const x = dutyInfo(d), icn = ic(KIND_IC[d.kind] || 'list');
     if (d.soon) return `<div class="srow"><span class="sico">${icn}</span><div class="grow"><div class="t">${x.t}</div><div class="muted small">${x.sub}</div>
       <div class="muted small">ລໍຖ້າ HR ເປີດຮອບປະເມີນ ຈຶ່ງກອກໄດ້</div></div>${chip('ຍັງບໍ່ເປີດ', 'grey')}</div>`;
     if (x.blocked) return `<div class="srow"><span class="sico">${icn}</span><div class="grow"><div class="t">${x.t}</div><div class="muted small">${x.sub}</div>
-      <div class="muted small">ລໍຖ້າ KPI ຂອງຄົນນີ້ອະນຸມັດກ່ອນ</div></div>${chip('ຍັງເຮັດບໍ່ໄດ້', 'grey')}</div>`;
+      <div class="muted small">ລໍຫົວໜ້າສົ່ງ KPI ຂອງຄົນນີ້ກ່ອນ</div></div>${chip('ຍັງເຮັດບໍ່ໄດ້', 'grey')}</div>`;
     return `<a class="srow${d.done ? ' done' : ''}" href="${x.href}"><span class="sico">${d.done ? ic('check') : icn}</span><div class="grow"><div class="t">${x.t}</div>
       <div class="muted small">${x.sub}</div></div>${d.done ? chip('ເຮັດແລ້ວ', 'ok') : (x.chip || `<span class="pill-btn">ເຮັດເລີຍ ${ic('go')}</span>`)}</a>`;
   }
@@ -1811,7 +1757,7 @@ function makeDemoStore() {
   function formBtn(d) {
     const x = dutyInfo(d), t = `<span class="grow">${esc(dutyForm(d))}</span>`;
     if (d.soon) return `<div class="fbtn off">${t}${chip('ຍັງບໍ່ເປີດ', 'grey')}</div>`;
-    if (x.blocked) return `<div class="fbtn off">${t}${chip('ລໍ KPI ອະນຸມັດ', 'grey')}</div>`;
+    if (x.blocked) return `<div class="fbtn off">${t}${chip('ລໍສົ່ງ KPI', 'grey')}</div>`;
     return `<a class="fbtn${d.done ? ' done' : ''}" href="${x.href}">${t}${d.done ? chip('✓ ສົ່ງແລ້ວ', 'ok') : `<span class="pill-btn">ກອກ ${ic('go')}</span>`}</a>`;
   }
   // ໜ້າຫຼັກສະແດງແຕ່ຊື່; ກົດເຂົ້າໄປ (#p/ລະຫັດ) ຈຶ່ງເຫັນວຽກທີ່ຕ້ອງເຮັດ
@@ -1848,7 +1794,7 @@ function makeDemoStore() {
     const B = A.B, r = B.round;
     if (!r) return `<div class="card"><h2>ຍັງບໍ່ມີຮອບປະເມີນ</h2><p>${can('round') ? '<a href="#hr/round">ສ້າງຮອບປະເມີນ</a>' : 'ລໍຖ້າ HR ເປີດຮອບປະເມີນ'}</p></div>`;
     const ev = B.duties.filter(d => FORM_K.includes(d.kind)).sort((x, y) => x.kind.localeCompare(y.kind));
-    const kpiT = B.duties.filter(d => !PERSON_K.includes(d.kind) && d.kind !== 'kpiPres' && !d.done), pres = B.duties.filter(d => d.kind === 'kpiPres');
+    const kpiT = B.duties.filter(d => !PERSON_K.includes(d.kind) && !d.done);
     const fin = emp => personDuties(emp).every(d => d.done);
     const people = [...new Set(B.duties.filter(d => PERSON_K.includes(d.kind)).map(d => d.emp))]
       .sort((x, y) => (fin(x) - fin(y)) || nm(x).localeCompare(nm(y)));
@@ -1862,10 +1808,8 @@ function makeDemoStore() {
     if (ev.length || openRound()) h += `<div class="hero${all || !ev.length ? ' done' : ''}"><div class="hero-ic">${ic(all ? 'check' : 'users')}</div><div class="grow">
       <div class="hero-t">${all ? 'ປະເມີນຄົບແລ້ວ ຂອບໃຈ!' : ev.length ? `ທ່ານຕ້ອງປະເມີນ ${people.length} ຄົນ` : 'ບໍ່ມີຄົນຕ້ອງປະເມີນ'}</div><div class="hero-s">${sub}</div>
       ${ev.length ? `<div class="hbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>` : ''}</div></div>`;
-    // ວຽກ KPI (ຫົວໜ້າ / HR / ຜູ້ອະນຸມັດ)
-    if (kpiT.length || pres.length) h += `<div class="card"><div class="card-h">${ic('file')}<h3>ວຽກ KPI</h3>${chip(kpiT.length + pres.length + ' ລາຍການ', 'teal')}</div>
-      ${pres.length ? `<a class="srow" href="#pres"><span class="sico">${ic('shield')}</span><div class="grow"><div class="t">ອະນຸມັດ KPI ສຸດທ້າຍ</div>
-      <div class="muted small">${pres.length} ຄົນ ລໍຖ້າປະທານອະນຸມັດ</div></div><span class="pill-btn">ເປີດເບິ່ງ ${ic('go')}</span></a>` : ''}${kpiT.map(dutyRow).join('')}</div>`;
+    // ວຽກ KPI (ຫົວໜ້າຕັ້ງ KPI ໃຫ້ລູກນ້ອງ)
+    if (kpiT.length) h += `<div class="card"><div class="card-h">${ic('file')}<h3>ວຽກ KPI</h3>${chip(kpiT.length + ' ລາຍການ', 'teal')}</div>${kpiT.map(dutyRow).join('')}</div>`;
     h += pickCard();
     // ຄົນທີ່ຂ້ອຍຕ້ອງປະເມີນ
     if (people.length) h += `<h2 class="sec-t">ຄົນທີ່ຂ້ອຍຕ້ອງປະເມີນ</h2><div class="pc-grid">${people.map(personCard).join('')}</div>`;
@@ -1899,10 +1843,6 @@ function makeDemoStore() {
   }
 
   // ---------- KPI ----------
-  function steps(st) {
-    const i = KPI_STEPS.findIndex(s => s[0] === (st === 'none' ? 'draft' : st));
-    return `<div class="chev" role="list" aria-label="ຂັ້ນຕອນ KPI">${KPI_STEPS.map((s, j) => `<span role="listitem" class="${j < i || st === 'ok' ? 'done' : j === i ? 'cur' : ''}" ${j === i ? 'aria-current="step"' : ''}>${s[1]}</span>`).join('')}</div>`;
-  }
   function kpiTable(items, f1i) {
     return `<div class="scroll"><table class="tbl"><thead><tr><th>ຕົວຊີ້ວັດ</th><th>ເປົ້າໝາຍ</th><th class="n">ນ້ຳໜັກ</th>${f1i ? '<th class="n">ບັນລຸ</th>' : ''}</tr></thead><tbody>
       ${items.map((it, i) => `<tr><td>${esc(it.t)}</td><td>${esc(it.target)}</td><td class="n">${it.w}%</td>${f1i ? `<td class="n">${f1i[i]}%</td>` : ''}</tr>`).join('')}
@@ -1914,10 +1854,7 @@ function makeDemoStore() {
     const g = G(e.group), k = kpiOf(emp), st = k ? k.status : 'none', m = me();
     const canEdit = ownerOf(e) === m.code && openRound() && (st === 'none' || st === 'draft');
     let h = `<a class="back" href="${backTo(emp)}">${ic('back')} ກັບຄືນ</a><h1>KPI ດ້ານ I — ${esc(e.name)}</h1>
-      <p class="muted">${esc(e.pos)} · ${esc(e.dept)} · ກຸ່ມ ${esc(g ? g.name : '-')} · ນ້ຳໜັກດ້ານ I = ${g ? g.w[0] : '?'}%</p>${steps(st)}`;
-    const last = k && (k.hist || []).slice(-1)[0];
-    if (st === 'draft' && last && (last.act === 'ສົ່ງກັບ' || last.act === 'ຂໍສົນທະນາ'))
-      h += `<div class="alert bad"><b>${esc(nm(last.by))} ${esc(last.act)}:</b> ${esc(last.msg)}</div>`;
+      <p class="muted">${esc(e.pos)} · ${esc(e.dept)} · ກຸ່ມ ${esc(g ? g.name : '-')} · ນ້ຳໜັກດ້ານ I = ${g ? g.w[0] : '?'}%</p>`;
     if (canEdit) {
       if (!A.kedit || A.kedit.emp !== emp) {
         const items = k && k.items.length ? k.items.map(x => Object.assign({}, x)) : A.B.config.iTemplate.map(t => ({ t, target: '', w: '' }));
@@ -1930,7 +1867,7 @@ function makeDemoStore() {
           <label class="f"><span>ນ້ຳໜັກ %</span><input class="in" type="number" inputmode="decimal" min="1" max="100" data-kf="w" data-i="${i}" value="${esc(it.w)}"></label></div>
         <button class="icon-btn lab" data-act="kpiDel" data-i="${i}" aria-label="ລຶບຕົວຊີ້ວັດ ${i + 1}" title="ລຶບ">${ic('trash')}<span>ລຶບ</span></button></div>`).join('');
       h += `<button class="btn block" data-act="kpiAdd" style="margin-bottom:16px" ${A.kedit.items.length >= 10 ? 'disabled' : ''}>+ ເພີ່ມຕົວຊີ້ວັດ</button>
-        <div class="fbar kbar no-print"><div id="wsum" class="wsum"></div><div class="kbtns"><button class="btn" data-act="kpiSave">${ic('file')} ເກັບໄວ້ກ່ອນ (ຍັງບໍ່ສົ່ງ)</button><button class="btn pri" data-act="kpiSubmit">${ic('send')} ສົ່ງໃຫ້ HR ກວດ</button></div></div>`;
+        <div class="fbar kbar no-print"><div id="wsum" class="wsum"></div><div class="kbtns"><button class="btn" data-act="kpiSave">${ic('file')} ເກັບໄວ້ກ່ອນ (ຍັງບໍ່ສົ່ງ)</button><button class="btn pri" data-act="kpiSubmit">${ic('send')} ສົ່ງ (ອະນຸມັດທັນທີ)</button></div></div>`;
       A.after = updWsum;
     } else if (!k) {
       h += `<div class="card"><p>ຍັງບໍ່ໄດ້ຕັ້ງ KPI. ${esc(nm(ownerOf(e)))} ເປັນຜູ້ຕັ້ງ.</p></div>`;
@@ -1943,18 +1880,8 @@ function makeDemoStore() {
     return h;
   }
   function kpiActions(e, k) {
-    const m = me(), st = k.status;
-    const panel = (title, a, okT, noT) => `<div class="card"><h3>${title}</h3>
-      <label class="f"><span>ຄຳເຫັນ (ຕ້ອງຂຽນ ຖ້າສົ່ງກັບ)</span><textarea id="kmsg" class="in" maxlength="500"></textarea></label>
-      <div class="btns"><button class="btn bad" data-act="kpiDecide" data-a="${a}" data-emp="${esc(e.code)}" data-ok="0">${ic('back')} ${noT}</button>
-      <button class="btn ok" data-act="kpiDecide" data-a="${a}" data-emp="${esc(e.code)}" data-ok="1">${ic('check')} ${okT}</button></div></div>`;
-    if (e.code === m.code && st === 'ack') return panel('ທ່ານເຫັນດີກັບ KPI ນີ້ບໍ?', 'kpiAck', 'ເຫັນດີ ຕົກລົງ', 'ຂໍຖາມຫົວໜ້າກ່ອນ');
-    if (can('kpiReview') && st === 'hr') return panel('HR ກວດ KPI', 'kpiHr', 'ຜ່ານການກວດ', 'ສົ່ງກັບໃຫ້ແກ້');
-    if (A.B.approvers[e.code] === m.code && st === 'appr') return panel('ອະນຸມັດ KPI', 'kpiAppr', 'ອະນຸມັດ', 'ສົ່ງກັບໃຫ້ແກ້');
-    if (can('kpiFinal') && st === 'pres') return panel('ອະນຸມັດສຸດທ້າຍ', 'kpiPres', 'ອະນຸມັດ', 'ສົ່ງກັບໃຫ້ແກ້');
-    if (can('kpiReview') && st === 'ok' && openRound()) return `<button class="btn block" data-act="kpiUnlock" data-emp="${esc(e.code)}">ປົດລັອກ KPI ໃຫ້ແກ້ໄຂ (HR)</button>`;
-    if (st !== 'ok') return `<p class="muted">ສະຖານະ: ${KPI_ST[st][0]}${st === 'appr' ? ' (' + esc(nm(A.B.approvers[e.code])) + ')' : ''}</p>`;
-    return '';
+    if (can('kpiReview') && k.status === 'ok' && openRound()) return `<button class="btn block" data-act="kpiUnlock" data-emp="${esc(e.code)}">ປົດລັອກ KPI ໃຫ້ແກ້ໄຂ (HR)</button>`;
+    return k.status === 'ok' ? '' : `<p class="muted">ສະຖານະ: ${KPI_ST[k.status][0]}</p>`;
   }
   function updWsum() {
     const el = $('#wsum'); if (!el || !A.kedit) return;
@@ -1962,18 +1889,6 @@ function makeDemoStore() {
     const sum = A.kedit.items.reduce((s, it) => s + (Number(it.w) || 0), 0);
     el.className = 'wsum ' + (sum === need ? 'good' : 'bad');
     el.textContent = `ນ້ຳໜັກລວມ: ${sum} / ${need}%` + (sum === need ? ' ✓ ຄົບ' : sum > need ? ' — ເກີນ' : ' — ຍັງຂາດ ' + (need - sum) + '%');
-  }
-  function vPres() {
-    const list = A.B.kpi.filter(k => k.status === 'pres');
-    let h = `<a class="back" href="#home">${ic('back')} ກັບຄືນ</a><h1>ອະນຸມັດ KPI ສຸດທ້າຍ</h1>`;
-    if (!list.length) return h + `<div class="card"><p>ບໍ່ມີ KPI ລໍຖ້າອະນຸມັດ</p></div>`;
-    h += `<p class="muted">KPI ເຫຼົ່ານີ້ ຜ່ານ HR ແລະ ຜູ້ອະນຸມັດແລ້ວ. ກົດຊື່ເພື່ອເບິ່ງລາຍລະອຽດ ຫຼື ສົ່ງກັບ.</p><div class="card">
-      <label class="check"><input type="checkbox" id="pres-all" checked> <b>ເລືອກທັງໝົດ (${list.length})</b></label>
-      ${list.map(k => { const e = S(k.emp) || {}; return `<div class="row" style="border-top:1px solid var(--line);padding:6px 0">
-        <label class="check grow"><input type="checkbox" class="pres-k" value="${esc(k.emp)}" checked><span>${esc(e.name)}<br><span class="muted">${esc(e.pos)} · ${k.items.length} ຕົວຊີ້ວັດ</span></span></label>
-        <a href="#kpi/${esc(k.emp)}" class="btn sm">ເບິ່ງ</a></div>`; }).join('')}</div>
-      <button class="btn ok block" data-act="presAll">ອະນຸມັດທີ່ເລືອກ</button>`;
-    return h;
   }
 
   // ---------- forms ----------
@@ -2136,7 +2051,7 @@ function makeDemoStore() {
     if (!r) return `<a class="back" href="${back}">${ic('back')} ກັບຄືນ</a><div class="card"><p>ຍັງບໍ່ມີຜົນ</p></div>`;
     return `<a class="back" href="${back}">${ic('back')} ກັບຄືນ</a><h1>${esc(r.name)}</h1><p class="muted">${esc(r.dept)} · ກຸ່ມ ${esc(G(r.group).name)} · ${esc(A.B.round.name)}</p>
       <div class="card">${radar(r)}
-      ${r.grade ? '' : '<p class="muted">ຍັງບໍ່ຄົບ:ຫົວໜ້າຍັງບໍ່ໄດ້ສົ່ງຟອມປະເມີນລວມ ຫຼື KPI ຍັງບໍ່ອະນຸມັດ</p>'}</div>
+      ${r.grade ? '' : '<p class="muted">ຍັງບໍ່ຄົບ:ຫົວໜ້າຍັງບໍ່ໄດ້ສົ່ງ KPI ຫຼື ຟອມປະເມີນລວມ</p>'}</div>
       <div class="card">${resBody(r)}</div><a class="btn block no-print" href="#print/${esc(emp)}">${ic('print')} ພິມຟອມ (A4)</a>`;
   }
   function vPrint(emp) {
@@ -2203,7 +2118,6 @@ function makeDemoStore() {
     for (const p of H.progress) {
       const e = S(p.emp), x = (H.assign || []).find(q => q.emp === p.emp);
       if (['none', 'draft'].includes(p.kpi)) add(ownerOf(e), 'ຕັ້ງ KPI: ' + e.name);
-      if (p.kpi === 'ack') add(e.code, 'ຮັບຮູ້ KPI ຂອງຕົນ');
       if (r.status !== 'eval' || !x) continue;
       if (p.kpi === 'ok') x.f[1].forEach(by => { if (!has(1, e.code, by)) add(by, 'ປະເມີນລວມ: ' + e.name); });
       x.f[2].forEach(by => { if (!has(2, e.code, by)) add(by, 'ປະເມີນດ້ານ II: ' + e.name); });
@@ -2244,7 +2158,7 @@ function makeDemoStore() {
     if (!e || !H) return notFound();
     const ans = H.answers.filter(a => a.emp === emp);
     const k = kpiOf(emp);
-    let h = `<a class="back" href="#hr/progress">${ic('back')} ຄວາມຄືບໜ້າ</a><h2>${esc(e.name)}</h2><p class="muted">${esc(e.pos)} · ຜູ້ຕັ້ງ KPI: ${esc(nm(ownerOf(e)))} · ຜູ້ອະນຸມັດ KPI: ${esc(nm(A.B.approvers[emp]))}</p>
+    let h = `<a class="back" href="#hr/progress">${ic('back')} ຄວາມຄືບໜ້າ</a><h2>${esc(e.name)}</h2><p class="muted">${esc(e.pos)} · ຜູ້ຕັ້ງ KPI: ${esc(nm(ownerOf(e)))}</p>
       <div class="card row between"><span>KPI: ${kchip(k ? k.status : 'none')}</span><a class="btn sm" href="#kpi/${esc(emp)}">ເປີດ KPI</a></div>`;
     h += `<div class="card"><h3>ຟອມທີ່ກ່ຽວຂ້ອງ</h3>${ans.length ? ans.map(a => `<div class="row" style="border-top:1px solid var(--line);padding:6px 0">
       <span class="grow">${FORM_NAME[a.form]} · ໂດຍ ${esc(nm(a.by))} <span class="muted small">${fdate(a.at)}</span></span>
@@ -2276,7 +2190,6 @@ function makeDemoStore() {
     const isNew = code === 'new', s = isNew ? { code: '', name: '', dept: '', div: '', pos: '', group: '', sup: '', appr: '', roles: [], active: true } : S(code);
     if (!s) return notFound();
     const fld = (k, t, extra) => `<label class="f"><span>${t}</span><input class="in" name="${k}" value="${esc(s[k])}" ${extra || ''}></label>`;
-    const auto = !isNew && s.sup ? nm((S(s.sup) || {}).sup) : '—';
     return `<a class="back" href="#hr/staff">${ic('back')} ລາຍຊື່</a><h2>${isNew ? 'ເພີ່ມພະນັກງານ' : esc(s.name)}</h2>
       <form class="card" id="sf" data-submit="staffSave">
       <div class="fgrid">${fld('code', 'ລະຫັດພະນັກງານ *', isNew ? 'required autocapitalize="characters"' : 'readonly')}${fld('name', 'ຊື່ ແລະ ນາມສະກຸນ *', 'required')}
@@ -2284,7 +2197,6 @@ function makeDemoStore() {
       <label class="f"><span>ກຸ່ມ KPI</span><select class="in" name="group"><option value="">— ບໍ່ຖືກປະເມີນ (ເຊັ່ນ ຜູ້ອຳນວຍການ, ປະທານ)</option>
         ${Object.entries(A.B.config.groups).map(([k, g]) => `<option value="${k}" ${s.group === k ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>
       <label class="f"><span>ຫົວໜ້າສາຍງານ (ຜູ້ໃຫ້ຄະແນນລູກນ້ອງ)</span><select class="in" name="sup">${staffOpts(s.sup, s.code, '— ບໍ່ມີ')}</select></label>
-      <label class="f"><span>ຜູ້ອະນຸມັດ KPI (ວ່າງ = ຫົວໜ້າຂອງຫົວໜ້າ: ${esc(auto)})</span><select class="in" name="appr">${staffOpts(s.appr, s.code, '— ອັດຕະໂນມັດ')}</select></label>
       <div class="f"><span class="muted">ບົດບາດ ${can('roles') ? '' : '(ປ່ຽນໄດ້ສະເພາະຜູ້ມີສິດ "ກຳນົດສິດ")'}</span>${A.B.roles.map(r => `<label class="check"><input type="checkbox" name="role" value="${esc(r.code)}" ${s.roles.includes(r.code) ? 'checked' : ''} ${can('roles') ? '' : 'disabled'}> ${esc(r.name)}</label>`).join('')}
         <label class="check"><input type="checkbox" name="active" ${s.active !== false ? 'checked' : ''}> ໃຊ້ງານຢູ່</label></div>
       <button class="btn pri block">ບັນທຶກ</button></form>
@@ -2387,7 +2299,7 @@ function makeDemoStore() {
   function hrRound() {
     const r = A.B.round, open = A.B.rounds.find(x => x.status === 'setup' || x.status === 'eval');
     const MOVES = {
-      setup: [['eval', 'ເປີດໃຫ້ປະເມີນ', 'pri', 'ທຸກຄົນຈະເລີ່ມກອກຟອມປະເມີນໄດ້ ແລະ ລະບົບຈະແບ່ງເພື່ອນຮ່ວມງານໃຫ້ເອງ. KPI ທີ່ຍັງບໍ່ອະນຸມັດ ຍັງດຳເນີນຕໍ່ໄດ້.']],
+      setup: [['eval', 'ເປີດໃຫ້ປະເມີນ', 'pri', 'ທຸກຄົນຈະເລີ່ມກອກຟອມປະເມີນໄດ້ ແລະ ລະບົບຈະແບ່ງເພື່ອນຮ່ວມງານໃຫ້ເອງ. ຫົວໜ້າທີ່ຍັງບໍ່ສົ່ງ KPI ຍັງສົ່ງຕໍ່ໄດ້.']],
       eval: [['closed', 'ປິດຮອບ ແລະ ຄິດໄລ່ຜົນ', 'pri', 'ຟອມທີ່ຍັງບໍ່ສົ່ງ ຈະບໍ່ຖືກນັບ.'], ['setup', 'ກັບໄປໄລຍະຕັ້ງ KPI', '', '']],
       closed: [['published', 'ປະກາດຜົນ ໃຫ້ພະນັກງານເຫັນ', 'ok', 'ພະນັກງານ ແລະ ຫົວໜ້າ ຈະເຫັນຜົນຂອງຕົນ.'], ['eval', 'ເປີດປະເມີນຄືນ', '', '']],
       published: [['closed', 'ຖອນການປະກາດ', '', '']]
@@ -2493,7 +2405,7 @@ function makeDemoStore() {
       <a class="card go" href="#hr/work/io"><div class="card-h">${ic('down')}<h3>ນຳເຂົ້າ / ສົ່ງອອກ ດ້ວຍ Excel</h3></div>
         <p class="muted small">ແກ້ຫຼາຍຄົນພ້ອມກັນໃນ Excel</p></a>
       <a class="card go" href="#hr/work/head"><div class="card-h">${ic('shield')}<h3>ຕັ້ງຫົວໜ້າໂດຍກົງ (ໂຄງສ້າງ)</h3></div>
-        <p class="muted small">ສຳລັບສາຍອະນຸມັດ KPI ເທົ່ານັ້ນ</p></a>` + hrPeople();
+        <p class="muted small">ກຳນົດຫົວໜ້າສາຍງານຂອງແຕ່ລະຄົນ</p></a>` + hrPeople();
   }
   function hrHead() {
     const W = A.work && A.work.mode === 'head' ? A.work : (A.work = { mode: 'head', who: '', sel: [], q: '' });
@@ -2783,7 +2695,7 @@ function makeDemoStore() {
     else {
       chrome();
       const [r, ...p] = (location.hash.slice(1) || 'home').split('/').map(decodeURIComponent);
-      const R = { home: vHome, pick: vPick, p: vPerson, kpi: vKpi, pres: vPres, form: vForm, res: p.length ? vRes : vResList, print: vPrint, hr: vHr };
+      const R = { home: vHome, pick: vPick, p: vPerson, kpi: vKpi, form: vForm, res: p.length ? vRes : vResList, print: vPrint, hr: vHr };
       if (r !== 'kpi') A.kedit = null;
       if (r !== 'hr' || p[0] !== 'forms') A.fdraft = null;
       if (r !== 'hr' || p[0] !== 'work') A.work = null;
@@ -2824,28 +2736,14 @@ function makeDemoStore() {
       if (submit !== true) { A.kedit = null; toast('ບັນທຶກຮ່າງແລ້ວ', 'ok'); return render(); }
       const r2 = await call('kpiSubmit', { emp }, { noRender: true });
       A.kedit = null;
-      if (r2.ok) { toast('ສົ່ງໃຫ້ HR ກວດແລ້ວ', 'ok'); go(backTo(emp)); } else render();
+      if (r2.ok) { toast('ສົ່ງແລ້ວ · KPI ອະນຸມັດແລ້ວ', 'ok'); go(backTo(emp)); } else render();
     },
     kpiSubmit(el) {
       const e = S(A.kedit.emp), need = G(e.group).w[0], sum = A.kedit.items.reduce((s, it) => s + (Number(it.w) || 0), 0);
       if (sum !== need) return toast(`ນ້ຳໜັກລວມຕ້ອງ = ${need}% (ດຽວນີ້ ${sum}%)`, 'err');
       return ACT.kpiSave(el, true);
     },
-    async kpiDecide(el) {
-      const ok = el.dataset.ok === '1', msg = ($('#kmsg') || {}).value || '', a = el.dataset.a, emp = el.dataset.emp;
-      if (!ok && !msg.trim()) { toast('ກະລຸນາຂຽນເຫດຜົນ', 'err'); return $('#kmsg').focus(); }
-      const extra = a === 'kpiPres' ? { emps: [emp], ok, msg } : a === 'kpiAck' ? { ok, msg } : { emp, ok, msg };
-      const r = await call(a, extra, { noRender: true });
-      if (r.ok) { toast(ok ? 'ສຳເລັດ' : 'ສົ່ງກັບແລ້ວ', 'ok'); go('#home'); } else render();
-    },
-    async kpiUnlock(el) { if (confirm('ປົດລັອກ KPI ນີ້? ຈະຕ້ອງຜ່ານການອະນຸມັດໃໝ່ທັງໝົດ.')) await call('kpiUnlock', { emp: el.dataset.emp }); },
-    async presAll() {
-      const emps = $$('.pres-k:checked').map(x => x.value);
-      if (!emps.length) return toast('ຍັງບໍ່ໄດ້ເລືອກ', 'err');
-      if (!confirm(`ອະນຸມັດ KPI ${emps.length} ຄົນ?`)) return;
-      const r = await call('kpiPres', { emps, ok: true }, { noRender: true });
-      if (r.ok) { toast('ອະນຸມັດແລ້ວ ' + emps.length + ' ຄົນ', 'ok'); go('#home'); } else render();
-    },
+    async kpiUnlock(el) { if (confirm('ປົດລັອກ KPI ນີ້ໃຫ້ຫົວໜ້າແກ້? ຫົວໜ້າຕ້ອງກົດສົ່ງໃໝ່.')) await call('kpiUnlock', { emp: el.dataset.emp }); },
     setPct(el) { const i = $(`[data-p="${el.dataset.k}"]`); i.value = el.dataset.v; updLive(); },
     async formSubmit() {
       const c = collectForm(), miss = missing(c);
@@ -3005,7 +2903,7 @@ function makeDemoStore() {
     },
     async staffSave(form) {
       const fd = new FormData(form), row = {};
-      for (const k of ['code', 'name', 'pos', 'dept', 'div', 'group', 'sup', 'appr']) row[k] = String(fd.get(k) || '');
+      for (const k of ['code', 'name', 'pos', 'dept', 'div', 'group', 'sup']) row[k] = String(fd.get(k) || '');
       row.roles = can('roles') ? fd.getAll('role') : ((S(row.code) || {}).roles || []); row.active = fd.get('active') === 'on';
       const r = await call('staffSave', { row }, { noRender: true });
       if (r.ok) { toast('ບັນທຶກແລ້ວ', 'ok'); go('#hr/staff'); } else render();
@@ -3127,7 +3025,6 @@ function makeDemoStore() {
       const h3 = $('#rmem-n'); if (h3) h3.textContent = `ຄົນທີ່ມີບົດບາດນີ້ (${l.length})`;
       const b = $('#rsel-bar'); if (b) b.innerHTML = selBar(l, 'rsel');   // ບໍ່ render ໃໝ່: ຮັກສາສິດທີ່ຕິກໄວ້ ແລະ ຕຳແໜ່ງເລື່ອນ
     }
-    else if (t.id === 'pres-all') $$('.pres-k').forEach(x => { x.checked = t.checked; });
     else if (t.id === 'demo-who') {
       const code = t.value;
       call('logout', {}, { noRender: true }).then(() => call('login', { code, pin: '1234' })).then(r => { if (r.ok) go('#home'); });

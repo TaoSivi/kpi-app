@@ -16,12 +16,10 @@ const row = code => Object.assign({}, store.raw().staff.find(s => s.code === cod
   const b = ok(HR('boot')).boot;
   assert.deepEqual(b.roles.map(r => r.code), ['ADMIN', 'HR', 'PRESIDENT']);
   assert.ok(b.me.perms.includes('roles') && b.me.perms.includes('staff'));
-  assert.ok(!b.me.perms.includes('kpiFinal'));
   const s = ok(S01('boot')).boot;
   assert.deepEqual(s.me.perms, []);
   assert.ok(s.results.every(r => r.emp === 'S01')); assert.equal(s.hr, null);   // only their own (provisional) score
   assert.ok(!('roles' in s.staff[0]));                       // plain staff don't see others' roles
-  assert.ok(ok(P('boot')).boot.me.perms.includes('kpiFinal'));
 }
 
 // only "roles" holders manage roles
@@ -42,7 +40,7 @@ ok(HR('staffSave', { row: Object.assign(row('S02'), { roles: ['HRASSIST'] }) }))
 ok(S02('evalAdd', { emps: ['S01'], fids: ['peer-spec'], raters: ['V01'] }));
 bad(S02('staffSave', { row: row('S01') }), /ສິດ/);
 bad(S02('roundStatus', { id: 'R2026', status: 'eval' }), /ສິດ/);
-bad(S02('kpiHr', { emp: 'S01', ok: true }), /ສິດ/);
+bad(S02('kpiUnlock', { emp: 'S01' }), /ສິດ/);
 
 // escalation guard: someone with "staff" but not "roles" can't change roles
 ok(HR('roleSave', { role: { code: 'CLERK', name: 'ພະນັກງານທະບຽນ', perms: ['staff'] } }));

@@ -22,59 +22,41 @@ for (const c of ['P01', 'D01', 'HD1', 'HD2', 'H01', 'HS1', 'S01', 'S02', 'S03', 
 const P = as('P01'), D = as('D01'), HD1 = as('HD1'), HD2 = as('HD2'), HR = as('H01'), HS1 = as('HS1'),
   S01 = as('S01'), S02 = as('S02'), S03 = as('S03'), V01 = as('V01');
 
-// --- KPI chain for S01 (SPEC, I = 75; sup HS1, approver = HD2, president P01) ---
+// --- KPI for S01 (SPEC, I = 75; sup HS1): sending it approves it at once, no review steps ---
 bad(S02('kpiSave', { emp: 'S01', items: [{ t: 'x', target: '', w: 75 }] }), /ສິດ/);
 ok(HS1('kpiSave', { emp: 'S01', items: [{ t: 'ປິດບັນຊີ', target: 'ວັນທີ 5', w: 50 }, { t: 'ລາຍງານ', target: '', w: 20 }] }));
+assert.equal(ok(S01('boot')).boot.kpi.length, 0);                 // employee doesn't see a draft
 bad(HS1('kpiSubmit', { emp: 'S01' }), /75/);
 ok(HS1('kpiSave', { emp: 'S01', items: [{ t: 'ປິດບັນຊີ', target: 'ວັນທີ 5', w: 50 }, { t: 'ລາຍງານ', target: '', w: 25 }] }));
 ok(HS1('kpiSubmit', { emp: 'S01' }));
-// manual order: HR checks first, then the employee agrees, then approver, then president
-assert.ok(!ok(S01('boot')).boot.duties.some(d => d.kind === 'kpiAck'));
-assert.equal(ok(S01('boot')).boot.kpi.length, 0);                 // employee can't see it while HR is checking
-assert.ok(ok(HR('boot')).boot.duties.some(d => d.kind === 'kpiHr' && d.emp === 'S01'));
-bad(S01('kpiAck', { ok: true }), /ລໍຖ້າ/);                        // too early
-bad(HD2('kpiAppr', { emp: 'S01', ok: true }));
-ok(HR('kpiHr', { emp: 'S01', ok: true }));
-assert.ok(ok(S01('boot')).boot.duties.some(d => d.kind === 'kpiAck'));
-bad(HD2('kpiAppr', { emp: 'S01', ok: true }));                    // still needs the employee
-bad(S01('kpiAck', { ok: false }), /ເຫດຜົນ/);
-ok(S01('kpiAck', { ok: true }));
-assert.ok(ok(HD2('boot')).boot.duties.some(d => d.kind === 'kpiAppr' && d.emp === 'S01'));
-bad(D('kpiAppr', { emp: 'S01', ok: true }), /ສິດ/);
-ok(HD2('kpiAppr', { emp: 'S01', ok: true }));
-ok(P('kpiPres', { emps: ['S01'], ok: true }));
 assert.equal(store.raw().kpi.find(k => k.emp === 'S01').status, 'ok');
+assert.equal(ok(S01('boot')).boot.kpi.length, 1);                 // employee sees it once sent
+bad(HS1('kpiSave', { emp: 'S01', items: [{ t: 'x', target: '', w: 75 }] }), /ສົ່ງໄປແລ້ວ/);
+for (const a of ['kpiHr', 'kpiAck', 'kpiAppr', 'kpiPres']) bad(HR(a, { emp: 'S01', ok: true }), /ບໍ່ຮູ້ຈັກ/);   // review steps are gone
+assert.ok(!ok(HR('boot')).boot.duties.some(d => /^kpi(Hr|Ack|Appr|Pres)$/.test(d.kind)));
 
-// helper to push a KPI all the way to ok
+// helper to set + send a KPI (approved at once)
 function approveAll(emp, supFn, w) {
   ok(supFn('kpiSave', { emp, items: [{ t: 'ໜ້າທີ່', target: '', w }] }));
   ok(supFn('kpiSubmit', { emp }));
-  ok(HR('kpiHr', { emp, ok: true }));
-  ok(as(emp)('kpiAck', { ok: true }));
-  const k = store.raw().kpi.find(k => k.emp === emp);
-  if (k.status === 'appr') {
-    const appr = handle({ a: 'boot', t: tok.H01 }, store).boot.staff.find(s => s.code === emp);
-    // approver resolved by server; find whoever has the duty
-    const who = Object.keys(tok).find(c => handle({ a: 'boot', t: tok[c] }, store).boot.duties.some(d => d.kind === 'kpiAppr' && d.emp === emp));
-    assert.ok(who, 'no approver for ' + emp + JSON.stringify(appr));
-    ok(as(who)('kpiAppr', { emp, ok: true }));
-  }
-  ok(P('kpiPres', { emps: [emp], ok: true }));
 }
 approveAll('HS1', HD2, 65);
 approveAll('S03', HD2, 70);
 
-// return path requires msg and goes back to draft
+// HR unlock sends it back to draft so the head can edit and send again
 ok(HD1('kpiSave', { emp: 'V01', items: [{ t: 'ຂັບລົດປອດໄພ', target: '0 ອຸບັດຕິເຫດ', w: 80 }] }));
 ok(HD1('kpiSubmit', { emp: 'V01' }));
-bad(HR('kpiHr', { emp: 'V01', ok: false }), /ເຫດຜົນ/);
-ok(HR('kpiHr', { emp: 'V01', ok: false, msg: 'ເພີ່ມຕົວຊີ້ວັດ' }));
+bad(HD1('kpiUnlock', { emp: 'V01' }), /ສິດ/);
+ok(HR('kpiUnlock', { emp: 'V01', msg: 'ເພີ່ມຕົວຊີ້ວັດ' }));
 assert.equal(store.raw().kpi.find(k => k.emp === 'V01').status, 'draft');
-// employee may also decline after HR passed → back to draft
-ok(HD1('kpiSubmit', { emp: 'V01' })); ok(HR('kpiHr', { emp: 'V01', ok: true }));
-bad(V01('kpiAck', { ok: false }), /ເຫດຜົນ/);
-ok(V01('kpiAck', { ok: false, msg: 'ຂໍປັບເປົ້າໝາຍ' }));
-assert.equal(store.raw().kpi.find(k => k.emp === 'V01').status, 'draft');
+
+// a KPI left half-way in the old review chain counts as approved
+{
+  const s2 = memStore(), t = handle({ a: 'login', code: 'H01', pin: '1234' }, s2).token;
+  s2.raw().kpi.push({ id: 'k1', round: 'R2026', emp: 'S02', items: [{ t: 'x', target: '', w: 75 }], status: 'appr', hist: [] });
+  ok(handle({ a: 'boot', t }, s2));
+  assert.equal(s2.raw().kpi.find(k => k.id === 'k1').status, 'ok');
+}
 
 // --- peers ---
 bad(S02('evalAdd', { emps: ['S01'], fids: ['peer-spec'], raters: ['V01'] }), /ສິດ/);
