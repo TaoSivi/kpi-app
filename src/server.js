@@ -110,44 +110,35 @@ function login(X, req) {
 }
 
 // ---------- KPI ----------
-function kpiFor(X, u, emp, wantSup) {
+// HR ອັບໂຫລດໄຟລ໌ KPI ລາຍຄົນ (ດ້ານ I) → ໃຊ້ໄດ້ທັນທີ, ບໍ່ມີຂັ້ນຕັ້ງ/ສົ່ງ/ກວດ. list = [{emp, items:[{t, target, w}]}]; ຜິດ 1 ຄົນ = ບໍ່ບັນທຶກທັງໝົດ
+function kpiUpload(X, u, req) {
+  X.need(X.can(u, 'kpiReview'));
   const r = X.openRound();
   if (!r) throw E('ບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່');
-  const e = X.by(emp);
-  if (!X.evaluated(e)) throw E('ບໍ່ພົບພະນັກງານທີ່ຖືກປະເມີນ');
-  if (wantSup) X.need(X.owner(e) === u.code);
-  return { r, e, k: X.kpi(r.id, e.code) };
-}
-function hist(X, k, u, act, msg) { k.hist = (k.hist || []).concat({ at: X.now, by: u.code, act, msg: msg || '' }); X.ch.add('kpi'); }
-
-function kpiSave(X, u, req) {
-  const { r, e, k } = kpiFor(X, u, req.emp, true);
-  if (k && k.status !== 'draft') throw E('KPI ນີ້ສົ່ງໄປແລ້ວ, ແກ້ບໍ່ໄດ້');
-  const items = req.items;
-  if (!Array.isArray(items) || !items.length || items.length > 10) throw E('ຕ້ອງມີຕົວຊີ້ວັດ 1–10 ຂໍ້');
-  const clean = items.map(it => {
-    const t = String(it.t || '').trim().slice(0, 200), w = Number(it.w);
-    if (!t) throw E('ກະລຸນາໃສ່ຊື່ຕົວຊີ້ວັດ');
-    if (!(w > 0 && w <= 100)) throw E('ນ້ຳໜັກຕ້ອງຢູ່ລະຫວ່າງ 1–100');
-    return { t, target: String(it.target || '').trim().slice(0, 300), w };
+  const list = req.list;
+  if (!Array.isArray(list) || !list.length) throw E('ບໍ່ມີໄຟລ໌ KPI ໃຫ້ບັນທຶກ');
+  const seen = new Set(), out = list.map(x => {
+    const e = X.by(x && x.emp);
+    if (!X.evaluated(e)) throw E('ບໍ່ພົບພະນັກງານທີ່ຖືກປະເມີນ: ' + ((x && x.emp) || '?'));
+    if (seen.has(e.code)) throw E(e.name + ': ມີ 2 ໄຟລ໌'); seen.add(e.code);
+    if (X.subAns(r.id, 1, e.code).length) throw E(e.name + ': ຟອມປະເມີນລວມສົ່ງແລ້ວ — ຕ້ອງເປີດຄືນຟອມນັ້ນກ່ອນ');
+    const items = x.items;
+    if (!Array.isArray(items) || !items.length || items.length > 30) throw E(e.name + ': ຕ້ອງມີຕົວຊີ້ວັດ 1–30 ຂໍ້');
+    const clean = items.map(it => {
+      const t = String(it.t || '').trim().slice(0, 300), w = Math.round(Number(it.w) * 100) / 100;
+      if (!t || !(w > 0 && w <= 100)) throw E(e.name + ': ຕົວຊີ້ວັດ ຫຼື ນ້ຳໜັກບໍ່ຖືກ');
+      return { t, target: String(it.target || '').trim().slice(0, 300), w };
+    });
+    const need = X.cfg.groups[e.group].w[0], sum = Math.round(clean.reduce((s, it) => s + it.w, 0) * 100) / 100;
+    if (Math.abs(sum - need) > 0.01) throw E(`${e.name}: ນ້ຳໜັກດ້ານ I ລວມ ${sum}% — ກຸ່ມ ${X.cfg.groups[e.group].name} ຕ້ອງ = ${need}%`);
+    return { e, clean };
   });
-  if (k) k.items = clean;
-  else X.db.kpi.push({ id: X.store.uuid(), round: r.id, emp: e.code, items: clean, status: 'draft', hist: [] });
+  for (const { e, clean } of out) {
+    const k = X.kpi(r.id, e.code), h = { at: X.now, by: u.code, act: 'HR ອັບໂຫລດ', msg: String(req.file || '').slice(0, 120) };
+    if (k) Object.assign(k, { items: clean, status: 'ok', hist: (k.hist || []).concat(h) });
+    else X.db.kpi.push({ id: X.store.uuid(), round: r.id, emp: e.code, items: clean, status: 'ok', hist: [h] });
+  }
   X.ch.add('kpi');
-}
-function kpiSubmit(X, u, req) {
-  const { e, k } = kpiFor(X, u, req.emp, true);
-  if (!k || k.status !== 'draft') throw E('ບໍ່ມີ KPI ຮ່າງ ໃຫ້ສົ່ງ');
-  const need = X.cfg.groups[e.group].w[0], sum = k.items.reduce((s, it) => s + it.w, 0);
-  if (Math.abs(sum - need) > 1e-9) throw E(`ນ້ຳໜັກລວມຕ້ອງ = ${need}% (ດຽວນີ້ ${sum}%)`);
-  k.status = 'ok'; hist(X, k, u, 'ສົ່ງ (ອະນຸມັດທັນທີ)');
-}
-function kpiUnlock(X, u, req) {
-  X.need(X.can(u, 'kpiReview'));
-  const { r, e, k } = kpiFor(X, u, req.emp, false);
-  if (!k || k.status === 'draft') throw E('KPI ນີ້ເປັນຮ່າງຢູ່ແລ້ວ');
-  if (X.subAns(r.id, 1, e.code).length) throw E('ຟອມປະເມີນລວມຂອງຄົນນີ້ສົ່ງແລ້ວ — ຕ້ອງເປີດຄືນຟອມນັ້ນກ່ອນ');
-  k.status = 'draft'; hist(X, k, u, 'HR ປົດລັອກ', req.msg);
 }
 
 // ---------- answers ----------
@@ -198,7 +189,7 @@ function answerSubmit(X, u, req) {
   if (!X.evaluated(e)) throw E('ບໍ່ພົບຜູ້ຖືກປະເມີນ');
   X.need(canEval(X, u, form, e, r));
   const k = X.kpi(r.id, e.code);
-  if (form === 1 && (!k || k.status !== 'ok')) throw E('KPI ຂອງຄົນນີ້ຍັງບໍ່ໄດ້ອະນຸມັດ');
+  if (form === 1 && (!k || k.status !== 'ok')) throw E('ຍັງບໍ່ມີ KPI ຂອງຄົນນີ້ — HR ຕ້ອງອັບໂຫລດໄຟລ໌ KPI ກ່ອນ');
   let fid = '';
   if (form > 1) {
     const mine = pairsOf(X, r, e, form).filter(p => p.by === u.code);
@@ -251,7 +242,7 @@ function roundCreate(X, u, req) {
   X.db.rounds.push(r); X.ch.add('rounds');
   if (req.copyKpi && prev) {
     for (const k of X.db.kpi.filter(k => k.round === prev.id))
-      X.db.kpi.push({ id: X.store.uuid(), round: r.id, emp: k.emp, items: clone(k.items), status: 'draft', hist: [] });
+      X.db.kpi.push({ id: X.store.uuid(), round: r.id, emp: k.emp, items: clone(k.items), status: 'ok', hist: [] });
     X.ch.add('kpi');
   }
 }
@@ -549,8 +540,6 @@ function canSeeKpi(X, u, k) {
 function duties(X, u, r) {
   const D = [];
   if (!r || !(r.status === 'setup' || r.status === 'eval')) return D;
-  const subs = X.active().filter(X.evaluated).filter(e => X.owner(e) === u.code);
-  for (const e of subs) { const k = X.kpi(r.id, e.code); D.push({ kind: 'kpiSet', emp: e.code, status: k ? k.status : 'none', done: !!k && k.status !== 'draft' }); }
   {   // ຟອມທີ່ຖືກມອບໝາຍ ສະແດງແຕ່ໄລຍະຕັ້ງ KPI (soon = ຍັງສົ່ງບໍ່ໄດ້ ຈົນກວ່າ HR ຈະເປີດຮອບປະເມີນ)
     const mine = (f, emp, fid) => X.db.answers.some(a => a.round === r.id && a.form === f && a.emp === emp && a.by === u.code && a.status === 'sub' && (f === 1 || (a.ans && a.ans.f === fid)));
     for (const e of X.active().filter(X.evaluated)) for (const f of [1, 2, 3, 4]) for (const p of pairsOf(X, r, e, f).filter(p => p.by === u.code)) {
@@ -609,7 +598,7 @@ function boot(X, u, req) {
 }
 
 const ACTIONS = {
-  boot: () => { }, logout, kpiSave, kpiSubmit, kpiUnlock,
+  boot: () => { }, logout, kpiUpload,
   answerSubmit, answerReopen, staffSave, staffImport, setPin, roundCreate, roundStatus, workHead, evalAdd, evalImport, pickSet, configSave, roleSave, roleDelete
 };
 

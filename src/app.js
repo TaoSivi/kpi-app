@@ -9,13 +9,13 @@
   const p2 = n => String(n).padStart(2, '0');
   const fdate = ms => { if (!ms) return ''; const d = new Date(ms); return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
 
-  const A = { mode: LSG('kpi_mode'), api: LSG('kpi_api'), B: null, store: null, busy: false, roundSel: null, kedit: null, after: null, hrQ: '', hrDept: '', hrTodo: false, pins: null, imp: null };
+  const A = { mode: LSG('kpi_mode'), api: LSG('kpi_api'), B: null, store: null, busy: false, roundSel: null, after: null, hrQ: '', hrDept: '', hrTodo: false, pins: null, imp: null };
   const tokKey = () => 'kpi_token_' + A.mode;
 
   const KPI_ST = {
-    none: ['ຍັງບໍ່ໄດ້ຕັ້ງ', 'grey'], draft: ['ຮ່າງ', 'grey'], ok: ['ອະນຸມັດແລ້ວ', 'ok']
+    none: ['ຍັງບໍ່ມີ KPI', 'grey'], draft: ['ຍັງບໍ່ມີ KPI', 'grey'], ok: ['ມີ KPI ແລ້ວ', 'ok']
   };
-  const ROUND_ST = { setup: 'ໄລຍະຕັ້ງ KPI', eval: 'ໄລຍະປະເມີນ', closed: 'ປິດຮອບແລ້ວ', published: 'ປະກາດຜົນແລ້ວ' };
+  const ROUND_ST = { setup: 'ໄລຍະກະກຽມ', eval: 'ໄລຍະປະເມີນ', closed: 'ປິດຮອບແລ້ວ', published: 'ປະກາດຜົນແລ້ວ' };
   const FORM_NAME = { 1: 'ປະເມີນລວມ', 2: 'ປະເມີນດ້ານ II', 3: 'ເພື່ອນປະເມີນ', 4: 'ລູກນ້ອງປະເມີນຫົວໜ້າ' };
   const ROLE_T = { ADMIN: 'Admin', HR: 'HR', PRESIDENT: 'ປະທານ' };
   const PERM_T = {
@@ -24,7 +24,7 @@
     round: ['ຈັດການຮອບປະເມີນ', 'ສ້າງຮອບ, ເປີດປະເມີນ, ປິດຮອບ, ປະກາດຜົນ'],
     peers: ['ກຳນົດໃຜປະເມີນໃຜ', 'ເລືອກວ່າໃຜຈະໃຫ້ຄະແນນແຕ່ລະຟອມ: ຫົວໜ້າ, ເພື່ອນ, ລູກນ້ອງ'],
     config: ['ຕັ້ງຄ່ານ້ຳໜັກ ແລະ ຟອມ', 'ແກ້ນ້ຳໜັກ 4 ດ້ານ, ເພີ່ມ/ລຶບຟອມ, ເລືອກຟອມຂອງແຕ່ລະກຸ່ມ'],
-    kpiReview: ['ເບິ່ງ ແລະ ປົດລັອກ KPI', 'ເບິ່ງ KPI ທຸກຄົນ, ປົດລັອກໃຫ້ຫົວໜ້າແກ້'],
+    kpiReview: ['ອັບໂຫລດ KPI ລາຍຄົນ', 'ອັບໂຫລດໄຟລ໌ KPI ຂອງແຕ່ລະຄົນ, ເບິ່ງ KPI ທຸກຄົນ'],
     progress: ['ເບິ່ງຄວາມຄືບໜ້າ', 'ເຫັນວ່າໃຜກອກຟອມໃດແລ້ວ, ເປີດຟອມຄືນໃຫ້ແກ້'],
     results: ['ເບິ່ງຜົນທຸກຄົນ', 'ເບິ່ງຄະແນນ ແລະ ດາວໂຫຼດຜົນຂອງທຸກຄົນ']
   };
@@ -80,7 +80,7 @@
   const me = () => A.B.me;
   const can = p => (me().perms || []).includes(p);
   const roleName = c => ((A.B && A.B.roles || []).find(r => r.code === c) || {}).name || ROLE_T[c] || c;
-  const ownerOf = e => (e ? (e.own !== undefined ? e.own : e.sup) : '');   // ຜູ້ຕັ້ງ KPI + ປະເມີນລວມ (HR ເລືອກ ຫຼື ຫົວໜ້າໂດຍກົງ)
+  const ownerOf = e => (e ? (e.own !== undefined ? e.own : e.sup) : '');   // ຜູ້ປະເມີນລວມ (HR ເລືອກ ຫຼື ຫົວໜ້າໂດຍກົງ)
   const kpiOf = emp => A.B.kpi.find(k => k.emp === emp);
   const chip = (t, c) => `<span class="chip ${c || ''}">${esc(t)}</span>`;
   const kchip = st => chip(...(KPI_ST[st] || KPI_ST.none));
@@ -180,7 +180,6 @@
   function dutyInfo(d) {
     const e = S(d.emp) || { name: d.emp, pos: '' }, g = G(e.group), who = `${esc(e.name)}${e.pos ? ' · ' + esc(e.pos) : ''}`;
     switch (d.kind) {
-      case 'kpiSet': return { b: 'KPI', t: 'ຕັ້ງ KPI ໃຫ້ລູກນ້ອງ', sub: who, href: '#kpi/' + d.emp, chip: kchip(d.status) };
       case 'f1': return { t: 'ປະເມີນລວມ', sub: who, href: '#form/1/' + d.emp, blocked: d.blocked };
       case 'f2': return { t: f2Title(g), sub: who, href: '#form/2/' + d.emp + '/' + d.fid };
       case 'f3': return { t: 'ປະເມີນເພື່ອນຮ່ວມງານ', sub: who, href: '#form/3/' + d.emp + '/' + d.fid };
@@ -188,13 +187,13 @@
     }
     return { b: '?', t: d.kind, sub: who, href: '#home' };
   }
-  const KIND_IC = { kpiSet: 'file', f1: 'target', f2: 'pulse', f3: 'users', f4: 'users' };
+  const KIND_IC = { f1: 'target', f2: 'pulse', f3: 'users', f4: 'users' };
   function dutyRow(d) {
     const x = dutyInfo(d), icn = ic(KIND_IC[d.kind] || 'list');
     if (d.soon) return `<div class="srow"><span class="sico">${icn}</span><div class="grow"><div class="t">${x.t}</div><div class="muted small">${x.sub}</div>
       <div class="muted small">ລໍຖ້າ HR ເປີດຮອບປະເມີນ ຈຶ່ງກອກໄດ້</div></div>${chip('ຍັງບໍ່ເປີດ', 'grey')}</div>`;
     if (x.blocked) return `<div class="srow"><span class="sico">${icn}</span><div class="grow"><div class="t">${x.t}</div><div class="muted small">${x.sub}</div>
-      <div class="muted small">ລໍຫົວໜ້າສົ່ງ KPI ຂອງຄົນນີ້ກ່ອນ</div></div>${chip('ຍັງເຮັດບໍ່ໄດ້', 'grey')}</div>`;
+      <div class="muted small">HR ຍັງບໍ່ໄດ້ອັບໂຫລດ KPI ຂອງຄົນນີ້</div></div>${chip('ຍັງເຮັດບໍ່ໄດ້', 'grey')}</div>`;
     return `<a class="srow${d.done ? ' done' : ''}" href="${x.href}"><span class="sico">${d.done ? ic('check') : icn}</span><div class="grow"><div class="t">${x.t}</div>
       <div class="muted small">${x.sub}</div></div>${d.done ? chip('ເຮັດແລ້ວ', 'ok') : (x.chip || `<span class="pill-btn">ເຮັດເລີຍ ${ic('go')}</span>`)}</a>`;
   }
@@ -210,12 +209,12 @@
   function formBtn(d) {
     const x = dutyInfo(d), t = `<span class="grow">${esc(dutyForm(d))}</span>`;
     if (d.soon) return `<div class="fbtn off">${t}${chip('ຍັງບໍ່ເປີດ', 'grey')}</div>`;
-    if (x.blocked) return `<div class="fbtn off">${t}${chip('ລໍສົ່ງ KPI', 'grey')}</div>`;
+    if (x.blocked) return `<div class="fbtn off">${t}${chip('ຍັງບໍ່ມີ KPI', 'grey')}</div>`;
     return `<a class="fbtn${d.done ? ' done' : ''}" href="${x.href}">${t}${d.done ? chip('✓ ສົ່ງແລ້ວ', 'ok') : `<span class="pill-btn">ກອກ ${ic('go')}</span>`}</a>`;
   }
   // ໜ້າຫຼັກສະແດງແຕ່ຊື່; ກົດເຂົ້າໄປ (#p/ລະຫັດ) ຈຶ່ງເຫັນວຽກທີ່ຕ້ອງເຮັດ
-  const PERSON_K = [...FORM_K, 'kpiSet'];
-  const personDuties = emp => A.B.duties.filter(d => d.emp === emp && PERSON_K.includes(d.kind)).sort((x, y) => (x.kind === 'kpiSet' ? -1 : 0) - (y.kind === 'kpiSet' ? -1 : 0) || x.kind.localeCompare(y.kind));
+  const PERSON_K = FORM_K;
+  const personDuties = emp => A.B.duties.filter(d => d.emp === emp && PERSON_K.includes(d.kind)).sort((x, y) => x.kind.localeCompare(y.kind));
   const personHead = (e, right) => `<div class="pc-h"><span class="avatar" aria-hidden="true">${esc(initial(e.name))}</span>
       <div class="grow"><b>${esc(e.name)}</b><div class="muted small">${esc([e.pos, e.dept].filter(Boolean).join(' · '))}</div></div>${right}</div>`;
   function personCard(emp) {
@@ -223,14 +222,13 @@
     return `<a class="pcard pc-link${n === L.length ? ' all' : ''}" href="#p/${esc(emp)}">${personHead(e, chip(n + '/' + L.length, n === L.length ? 'ok' : 'grey') + ic('go'))}</a>`;
   }
   const backTo = emp => (personDuties(emp).length ? '#p/' + emp : '#home');
-  const kpiBtn = d => `<a class="fbtn${d.done ? ' done' : ''}" href="#kpi/${esc(d.emp)}"><span class="grow">ຕັ້ງ KPI ດ້ານ I</span>${d.done ? kchip(d.status) : `<span class="pill-btn">ຕັ້ງ ${ic('go')}</span>`}</a>`;
   function vPerson(emp) {
     const e = S(emp), L = e ? personDuties(emp) : [];
     if (!L.length) return notFound();
     const soon = L.some(d => d.soon);
     return `<a class="back" href="#home">${ic('back')} ກັບຄືນ</a><div class="pcard pc-page">${personHead(e, '')}
-      ${soon ? `<div class="alert info">ຮອບປະເມີນຍັງບໍ່ເປີດ — ຟອມຈະກົດກອກໄດ້ ເມື່ອ HR ເປີດຮອບປະເມີນ.${L.some(d => d.kind === 'kpiSet') ? ' ຕອນນີ້ ຕັ້ງ KPI ໄດ້ກ່ອນ.' : ''}</div>` : ''}
-      ${L.map(d => d.kind === 'kpiSet' ? kpiBtn(d) : formBtn(d)).join('')}</div>`;
+      ${soon ? `<div class="alert info">ຮອບປະເມີນຍັງບໍ່ເປີດ — ຟອມຈະກົດກອກໄດ້ ເມື່ອ HR ເປີດຮອບປະເມີນ.</div>` : ''}
+      ${L.map(formBtn).join('')}</div>`;
   }
   function myScore() {
     const B = A.B, me = B.me, r = B.results.find(x => x.emp === me.code), own = kpiOf(me.code);
@@ -240,14 +238,13 @@
       h += `${B.round && B.round.status === 'published' ? '' : '<p class="muted small">ຄະແນນຊົ່ວຄາວ · ຜົນສຸດທ້າຍ ເມື່ອ HR ປະກາດ</p>'}<div class="my-radar">${radar(r)}</div>
         <a class="pill-btn" href="#res/${esc(me.code)}">ເບິ່ງລາຍລະອຽດ ${ic('go')}</a>`;
     } else h += `<p class="muted">ຄະແນນຂອງທ່ານຈະສະແດງຢູ່ນີ້ ເມື່ອມີຄົນປະເມີນທ່ານ.</p>`;
-    if (own || G(me.group)) h += `<p class="muted small" style="margin-top:10px">KPI ຂອງຂ້ອຍ: ${own ? kchip(own.status) + ` <a href="#kpi/${esc(me.code)}">ເບິ່ງ</a>` : 'ຍັງບໍ່ໄດ້ຕັ້ງ (' + esc(nm(ownerOf(me))) + ')'}</p>`;
+    if (own || G(me.group)) h += `<p class="muted small" style="margin-top:10px">KPI ຂອງຂ້ອຍ: ${own ? kchip(own.status) + ` <a href="#kpi/${esc(me.code)}">ເບິ່ງ</a>` : 'ຍັງບໍ່ມີ'}</p>`;
     return h + '</div>';
   }
   function vHome() {
     const B = A.B, r = B.round;
     if (!r) return `<div class="card"><h2>ຍັງບໍ່ມີຮອບປະເມີນ</h2><p>${can('round') ? '<a href="#hr/round">ສ້າງຮອບປະເມີນ</a>' : 'ລໍຖ້າ HR ເປີດຮອບປະເມີນ'}</p></div>`;
     const ev = B.duties.filter(d => FORM_K.includes(d.kind)).sort((x, y) => x.kind.localeCompare(y.kind));
-    const kpiT = B.duties.filter(d => !PERSON_K.includes(d.kind) && !d.done);
     const fin = emp => personDuties(emp).every(d => d.done);
     const people = [...new Set(B.duties.filter(d => PERSON_K.includes(d.kind)).map(d => d.emp))]
       .sort((x, y) => (fin(x) - fin(y)) || nm(x).localeCompare(nm(y)));
@@ -261,8 +258,6 @@
     if (ev.length || openRound()) h += `<div class="hero${all || !ev.length ? ' done' : ''}"><div class="hero-ic">${ic(all ? 'check' : 'users')}</div><div class="grow">
       <div class="hero-t">${all ? 'ປະເມີນຄົບແລ້ວ ຂອບໃຈ!' : ev.length ? `ທ່ານຕ້ອງປະເມີນ ${people.length} ຄົນ` : 'ບໍ່ມີຄົນຕ້ອງປະເມີນ'}</div><div class="hero-s">${sub}</div>
       ${ev.length ? `<div class="hbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>` : ''}</div></div>`;
-    // ວຽກ KPI (ຫົວໜ້າຕັ້ງ KPI ໃຫ້ລູກນ້ອງ)
-    if (kpiT.length) h += `<div class="card"><div class="card-h">${ic('file')}<h3>ວຽກ KPI</h3>${chip(kpiT.length + ' ລາຍການ', 'teal')}</div>${kpiT.map(dutyRow).join('')}</div>`;
     h += pickCard();
     // ຄົນທີ່ຂ້ອຍຕ້ອງປະເມີນ
     if (people.length) h += `<h2 class="sec-t">ຄົນທີ່ຂ້ອຍຕ້ອງປະເມີນ</h2><div class="pc-grid">${people.map(personCard).join('')}</div>`;
@@ -304,44 +299,13 @@
   function vKpi(emp) {
     const e = S(emp);
     if (!e) return notFound();
-    const g = G(e.group), k = kpiOf(emp), st = k ? k.status : 'none', m = me();
-    const canEdit = ownerOf(e) === m.code && openRound() && (st === 'none' || st === 'draft');
+    const g = G(e.group), k = kpiOf(emp);
     let h = `<a class="back" href="${backTo(emp)}">${ic('back')} ກັບຄືນ</a><h1>KPI ດ້ານ I — ${esc(e.name)}</h1>
       <p class="muted">${esc(e.pos)} · ${esc(e.dept)} · ກຸ່ມ ${esc(g ? g.name : '-')} · ນ້ຳໜັກດ້ານ I = ${g ? g.w[0] : '?'}%</p>`;
-    if (canEdit) {
-      if (!A.kedit || A.kedit.emp !== emp) {
-        const items = k && k.items.length ? k.items.map(x => Object.assign({}, x)) : A.B.config.iTemplate.map(t => ({ t, target: '', w: '' }));
-        A.kedit = { emp, items };
-      }
-      h += `<div class="alert info">ຂຽນຕົວຊີ້ວັດທີ່ວັດໄດ້ ແລະ ນ້ຳໜັກ %. ນ້ຳໜັກລວມຕ້ອງເທົ່າກັບ <b>${g.w[0]}%</b>.</div>`;
-      h += A.kedit.items.map((it, i) => `<div class="item kitem"><span class="qn">${i + 1}</span><div class="kfields">
-          <label class="f"><span>ຕົວຊີ້ວັດ</span><textarea class="in" rows="2" data-kf="t" data-i="${i}" maxlength="200">${esc(it.t)}</textarea></label>
-          <label class="f"><span>ເປົ້າໝາຍ / ວິທີວັດ</span><input class="in" data-kf="target" data-i="${i}" value="${esc(it.target)}" maxlength="300"></label>
-          <label class="f"><span>ນ້ຳໜັກ %</span><input class="in" type="number" inputmode="decimal" min="1" max="100" data-kf="w" data-i="${i}" value="${esc(it.w)}"></label></div>
-        <button class="icon-btn lab" data-act="kpiDel" data-i="${i}" aria-label="ລຶບຕົວຊີ້ວັດ ${i + 1}" title="ລຶບ">${ic('trash')}<span>ລຶບ</span></button></div>`).join('');
-      h += `<button class="btn block" data-act="kpiAdd" style="margin-bottom:16px" ${A.kedit.items.length >= 10 ? 'disabled' : ''}>+ ເພີ່ມຕົວຊີ້ວັດ</button>
-        <div class="fbar kbar no-print"><div id="wsum" class="wsum"></div><div class="kbtns"><button class="btn" data-act="kpiSave">${ic('file')} ເກັບໄວ້ກ່ອນ (ຍັງບໍ່ສົ່ງ)</button><button class="btn pri" data-act="kpiSubmit">${ic('send')} ສົ່ງ (ອະນຸມັດທັນທີ)</button></div></div>`;
-      A.after = updWsum;
-    } else if (!k) {
-      h += `<div class="card"><p>ຍັງບໍ່ໄດ້ຕັ້ງ KPI. ${esc(nm(ownerOf(e)))} ເປັນຜູ້ຕັ້ງ.</p></div>`;
-    } else {
-      h += `<div class="card">${kpiTable(k.items)}</div>`;
-      h += kpiActions(e, k);
-    }
+    h += k && k.status === 'ok' ? `<div class="card">${kpiTable(k.items)}</div>` : `<div class="card"><p>ຍັງບໍ່ມີ KPI — HR ຕ້ອງອັບໂຫລດໄຟລ໌ KPI ຂອງຄົນນີ້.</p></div>`;
     if (k && (k.hist || []).length) h += `<details><summary>ປະຫວັດ (${k.hist.length})</summary><div class="card">${k.hist.slice().reverse().map(x =>
       `<div class="small"><b>${esc(nm(x.by))}</b> — ${esc(x.act)}${x.msg ? ': ' + esc(x.msg) : ''} <span class="muted">${fdate(x.at)}</span></div>`).join('')}</div></details>`;
     return h;
-  }
-  function kpiActions(e, k) {
-    if (can('kpiReview') && k.status === 'ok' && openRound()) return `<button class="btn block" data-act="kpiUnlock" data-emp="${esc(e.code)}">ປົດລັອກ KPI ໃຫ້ແກ້ໄຂ (HR)</button>`;
-    return k.status === 'ok' ? '' : `<p class="muted">ສະຖານະ: ${KPI_ST[k.status][0]}</p>`;
-  }
-  function updWsum() {
-    const el = $('#wsum'); if (!el || !A.kedit) return;
-    const e = S(A.kedit.emp), need = G(e.group).w[0];
-    const sum = A.kedit.items.reduce((s, it) => s + (Number(it.w) || 0), 0);
-    el.className = 'wsum ' + (sum === need ? 'good' : 'bad');
-    el.textContent = `ນ້ຳໜັກລວມ: ${sum} / ${need}%` + (sum === need ? ' ✓ ຄົບ' : sum > need ? ' — ເກີນ' : ' — ຍັງຂາດ ' + (need - sum) + '%');
   }
 
   // ---------- forms ----------
@@ -570,7 +534,6 @@
     const has = (f, emp, by) => H.answers.some(a => a.form === f && a.emp === emp && a.by === by && a.status === 'sub');
     for (const p of H.progress) {
       const e = S(p.emp), x = (H.assign || []).find(q => q.emp === p.emp);
-      if (['none', 'draft'].includes(p.kpi)) add(ownerOf(e), 'ຕັ້ງ KPI: ' + e.name);
       if (r.status !== 'eval' || !x) continue;
       if (p.kpi === 'ok') x.f[1].forEach(by => { if (!has(1, e.code, by)) add(by, 'ປະເມີນລວມ: ' + e.name); });
       x.f[2].forEach(by => { if (!has(2, e.code, by)) add(by, 'ປະເມີນດ້ານ II: ' + e.name); });
@@ -587,12 +550,12 @@
     const kOk = cnt(p => p.kpi === 'ok'), f12 = cnt(p => p.f1 && p.f2), f3n = cnt(p => p.f3.of), f3d = cnt(p => p.f3.of && p.f3.done >= p.f3.of),
       f4n = cnt(p => p.f4), f4d = cnt(p => p.f4 && p.f4.done >= p.f4.of), noPeer = cnt(p => !p.f3.of);
     let h = `<div class="card-h"><h2>${esc(A.B.round.name)}</h2>${chip(ROUND_ST[A.B.round.status], 'teal')}</div><div class="stats">
-      ${stat('KPI ອະນຸມັດແລ້ວ', 'file', `${kOk}<small> / ${N}</small>`, N - kOk ? `ຍັງເຫຼືອ ${N - kOk} ຄົນ` : 'ຄົບທຸກຄົນ', N ? kOk / N : 0)}
+      ${stat('ມີ KPI ແລ້ວ', 'file', `${kOk}<small> / ${N}</small>`, N - kOk ? `ຍັງເຫຼືອ ${N - kOk} ຄົນ` : 'ຄົບທຸກຄົນ', N ? kOk / N : 0)}
       ${stat('ຫົວໜ້າປະເມີນ', 'shield', `${f12}<small> / ${N}</small>`, 'ສົ່ງຄົບທັງ 2 ຟອມ', N ? f12 / N : 0)}
       ${stat('ເພື່ອນປະເມີນ', 'users', `${f3d}<small> / ${f3n}</small>`, noPeer ? `${noPeer} ຄົນ ຍັງບໍ່ມີເພື່ອນ` : 'ຄົນທີ່ເພື່ອນສົ່ງຄົບ', f3n ? f3d / f3n : 0)}
       ${stat('ລູກນ້ອງປະເມີນ', 'pulse', `${f4d}<small> / ${f4n}</small>`, 'ຫົວໜ້າທີ່ລູກນ້ອງສົ່ງຄົບ', f4n ? f4d / f4n : 0)}</div>`;
     const noSup = P.filter(p => p.noSup);
-    if (noSup.length) h += `<details class="alert"><summary><b>${noSup.length} ຄົນ ຍັງບໍ່ໄດ້ເລືອກຜູ້ປະເມີນລວມ</b> (ຜູ້ຕັ້ງ KPI + ໃຫ້ຄະແນນລວມ) — <a href="#hr/work/emp">ໄປເລືອກ</a></summary><p class="small" style="margin:8px 0 0">${noSup.map(p => esc(nm(p.emp))).join(', ')}</p></details>`;
+    if (noSup.length) h += `<details class="alert"><summary><b>${noSup.length} ຄົນ ຍັງບໍ່ໄດ້ເລືອກຜູ້ປະເມີນລວມ</b> (ໃຫ້ຄະແນນລວມ) — <a href="#hr/work/emp">ໄປເລືອກ</a></summary><p class="small" style="margin:8px 0 0">${noSup.map(p => esc(nm(p.emp))).join(', ')}</p></details>`;
     const owe = owing(), oweK = Object.keys(owe).sort((a, b) => owe[b].length - owe[a].length);
     if (oweK.length) h += `<details class="card"><summary><b>ຜູ້ທີ່ຍັງຄ້າງວຽກ (${oweK.length} ຄົນ)</b> — ໃຊ້ຕິດຕາມ</summary>${oweK.map(c =>
       `<div style="border-top:1px solid var(--line);padding:6px 0"><b>${esc(nm(c))}</b> <span class="chip warn">${owe[c].length}</span><div class="muted small">${owe[c].map(esc).join(' · ')}</div></div>`).join('')}</details>`;
@@ -611,7 +574,7 @@
     if (!e || !H) return notFound();
     const ans = H.answers.filter(a => a.emp === emp);
     const k = kpiOf(emp);
-    let h = `<a class="back" href="#hr/progress">${ic('back')} ຄວາມຄືບໜ້າ</a><h2>${esc(e.name)}</h2><p class="muted">${esc(e.pos)} · ຜູ້ຕັ້ງ KPI: ${esc(nm(ownerOf(e)))}</p>
+    let h = `<a class="back" href="#hr/progress">${ic('back')} ຄວາມຄືບໜ້າ</a><h2>${esc(e.name)}</h2><p class="muted">${esc(e.pos)} · ຜູ້ປະເມີນລວມ: ${esc(nm(ownerOf(e)))}</p>
       <div class="card row between"><span>KPI: ${kchip(k ? k.status : 'none')}</span><a class="btn sm" href="#kpi/${esc(emp)}">ເປີດ KPI</a></div>`;
     h += `<div class="card"><h3>ຟອມທີ່ກ່ຽວຂ້ອງ</h3>${ans.length ? ans.map(a => `<div class="row" style="border-top:1px solid var(--line);padding:6px 0">
       <span class="grow">${FORM_NAME[a.form]} · ໂດຍ ${esc(nm(a.by))} <span class="muted small">${fdate(a.at)}</span></span>
@@ -752,8 +715,8 @@
   function hrRound() {
     const r = A.B.round, open = A.B.rounds.find(x => x.status === 'setup' || x.status === 'eval');
     const MOVES = {
-      setup: [['eval', 'ເປີດໃຫ້ປະເມີນ', 'pri', 'ທຸກຄົນຈະເລີ່ມກອກຟອມປະເມີນໄດ້ ແລະ ລະບົບຈະແບ່ງເພື່ອນຮ່ວມງານໃຫ້ເອງ. ຫົວໜ້າທີ່ຍັງບໍ່ສົ່ງ KPI ຍັງສົ່ງຕໍ່ໄດ້.']],
-      eval: [['closed', 'ປິດຮອບ ແລະ ຄິດໄລ່ຜົນ', 'pri', 'ຟອມທີ່ຍັງບໍ່ສົ່ງ ຈະບໍ່ຖືກນັບ.'], ['setup', 'ກັບໄປໄລຍະຕັ້ງ KPI', '', '']],
+      setup: [['eval', 'ເປີດໃຫ້ປະເມີນ', 'pri', 'ທຸກຄົນຈະເລີ່ມກອກຟອມປະເມີນໄດ້ ແລະ ລະບົບຈະແບ່ງເພື່ອນຮ່ວມງານໃຫ້ເອງ. HR ຍັງອັບໂຫລດ KPI ຕໍ່ໄດ້.']],
+      eval: [['closed', 'ປິດຮອບ ແລະ ຄິດໄລ່ຜົນ', 'pri', 'ຟອມທີ່ຍັງບໍ່ສົ່ງ ຈະບໍ່ຖືກນັບ.'], ['setup', 'ກັບໄປໄລຍະກະກຽມ', '', '']],
       closed: [['published', 'ປະກາດຜົນ ໃຫ້ພະນັກງານເຫັນ', 'ok', 'ພະນັກງານ ແລະ ຫົວໜ້າ ຈະເຫັນຜົນຂອງຕົນ.'], ['eval', 'ເປີດປະເມີນຄືນ', '', '']],
       published: [['closed', 'ຖອນການປະກາດ', '', '']]
     };
@@ -835,7 +798,7 @@
         <span class="grow">${esc(kpiFile(e))}</span>${by.length ? chip('ມອບໝາຍແລ້ວ · ' + by.join(', '), 'ok') : chip('KPI ຂອງຄົນນີ້', 'ok')}</label>`; }).join('');
     const folder = (name, ids) => `<details class="folder${ids.some(i => i.startsWith('overall:') && selG.has(i.slice(8))) ? ' mine' : ''}" open><summary>${ic('file')} <b>${esc(name)}</b>${ids.some(i => i.startsWith('overall:') && selG.has(i.slice(8))) ? ' ' + chip('ກຸ່ມຂອງຄົນທີ່ເລືອກ', 'ok') : ''}${ids.filter(i => W.fids.includes(i)).length ? ' ' + chip('ຕິກ ' + ids.filter(i => W.fids.includes(i)).length, 'teal') : ''}</summary>${ids.map(i => frow(i) + (i.startsWith('overall:') ? prows(i.slice(8)) : '')).join('')}</details>`;
     h += `<div class="card">${step(3, 'ເລືອກຟອມ (ຕິກໄດ້ຫຼາຍອັນ)', W.fids.length, 'fids')}
-      <p class="muted small" style="margin:0 0 8px">ຊື່ຟອມ ແລະ ໂຟເດີ ຕາມໄຟລ໌ KPI 2026 ທຸກຢ່າງ. ໄຟລ໌ KPI_..._2026 = ປະເມີນລວມ (ຕັ້ງ KPI + ໃຫ້ຄະແນນລວມ) ຂອງກຸ່ມນັ້ນ. ເລືອກໄດ້ເລີຍ: ຕິກໄຟລ໌ KPI ອັນໃດ ຄົນທີ່ເລືອກຈະໃຊ້ໄຟລ໌ນັ້ນ.</p>
+      <p class="muted small" style="margin:0 0 8px">ຊື່ຟອມ ແລະ ໂຟເດີ ຕາມໄຟລ໌ KPI 2026 ທຸກຢ່າງ. ໄຟລ໌ KPI_..._2026 = ປະເມີນລວມ (ໃຫ້ຄະແນນລວມ) ຂອງກຸ່ມນັ້ນ. ເລືອກໄດ້ເລີຍ: ຕິກໄຟລ໌ KPI ອັນໃດ ຄົນທີ່ເລືອກຈະໃຊ້ໄຟລ໌ນັ້ນ.</p>
       ${folders.map(f => folder(f.name, f.ids)).join('')}</div>`;
     const n = W.emps.length * W.fids.length * W.raters.length;
     h += `<div class="card"><label class="check"><input type="checkbox" id="e-remove" ${W.remove ? 'checked' : ''}> <span>ເອົາອອກ (ແທນການເພີ່ມ)</span></label></div>
@@ -852,8 +815,11 @@
     if (mode === 'easy') return hrEasy();
     if (mode === 'head') return hrHead();
     if (mode === 'io') return hrIO();
+    if (mode === 'kpi') return hrKpiUp();
     if (mode) return notFound();
-    return `<a class="card go" href="#hr/work/easy" style="border:2px solid var(--accent)"><div class="card-h">${ic('check')}<h3>ມອບໝາຍແບບງ່າຍ</h3>${chip('ໃຊ້ອັນນີ້ກ່ອນ', 'ok')}</div>
+    return `<a class="card go" href="#hr/work/kpi"><div class="card-h">${ic('file')}<h3>ອັບໂຫລດ KPI ລາຍຄົນ</h3></div>
+        <p class="muted small">ໄຟລ໌ KPI_ຊື່_2026.xlsx → ດ້ານ I ຂອງຄົນນັ້ນ</p></a>
+      <a class="card go" href="#hr/work/easy" style="border:2px solid var(--accent)"><div class="card-h">${ic('check')}<h3>ມອບໝາຍແບບງ່າຍ</h3>${chip('ໃຊ້ອັນນີ້ກ່ອນ', 'ok')}</div>
         <p class="muted small">ຜູ້ປະເມີນ → ຜູ້ຖືກປະເມີນ → ຟອມ → ບັນທຶກ</p></a>
       <a class="card go" href="#hr/work/io"><div class="card-h">${ic('down')}<h3>ນຳເຂົ້າ / ສົ່ງອອກ ດ້ວຍ Excel</h3></div>
         <p class="muted small">ແກ້ຫຼາຍຄົນພ້ອມກັນໃນ Excel</p></a>
@@ -966,6 +932,49 @@
     }
     return h;
   }
+  // ---------- ອັບໂຫລດ KPI ລາຍຄົນ: ໄຟລ໌ KPI_<ຊື່>_2026.xlsx → ດ້ານ I ຂອງຄົນນັ້ນ ----------
+  const nameKey = s => String(s || '').replace(/\.xlsx$/i, '').replace(/^KPI\s*[_\-]?\s*/i, '').replace(/_\d{4}.*$/, '').replace(/^(ທ້າວ|ນາງ|ທ່ານ)\s*/, '').replace(/[\s\u0ec8-\u0ecb]/g, '');
+  async function kupLoad(files) {
+    const evd = A.B.staff.filter(s => s.active !== false && G(s.group));
+    const find = n => { const k = nameKey(n); return k ? evd.filter(s => nameKey(s.name) === k) : []; };
+    const out = [];
+    for (const f of files) {
+      const row = { file: f.name, emp: '', items: [], err: '' };
+      try {
+        const x = await readXlsx(f, true);
+        row.items = x.items.map(i => ({ t: i.t, target: i.tg, w: i.w }));
+        const m = find(f.name).length ? find(f.name) : find(x.who);
+        if (m.length === 1) row.emp = m[0].code;
+      } catch (e) { row.err = 'ອ່ານໄຟລ໌ບໍ່ໄດ້'; }
+      out.push(row);
+    }
+    A.kup = (A.kup || []).concat(out); render();
+  }
+  function kupRows() {
+    return (A.kup || []).map(x => {
+      if (x.err && !x.items.length) return x;
+      const e = S(x.emp), g = e && G(e.group), sum = wsumOf(x.items);
+      const err = !x.items.length ? 'ບໍ່ພົບຕົວຊີ້ວັດດ້ານ I' : !e ? 'ເລືອກພະນັກງານ' : !g ? 'ຄົນນີ້ບໍ່ມີກຸ່ມ KPI'
+        : Math.abs(sum - g.w[0]) > 0.01 ? `ນ້ຳໜັກ ${sum}% ≠ ${g.w[0]}% (${g.name})` : (A.kup.filter(y => y.emp === x.emp).length > 1 ? 'ຊື່ຊ້ຳກັບໄຟລ໌ອື່ນ' : '');
+      return Object.assign({}, x, { err, sum });
+    });
+  }
+  function hrKpiUp() {
+    let h = `<a class="back" href="#hr/work">${ic('back')} ມອບໝາຍ</a><h2>ອັບໂຫລດ KPI ລາຍຄົນ</h2>`;
+    if (!openRound()) return h + `<div class="card"><p>ເຮັດໄດ້ເມື່ອມີຮອບທີ່ເປີດຢູ່ (HR › ຮອບປະເມີນ).</p></div>`;
+    const evd = A.B.staff.filter(s => s.active !== false && G(s.group)), has = new Set(A.B.kpi.filter(k => k.status === 'ok').map(k => k.emp));
+    const miss = evd.filter(s => !has.has(s.code)), rows = kupRows(), ok = rows.filter(x => !x.err);
+    h += `<div class="card"><p class="muted small" style="margin-top:0">ເລືອກໄຟລ໌ KPI_ຊື່_2026.xlsx (ເລືອກຫຼາຍໄຟລ໌ພ້ອມກັນໄດ້). ລະບົບອ່ານຕົວຊີ້ວັດດ້ານ I ແລະ ຈັບຄູ່ກັບພະນັກງານຕາມຊື່ໄຟລ໌. ບັນທຶກແລ້ວ ກອກຟອມປະເມີນລວມໄດ້ເລີຍ.</p>
+      <label class="btn block">${ic('down')} ເລືອກໄຟລ໌ Excel<input type="file" id="kup-file" accept=".xlsx" multiple hidden></label></div>`;
+    if (rows.length) h += `<div class="card"><div class="scroll"><table class="tbl small"><thead><tr><th>ໄຟລ໌</th><th>ພະນັກງານ</th><th class="n">ຂໍ້</th><th></th></tr></thead><tbody>
+      ${rows.map((x, i) => `<tr${x.err ? ' style="background:var(--bad-2)"' : ''}><td>${esc(x.file)}</td>
+        <td><select class="in kup-emp" data-i="${i}" aria-label="ພະນັກງານຂອງໄຟລ໌ ${esc(x.file)}"><option value="">— ເລືອກ</option>${evd.map(s => `<option value="${esc(s.code)}" ${s.code === x.emp ? 'selected' : ''}>${esc(s.name)} (${esc(s.code)})</option>`).join('')}</select></td>
+        <td class="n">${x.items.length}</td><td>${x.err ? `<b style="color:var(--bad)">${esc(x.err)}</b>` : '✓ ' + x.sum + '%' + (has.has(x.emp) ? ' <span class="muted small">(ແທນທີ່ຂອງເກົ່າ)</span>' : '')}</td></tr>`).join('')}</tbody></table></div>
+      <button class="btn pri block ${ok.length ? 'ready' : ''}" data-act="kpiUpSave" style="margin-top:10px" ${ok.length ? '' : 'disabled'}>${ic('check')} ບັນທຶກ ${ok.length} ຄົນ</button></div>`;
+    h += `<div class="card"><div class="card-h">${ic('file')}<h3>ມີ KPI ແລ້ວ ${evd.length - miss.length} / ${evd.length} ຄົນ</h3></div>
+      ${miss.length ? `<details><summary>ຍັງບໍ່ມີ ${miss.length} ຄົນ</summary><p class="small">${miss.map(s => esc(s.name)).join(', ')}</p></details>` : '<p class="muted">ຄົບທຸກຄົນ</p>'}</div>`;
+    return h;
+  }
   async function ioLoad(file) {
     const name = file.name;
     let rows;
@@ -1019,7 +1028,8 @@
     });
     return rows;
   }
-  async function readXlsx(file) {
+  // sec1: ໄຟລ໌ KPI ລາຍຄົນ — ເອົາແຕ່ດ້ານ I (ເຖິງແຖວ "ລວມ" ທຳອິດ) + ຊື່ພະນັກງານໃນໄຟລ໌
+  async function readXlsx(file, sec1) {
     const rows = await xlsxRows(file);
     const has = (o, s) => Object.values(o).some(v => typeof v === 'string' && v.includes(s));
     const hi = rows.findIndex(o => has(o, 'ນ້ຳໜັກ') && has(o, 'ຕົວຊີ້ວັດ'));
@@ -1030,10 +1040,14 @@
       if (v.includes('ລ/ດ')) cols.n = c; else if (v.includes('ຕົວຊີ້ວັດ')) cols.t = c; else if (v.includes('ຫົວໜ່ວຍ')) cols.u = c;
       else if (v.includes('ເປົ້າໝາຍ')) cols.tg = c; else if (v.includes('ນ້ຳໜັກ')) cols.w = c;
     }
-    const items = rows.slice(hi + 1).filter(o => typeof o[cols.n] === 'number' && o[cols.t]).map(o => ({
+    let body = rows.slice(hi + 1);
+    if (sec1) { const end = body.findIndex(o => typeof o[cols.n] === 'string' && o[cols.n].includes('ລວມ')); if (end >= 0) body = body.slice(0, end); }
+    const items = body.filter(o => typeof o[cols.n] === 'number' && o[cols.t]).map(o => ({
       t: String(o[cols.t]).replace(/\s+/g, ' ').trim(), u: String(o[cols.u] || '%'), tg: o[cols.tg] == null ? '' : String(o[cols.tg]), w: Number(o[cols.w]) || 0 }));
     if (items.length && wsumOf(items) <= 1.5) items.forEach(i => { i.w = Math.round(i.w * 10000) / 100; });   // Excel keeps 0.18 for 18%
-    return items;
+    if (!sec1) return items;
+    const who = Object.values(rows.find(o => Object.values(o).some(v => typeof v === 'string' && /Name and surname|ຊື່ ແລະ ນາມສະກຸນ/.test(v))) || {}).find(v => typeof v === 'string' && v.includes(':'));
+    return { items, who: who ? who.split(':').pop().trim() : '' };
   }
   const formUsers = id => {
     return Object.values(A.B.config.groups).filter(g => Object.values(g.fs || {}).includes(id)).map(g => g.name);
@@ -1083,8 +1097,7 @@
     let h = locked ? `<div class="alert">ກຳລັງປະເມີນຢູ່ — ແກ້ການຕັ້ງຄ່າບໍ່ໄດ້ຈົນກວ່າຈະປິດຮອບ</div>` : `<p class="muted small">ນ້ຳໜັກ 4 ດ້ານ ແລະ ສັດສ່ວນດ້ານ II ຕ້ອງລວມ = 100</p>`;
     h += `
     <fieldset id="cfg\" ${locked ? 'disabled' : ''} style="border:0;padding:0;margin:0">
-      <div class="card"><label class="f"><span>ຊື່ບໍລິສັດ (ສະແດງໃນໃບພິມ)</span><input class="in" id="c-org" value="${esc(C.orgName || '')}"></label>
-      <label class="f"><span>ແມ່ແບບຕົວຊີ້ວັດດ້ານ I (ສະເໜີໃຫ້ຫົວໜ້າຕອນຕັ້ງ KPI)</span><textarea class="in" id="c-itpl" rows="4">${lines(C.iTemplate)}</textarea></label></div>`;
+      <div class="card"><label class="f"><span>ຊື່ບໍລິສັດ (ສະແດງໃນໃບພິມ)</span><input class="in" id="c-org" value="${esc(C.orgName || '')}"></label></div>`;
     for (const [k, g] of Object.entries(C.groups)) {
       h += `<details class="card" data-g="${k}"><summary><b>${esc(g.name)}</b> — ${g.w.join(' / ')}</summary>
         <div class="scroll"><table class="tbl"><tr><th>ດ້ານ I</th><th>II</th><th>III</th><th>IV</th></tr><tr>${g.w.map((v, i) => `<td>${num('w', i, v)}</td>`).join('')}</tr>
@@ -1149,7 +1162,7 @@
       chrome();
       const [r, ...p] = (location.hash.slice(1) || 'home').split('/').map(decodeURIComponent);
       const R = { home: vHome, pick: vPick, p: vPerson, kpi: vKpi, form: vForm, res: p.length ? vRes : vResList, print: vPrint, hr: vHr };
-      if (r !== 'kpi') A.kedit = null;
+      if (r !== 'hr' || p[1] !== 'kpi') A.kup = null;
       if (r !== 'hr' || p[0] !== 'forms') A.fdraft = null;
       if (r !== 'hr' || p[0] !== 'work') A.work = null;
       if (r !== 'pick') { A.pick = null; A.pq = ''; }
@@ -1177,26 +1190,12 @@
     demoLogin(el) { call('login', { code: el.dataset.code, pin: '1234' }).then(r => { if (r.ok) go('#home'); }); },
     async logout() { await call('logout', {}, { noRender: true }); LSS(tokKey(), null); A.B = null; location.hash = ''; render(); },
     demoReset() { if (!confirm('ລ້າງຂໍ້ມູນທົດລອງທັງໝົດ ແລະ ເລີ່ມໃໝ່?')) return; A.store.reset(); LSS(tokKey(), null); A.B = null; location.hash = ''; render(); },
-    kpiAdd() { A.kedit.items.push({ t: '', target: '', w: '' }); render(); },
-    kpiDel(el) { A.kedit.items.splice(Number(el.dataset.i), 1); render(); },
-    async kpiSave(el, submit) {
-      const items = A.kedit.items.map(it => ({ t: String(it.t).trim(), target: String(it.target).trim(), w: Number(it.w) }));
-      if (!items.length) return toast('ຕ້ອງມີຕົວຊີ້ວັດຢ່າງໜ້ອຍ 1 ຂໍ້', 'err');
-      if (items.some(it => !it.t || !(it.w > 0))) return toast('ກະລຸນາໃສ່ຊື່ ແລະ ນ້ຳໜັກ ທຸກຕົວຊີ້ວັດ', 'err');
-      const emp = A.kedit.emp;
-      const r = await call('kpiSave', { emp, items }, { noRender: true });
-      if (!r.ok) return render();
-      if (submit !== true) { A.kedit = null; toast('ບັນທຶກຮ່າງແລ້ວ', 'ok'); return render(); }
-      const r2 = await call('kpiSubmit', { emp }, { noRender: true });
-      A.kedit = null;
-      if (r2.ok) { toast('ສົ່ງແລ້ວ · KPI ອະນຸມັດແລ້ວ', 'ok'); go(backTo(emp)); } else render();
+    async kpiUpSave() {
+      const ok = kupRows().filter(x => !x.err);
+      if (!ok.length || !confirm(`ບັນທຶກ KPI ${ok.length} ຄົນ? (ຄົນທີ່ມີ KPI ແລ້ວ ຈະຖືກແທນທີ່)`)) return;
+      const r = await call('kpiUpload', { list: ok.map(x => ({ emp: x.emp, items: x.items })) }, { noRender: true });
+      if (r.ok) { toast('ບັນທຶກ KPI ແລ້ວ ' + ok.length + ' ຄົນ', 'ok'); A.kup = null; } render();
     },
-    kpiSubmit(el) {
-      const e = S(A.kedit.emp), need = G(e.group).w[0], sum = A.kedit.items.reduce((s, it) => s + (Number(it.w) || 0), 0);
-      if (sum !== need) return toast(`ນ້ຳໜັກລວມຕ້ອງ = ${need}% (ດຽວນີ້ ${sum}%)`, 'err');
-      return ACT.kpiSave(el, true);
-    },
-    async kpiUnlock(el) { if (confirm('ປົດລັອກ KPI ນີ້ໃຫ້ຫົວໜ້າແກ້? ຫົວໜ້າຕ້ອງກົດສົ່ງໃໝ່.')) await call('kpiUnlock', { emp: el.dataset.emp }); },
     setPct(el) { const i = $(`[data-p="${el.dataset.k}"]`); i.value = el.dataset.v; updLive(); },
     async formSubmit() {
       const c = collectForm(), miss = missing(c);
@@ -1327,7 +1326,7 @@
     },
     async cfgSave() {
       const C = JSON.parse(JSON.stringify(A.B.config)), lines = v => v.split('\n').map(x => x.trim()).filter(Boolean);
-      C.orgName = $('#c-org').value; C.iTemplate = lines($('#c-itpl').value);
+      C.orgName = $('#c-org').value;
       for (const d of $$('#cfg details[data-g]')) {
         const g = C.groups[d.dataset.g];
         $$('[data-c="w"]', d).forEach(i => { g.w[Number(i.dataset.ci)] = Number(i.value); });
@@ -1426,8 +1425,7 @@
   });
   document.addEventListener('input', e => {
     const t = e.target;
-    if (t.dataset.kf && A.kedit) { A.kedit.items[Number(t.dataset.i)][t.dataset.kf] = t.value; updWsum(); }
-    else if (t.closest('#fm')) updLive();
+    if (t.closest('#fm')) updLive();
     else if (t.id === 'e-q1' || t.id === 'e-q3') { A.work[t.id === 'e-q1' ? 'q1' : 'q3'] = t.value; render(); const q = $('#' + t.id); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     else if (t.id === 'w-q') { A.work.q = t.value; render(); const q = $('#w-q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     else if (t.id === 'f-items') { const s = $('#f-wsum'); if (s) s.textContent = wsumOf(parseItems(t.value).map(i => ({ w: i.w }))); }
@@ -1447,6 +1445,8 @@
         .catch(() => toast('ອ່ານໄຟລ໌ບໍ່ໄດ້ — ໃຊ້ .xlsx ຫຼື .csv', 'err'));
     }
     else if (t.id === 'io-replace') A.io.replace = t.checked;
+    else if (t.id === 'kup-file') { const fs = [...t.files]; t.value = ''; kupLoad(fs); }
+    else if (t.classList.contains('kup-emp')) { A.kup[Number(t.dataset.i)].emp = t.value; render(); }
     else if (t.id === 'w-who') { Object.assign(A.work, { who: t.value, q: '' }, t.value ? workInit(t.value) : { sel: [] }); render(); }
     else if (t.classList.contains('w-c')) {
       const l = A.work.sel;

@@ -13,14 +13,14 @@ store.raw().staff.find(s => s.code === 'HS1').sup = '';              // section 
 ok(HR('evalAdd', { emps: ['HS1'], fids: ['overall', 'sup-head_sec', 'peer-spec'], raters: ['P01'] }));
 ok(HR('evalAdd', { emps: ['HS1'], fids: ['team-head_sec'], raters: ['S01', 'S02'] }));
 const kinds = c => ok(as(c)('boot')).boot.duties.filter(d => d.emp === 'HS1').map(d => d.kind + (d.fid ? ':' + d.fid : '') + (d.soon ? ':soon' : '')).sort();
-// round is still in setup: the rater already SEES what he must do (marked "soon"), and owns the KPI
-assert.deepEqual(kinds('P01'), ['f1:soon', 'f2:sup-head_sec:soon', 'f3:peer-spec:soon', 'kpiSet']);
+// round is still in setup: the rater already SEES what he must do (marked "soon")
+assert.deepEqual(kinds('P01'), ['f1:soon', 'f2:sup-head_sec:soon', 'f3:peer-spec:soon']);
 assert.deepEqual(kinds('S01'), ['f4:team-head_sec:soon']);
 bad = r => { assert.equal(r.ok, false); return r; };
 bad(as('S01')('answerSubmit', { form: 4, emp: 'HS1', fid: 'team-head_sec', ans: { v: Array(7).fill(80) } }));      // can't submit before the round opens
 ok(HR('roundStatus', { id: 'R2026', status: 'eval' }));
 assert.deepEqual(kinds('S01'), ['f4:team-head_sec']);                                                          // no longer "soon"
-assert.deepEqual(kinds('P01'), ['f1', 'f2:sup-head_sec', 'f3:peer-spec', 'kpiSet']);
+assert.deepEqual(kinds('P01'), ['f1', 'f2:sup-head_sec', 'f3:peer-spec']);
 ok(as('S01')('answerSubmit', { form: 4, emp: 'HS1', fid: 'team-head_sec', ans: { v: Array(7).fill(80) } }));
 ok(as('P01')('answerSubmit', { form: 2, emp: 'HS1', fid: 'sup-head_sec', ans: { v: Array(8).fill(90) } }));
 ok(as('P01')('answerSubmit', { form: 3, emp: 'HS1', fid: 'peer-spec', ans: { v: Array(6).fill(70) } }));

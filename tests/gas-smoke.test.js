@@ -52,7 +52,7 @@ assert.equal(b.staff.find(s => s.code === '007').sup, 'HD9');          // leadin
 assert.deepEqual(b.staff.find(s => s.code === 'HR001').roles, ['HR']);
 assert.equal(b.staff.find(s => s.code === 'HR001').active, true);
 assert.equal(sheets['ພະນັກງານ']._data()[0][0], 'ລະຫັດ');                  // Lao header row
-assert.equal(post({ a: 'kpiSave', t, emp: '007', items: [{ t: 'x', w: 75 }] }).ok, false); // HR is not 007's supervisor
+assert.equal(post({ a: 'kpiUpload', t, list: [{ emp: '007', items: [{ t: 'x', w: 70 }] }] }).ok, false); // SPEC needs I = 75
 assert.equal(post({ a: 'nope', t }).ok, false);
 // HR001 (HR role) gets "roles" by bootstrap; a saved role round-trips through the ສິດ tab
 assert.ok(post({ a: 'boot', t }).boot.me.perms.includes('roles'));

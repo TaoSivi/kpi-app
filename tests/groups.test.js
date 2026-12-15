@@ -29,11 +29,10 @@ const ok = r => { assert.equal(r.ok, true, r.err); return r; };
 const evald = staff.filter(s => C.groups[s.group]);
 const HR = as('H01');
 
-// 1) KPI: each supervisor sets 2 items = group's weight I; sending approves at once
+// 1) KPI: HR uploads 2 items = group's weight I; ready at once
 for (const e of evald) {
   const w = C.groups[e.group].w[0];
-  ok(as(e.sup)('kpiSave', { emp: e.code, items: [{ t: 'ຕົວຊີ້ວັດ 1', target: 'x', w: w - 5 }, { t: 'ຕົວຊີ້ວັດ 2', target: '', w: 5 }] }));
-  ok(as(e.sup)('kpiSubmit', { emp: e.code }));
+  ok(as('H01')('kpiUpload', { list: [{ emp: e.code, items: [{ t: 'ຕົວຊີ້ວັດ 1', target: 'x', w: w - 5 }, { t: 'ຕົວຊີ້ວັດ 2', target: '', w: 5 }] }] }));
   assert.equal(store.raw().kpi.find(k => k.emp === e.code).status, 'ok', 'KPI not approved ' + e.code);
 }
 // 2) open the round (peers were picked by HR above; nothing is split automatically)

@@ -22,33 +22,21 @@ for (const c of ['P01', 'D01', 'HD1', 'HD2', 'H01', 'HS1', 'S01', 'S02', 'S03', 
 const P = as('P01'), D = as('D01'), HD1 = as('HD1'), HD2 = as('HD2'), HR = as('H01'), HS1 = as('HS1'),
   S01 = as('S01'), S02 = as('S02'), S03 = as('S03'), V01 = as('V01');
 
-// --- KPI for S01 (SPEC, I = 75; sup HS1): sending it approves it at once, no review steps ---
-bad(S02('kpiSave', { emp: 'S01', items: [{ t: 'x', target: '', w: 75 }] }), /ສິດ/);
-ok(HS1('kpiSave', { emp: 'S01', items: [{ t: 'ປິດບັນຊີ', target: 'ວັນທີ 5', w: 50 }, { t: 'ລາຍງານ', target: '', w: 20 }] }));
-assert.equal(ok(S01('boot')).boot.kpi.length, 0);                 // employee doesn't see a draft
-bad(HS1('kpiSubmit', { emp: 'S01' }), /75/);
-ok(HS1('kpiSave', { emp: 'S01', items: [{ t: 'ປິດບັນຊີ', target: 'ວັນທີ 5', w: 50 }, { t: 'ລາຍງານ', target: '', w: 25 }] }));
-ok(HS1('kpiSubmit', { emp: 'S01' }));
+// --- KPI: HR uploads each person's file (section I) → ready at once; heads don't set KPI any more ---
+const up = (emp, items) => HR('kpiUpload', { list: [{ emp, items }] });
+for (const a of ['kpiSave', 'kpiSubmit', 'kpiUnlock', 'kpiHr', 'kpiAck', 'kpiAppr', 'kpiPres']) bad(HS1(a, { emp: 'S01' }), /ບໍ່ຮູ້ຈັກ/);
+bad(HS1('kpiUpload', { list: [{ emp: 'S01', items: [{ t: 'x', target: '', w: 75 }] }] }), /ສິດ/);
+bad(up('S01', [{ t: 'ປິດບັນຊີ', target: 'ວັນທີ 5', w: 50 }, { t: 'ລາຍງານ', target: '', w: 20 }]), /75/);   // SPEC needs I = 75
+bad(HR('kpiUpload', { list: [{ emp: 'S01', items: [{ t: 'a', w: 75 }] }, { emp: 'S02', items: [{ t: 'b', w: 10 }] }] }), /S|ນ້ຳໜັກ/);
+assert.equal(store.raw().kpi.length, 0);                          // one bad file → nothing saved
+ok(up('S01', [{ t: 'ປິດບັນຊີ', target: 'ວັນທີ 5', w: 50 }, { t: 'ລາຍງານ', target: '', w: 25 }]));
 assert.equal(store.raw().kpi.find(k => k.emp === 'S01').status, 'ok');
-assert.equal(ok(S01('boot')).boot.kpi.length, 1);                 // employee sees it once sent
-bad(HS1('kpiSave', { emp: 'S01', items: [{ t: 'x', target: '', w: 75 }] }), /ສົ່ງໄປແລ້ວ/);
-for (const a of ['kpiHr', 'kpiAck', 'kpiAppr', 'kpiPres']) bad(HR(a, { emp: 'S01', ok: true }), /ບໍ່ຮູ້ຈັກ/);   // review steps are gone
-assert.ok(!ok(HR('boot')).boot.duties.some(d => /^kpi(Hr|Ack|Appr|Pres)$/.test(d.kind)));
-
-// helper to set + send a KPI (approved at once)
-function approveAll(emp, supFn, w) {
-  ok(supFn('kpiSave', { emp, items: [{ t: 'ໜ້າທີ່', target: '', w }] }));
-  ok(supFn('kpiSubmit', { emp }));
-}
-approveAll('HS1', HD2, 65);
-approveAll('S03', HD2, 70);
-
-// HR unlock sends it back to draft so the head can edit and send again
-ok(HD1('kpiSave', { emp: 'V01', items: [{ t: 'ຂັບລົດປອດໄພ', target: '0 ອຸບັດຕິເຫດ', w: 80 }] }));
-ok(HD1('kpiSubmit', { emp: 'V01' }));
-bad(HD1('kpiUnlock', { emp: 'V01' }), /ສິດ/);
-ok(HR('kpiUnlock', { emp: 'V01', msg: 'ເພີ່ມຕົວຊີ້ວັດ' }));
-assert.equal(store.raw().kpi.find(k => k.emp === 'V01').status, 'draft');
+assert.equal(ok(S01('boot')).boot.kpi.length, 1);                 // the employee sees their KPI
+assert.ok(!ok(HS1('boot')).boot.duties.some(d => /^kpi/.test(d.kind)));   // no "set KPI" task for heads
+ok(HR('kpiUpload', { list: [{ emp: 'HS1', items: [{ t: 'ໜ້າທີ່', target: '', w: 65 }] }, { emp: 'S03', items: [{ t: 'ໜ້າທີ່', target: '', w: 70 }] }] }));
+ok(up('V01', [{ t: 'ຂັບລົດປອດໄພ', target: '0 ອຸບັດຕິເຫດ', w: 80 }]));
+ok(up('V01', [{ t: 'ຂັບລົດປອດໄພ', target: '0 ອຸບັດຕິເຫດ', w: 70 }, { t: 'ຮັກສາລົດ', target: '', w: 10 }]));   // re-upload replaces
+assert.equal(store.raw().kpi.find(k => k.emp === 'V01').items.length, 2);
 
 // a KPI left half-way in the old review chain counts as approved
 {
@@ -69,7 +57,7 @@ const f1S01 = { i: [90, 80], iii: pc(5, 80), iv: pc(3, 100), sac: 100, str: 'ຂ
 bad(HS1('answerSubmit', { form: 1, emp: 'S01', ans: f1S01 }), /ປະເມີນ/);   // round still setup
 bad(S01('roundStatus', { id: 'R2026', status: 'eval' }), /ສິດ/);
 ok(HR('roundStatus', { id: 'R2026', status: 'eval' }));
-bad(HS1('answerSubmit', { form: 1, emp: 'S02', ans: f1S01 }), /KPI/);       // S02 KPI not approved
+bad(HS1('answerSubmit', { form: 1, emp: 'S02', ans: f1S01 }), /KPI/);       // S02 has no KPI uploaded
 bad(HS1('answerSubmit', { form: 1, emp: 'S01', ans: Object.assign({}, f1S01, { iii: [80, 80] }) }));
 bad(HS1('answerSubmit', { form: 1, emp: 'S01', ans: Object.assign({}, f1S01, { i: [101, 80] }) }));
 bad(HS1('answerSubmit', { form: 1, emp: 'S01', ans: Object.assign({}, f1S01, { sac: undefined }) }));   // sacrifice % is required
@@ -128,7 +116,7 @@ bad(HR('roundCreate', { name: 'ຊ້ຳ' }), /ເປີດ/);
   const b = ok(HS1('boot')).boot;
   assert.equal(b.round.name, 'ປີ 2027');
   const k = store.raw().kpi.find(k => k.round === b.round.id && k.emp === 'S01');
-  assert.equal(k.status, 'draft'); assert.equal(k.items.length, 2);
+  assert.equal(k.status, 'ok'); assert.equal(k.items.length, 2);         // copied KPI is ready to use
 }
 // batch PIN (atomic: one bad item → nothing saved)
 bad(HR('setPin', { list: [{ code: 'S02', pin: '5555' }, { code: 'S03', pin: '12' }] }), /PIN/);
