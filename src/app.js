@@ -658,8 +658,13 @@
           chip('ເພື່ອນ: ' + (x.f[3].length ? x.f[3].length + ' ຄົນ' : 'ຍັງບໍ່ມີ'), x.f[3].length ? '' : 'warn')];
         if (g && g.split.sub > 0) c.push(chip('ລູກນ້ອງ: ' + x.f[4].length + ' ຄົນ', x.f[4].length ? '' : 'warn'));
         if (x.f[3].some(b => load[b] > 5)) c.push(chip('ມີຄົນປະເມີນຫຼາຍເກີນໄປ', 'warn'));
+        const mine = H.evals.filter(p => p.emp === x.emp);
+        const rows = mine.map(p => `<div class="row" style="justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)">
+            <span class="grow">${esc(nm(p.by))} <span class="muted">→ ${esc(fidName(p.fid))}</span></span>
+            <button class="btn sm bad" data-act="evalDel" data-emp="${esc(p.emp)}" data-by="${esc(p.by)}" data-form="${p.form}" data-fid="${esc(p.fid)}">ລຶບ</button></div>`).join('');
         return `<div class="list-row" style="cursor:default"><div class="grow"><b>${esc(e.name)}</b> <span class="muted small">${esc(e.dept)} · ${esc(e.pos)}</span>
-          <div class="small" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">${c.join('')}</div></div></div>`;
+          <div class="small" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">${c.join('')}</div>
+          ${mine.length ? `<details class="small" style="margin-top:6px"><summary>ແກ້ / ລຶບ ຜູ້ປະເມີນ (${mine.length})</summary>${rows}</details>` : ''}</div></div>`;
       }).join('') + `</div>`;
     return h;
   }
@@ -1307,6 +1312,15 @@
       if (errs.length) return toast(errs.join('\n'), 'err');
       const r = await call('configSave', { config: { forms: C.forms } }, { noRender: true });
       if (r.ok) { toast('ບັນທຶກຟອມແລ້ວ', 'ok'); go('#hr/forms'); } else render();
+    },
+    async evalDel(el) {   // ລຶບ 1 ຄູ່ (ຜູ້ປະເມີນ × ຟອມ) ຂອງຄົນນີ້ — ໃຊ້ evalAdd remove ທີ່ມີຢູ່ແລ້ວ
+      const { emp, by, fid } = el.dataset, form = Number(el.dataset.form);
+      // shortcut: answers ບໍ່ມີລະຫັດຟອມ → ກວດແຕ່ປະເພດຟອມ, ອາດເຕືອນເກີນ ຖ້າຜູ້ປະເມີນຄົນນີ້ມີຫຼາຍຟອມປະເພດດຽວກັນ
+      const sent = ((A.B.hr || {}).answers || []).some(a => a.emp === emp && a.by === by && a.form === form && a.status === 'sub');
+      const msg = `ລຶບ: ${nm(by)} ປະເມີນ ${nm(emp)} ດ້ວຍຟອມ "${fidName(fid)}"?` + (sent ? '\n\n⚠️ ຄົນນີ້ສົ່ງຟອມແລ້ວ — ລຶບແລ້ວ ຄະແນນທີ່ສົ່ງມາຈະບໍ່ຖືກນັບ.' : '');
+      if (!confirm(msg)) return;
+      const r = await call('evalAdd', { emps: [emp], fids: [form === 1 ? 'overall' : fid], raters: [by], remove: true });
+      if (r.ok) toast('ລຶບແລ້ວ', 'ok');
     },
     async formDel(el) {
       const f = A.B.config.forms.find(x => x.id === el.dataset.id), u = formUsers(el.dataset.id);
