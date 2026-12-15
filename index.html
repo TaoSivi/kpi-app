@@ -2197,6 +2197,16 @@ function makeDemoStore() {
           <div class="small" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">${c.join('')}</div>
           ${mine.length ? `<details class="small" style="margin-top:6px"><summary>ແກ້ / ລຶບ ຜູ້ປະເມີນ (${mine.length})</summary>${rows}</details>` : ''}</div></div>`;
       }).join('') + `</div>`;
+    // ມຸມກັບກັນ: ຜູ້ປະເມີນແຕ່ລະຄົນ → ປະເມີນໃຜແດ່
+    const sent = new Set((H.answers || []).filter(a => a.status === 'sub').map(a => a.emp + '|' + a.by + '|' + a.form));
+    const byR = groupBy(H.evals.filter(p => !A.hrDept || (S(p.by) || {}).dept === A.hrDept), p => p.by).sort((a, b) => b[1].length - a[1].length);
+    h += `<div class="card"><div class="card-h">${ic('users')}<h3>ຜູ້ປະເມີນ (${byR.length} ຄົນ) — ກົດຊື່ ເບິ່ງວ່າປະເມີນໃຜ</h3></div>`
+      + (byR.map(([by, L]) => {
+        const r = S(by) || { name: by }, done = L.filter(p => sent.has(p.emp + '|' + by + '|' + p.form)).length, ppl = new Set(L.map(p => p.emp)).size;
+        return `<details class="list-row" style="display:block;cursor:pointer"><summary><b>${esc(r.name)}</b> <span class="muted small">${esc(r.dept || '')} · ${esc(r.pos || '')}</span>
+            ${chip('ປະເມີນ ' + ppl + ' ຄົນ · ' + L.length + ' ຟອມ', 'teal')} ${chip('ສົ່ງແລ້ວ ' + done + '/' + L.length, done === L.length ? 'ok' : 'grey')}</summary>
+          ${L.map(p => `<div class="small" style="padding:4px 0 4px 12px;border-bottom:1px solid var(--line)">${sent.has(p.emp + '|' + by + '|' + p.form) ? '✅' : '⏳'} ${esc(nm(p.emp))} <span class="muted">→ ${esc(fidName(p.fid))}</span></div>`).join('')}</details>`;
+      }).join('') || '<p class="muted">ຍັງບໍ່ມີການມອບໝາຍ</p>') + `</div>`;
     return h;
   }
   function hrResults() {
@@ -2387,7 +2397,7 @@ function makeDemoStore() {
   const IO_HEAD = ['ລະຫັດຜູ້ຖືກປະເມີນ', 'ຊື່ຜູ້ຖືກປະເມີນ', 'ລະຫັດຜູ້ປະເມີນ', 'ຊື່ຜູ້ປະເມີນ', 'ຟອມ'];
   const fidName = id => {
     if (!id) return '';
-    if (id.startsWith('overall:')) return (A.B.config.groups[id.slice(8)] || {}).file || id;
+    if (id.startsWith('overall:')) { const g = A.B.config.groups[id.slice(8)] || {}; return g.file || (g.name ? 'ປະເມີນລວມ (' + g.name + ')' : id); }
     const f = A.B.config.forms.find(x => x.id === id); return f ? f.name : id;
   };
   function parseCsv(text) {
