@@ -562,11 +562,6 @@ function result(X, r, e) {
   sc.n = { peer: new Set(a3.map(a => a.by)).size, sub: new Set(a4.map(a => a.by)).size };       // ນັບເປັນຈຳນວນຄົນ (ບໍ່ແມ່ນຈຳນວນຟອມ) ເພື່ອປົກປິດຊື່
   return Object.assign({ emp: e.code, name: e.name, dept: e.dept, group: e.group, round: r.id, items: k ? k.items : [], f1, few: {} }, sc);
 }
-function mask(res) {
-  const m = clone(res);
-  for (const k of ['peer', 'sub']) if (m.n[k] === 1) { m.parts[k] = null; m.few[k] = true; }
-  return m;
-}
 
 // ---------- round / staff / peers / config (HR) ----------
 function roundCreate(X, u, req) {
@@ -897,7 +892,7 @@ function boot(X, u, req) {
   if (r && P.has('results')) results = evals.map(e => result(X, r, e));
   // ຄະແນນຂອງຕົນເອງ ເຫັນໄດ້ທັນທີ (ຊົ່ວຄາວ); ຂອງລູກນ້ອງ ເຫັນເມື່ອ HR ປະກາດຜົນແລ້ວ
   else if (r)
-    results = evals.filter(e => e.code === u.code || (r.status === 'published' && (e.sup === u.code || X.owner(e) === u.code))).map(e => mask(result(X, r, e)));
+    results = evals.filter(e => e.code === u.code || (r.status === 'published' && (e.sup === u.code || X.owner(e) === u.code))).map(e => result(X, r, e));   // owner 2026-12-15: show peer/sub average from the 1st answer (no 1-rater hiding)
   const out = {
     me: Object.assign(pub(u, true), { perms: [...P], own: X.owner(u) }), staff: (full ? X.db.staff : X.active()).map(s => Object.assign(pub(s, full), { own: X.owner(s) })), config: X.cfg,
     roles: X.db.roles,

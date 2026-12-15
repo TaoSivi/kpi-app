@@ -105,9 +105,9 @@ ok(HR('roundStatus', { id: 'R2026', status: 'published' }));
 {
   const mine = ok(S01('boot')).boot.results;
   assert.equal(mine.length, 1); assert.equal(mine[0].emp, 'S01');
-  assert.equal(mine[0].parts.peer, null); assert.equal(mine[0].few.peer, true);   // only 1 peer answered
+  assert.equal(mine[0].parts.peer, 60);                                           // 1 peer answered → shown
   const sup = ok(HD2('boot')).boot.results.find(r => r.emp === 'HS1');
-  assert.equal(sup.parts.sub, null); assert.equal(sup.few.sub, true);             // only S01 answered f4
+  assert.notEqual(sup.parts.sub, null);                                           // 1 sub answered → shown
   assert.ok(!ok(HD2('boot')).boot.results.some(r => r.emp === 'S01'));            // not a direct sub
 }
 ok(HR('roundCreate', { name: 'ປີ 2027', copyKpi: true }));
