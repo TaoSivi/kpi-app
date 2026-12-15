@@ -666,7 +666,14 @@
           <div class="small" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">${c.join('')}</div>
           ${mine.length ? `<details class="small" style="margin-top:6px"><summary>ແກ້ / ລຶບ ຜູ້ປະເມີນ (${mine.length})</summary>${rows}</details>` : ''}</div></div>`;
       }).join('') + `</div>`;
-    // ມຸມກັບກັນ: ຜູ້ປະເມີນແຕ່ລະຄົນ → ປະເມີນໃຜແດ່
+    return h;
+  }
+  // ມຸມກັບກັນ: ຜູ້ປະເມີນແຕ່ລະຄົນ → ປະເມີນໃຜແດ່ (#hr/work/raters)
+  function hrRaters() {
+    const H = A.B.hr;
+    let h = `<a class="back" href="#hr/work">${ic('back')} ມອບໝາຍ</a><h2>ຜູ້ປະເມີນ: ແຕ່ລະຄົນປະເມີນໃຜ</h2>`;
+    if (!H || !openRound()) return h + '<p class="muted">ຍັງບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່</p>';
+    h += deptFilter().replace(/<label class="check">.*<\/label>/, '');
     const sent = new Set((H.answers || []).filter(a => a.status === 'sub').map(a => a.emp + '|' + a.by + '|' + a.form));
     const byR = groupBy(H.evals.filter(p => !A.hrDept || (S(p.by) || {}).dept === A.hrDept), p => p.by).sort((a, b) => b[1].length - a[1].length);
     h += `<div class="card"><div class="card-h">${ic('users')}<h3>ຜູ້ປະເມີນ (${byR.length} ຄົນ) — ກົດຊື່ ເບິ່ງວ່າປະເມີນໃຜ</h3></div>`
@@ -831,11 +838,14 @@
     if (mode === 'head') return hrHead();
     if (mode === 'io') return hrIO();
     if (mode === 'kpi') return hrKpiUp();
+    if (mode === 'raters') return hrRaters();
     if (mode) return notFound();
     return `<a class="card go" href="#hr/work/kpi"><div class="card-h">${ic('file')}<h3>ອັບໂຫລດ KPI ລາຍຄົນ</h3></div>
         <p class="muted small">ໄຟລ໌ KPI_ຊື່_2026.xlsx → ດ້ານ I ຂອງຄົນນັ້ນ</p></a>
       <a class="card go" href="#hr/work/easy" style="border:2px solid var(--accent)"><div class="card-h">${ic('check')}<h3>ມອບໝາຍແບບງ່າຍ</h3>${chip('ໃຊ້ອັນນີ້ກ່ອນ', 'ok')}</div>
         <p class="muted small">ຜູ້ປະເມີນ → ຜູ້ຖືກປະເມີນ → ຟອມ → ບັນທຶກ</p></a>
+      <a class="card go" href="#hr/work/raters"><div class="card-h">${ic('users')}<h3>ຜູ້ປະເມີນ: ແຕ່ລະຄົນປະເມີນໃຜ</h3></div>
+        <p class="muted small">ລາຍຊື່ຜູ້ປະເມີນທີ່ HR ກຳນົດ → ກົດຊື່ ເບິ່ງຄົນທີ່ລາວປະເມີນ</p></a>
       <a class="card go" href="#hr/work/io"><div class="card-h">${ic('down')}<h3>ນຳເຂົ້າ / ສົ່ງອອກ ດ້ວຍ Excel</h3></div>
         <p class="muted small">ແກ້ຫຼາຍຄົນພ້ອມກັນໃນ Excel</p></a>
       <a class="card go" href="#hr/work/head"><div class="card-h">${ic('shield')}<h3>ຕັ້ງຫົວໜ້າໂດຍກົງ (ໂຄງສ້າງ)</h3></div>
