@@ -2506,6 +2506,8 @@ function makeDemoStore() {
   function hrKpiUp() {
     let h = `<a class="back" href="#hr/work">${ic('back')} ມອບໝາຍ</a><h2>ອັບໂຫລດ KPI ລາຍຄົນ</h2>`;
     if (!openRound()) return h + `<div class="card"><p>ເຮັດໄດ້ເມື່ອມີຮອບທີ່ເປີດຢູ່ (HR › ຮອບປະເມີນ).</p></div>`;
+    // ບໍ່ມີສິດ = server ປະຕິເສດການບັນທຶກ → ບອກກ່ອນ ບໍ່ໃຫ້ອັບໂຫລດແລ້ວຄິດວ່າສຳເລັດ
+    if (!can('kpiReview')) return h + `<div class="alert bad">ບັນຊີນີ້ ຍັງບໍ່ມີສິດ <b>ອັບໂຫລດ KPI ລາຍຄົນ</b> — ອັບໂຫລດແລ້ວຈະບໍ່ຖືກບັນທຶກ. ໃຫ້ Admin ຕິກສິດນີ້ໃຫ້ບົດບາດຂອງທ່ານ ໃນ ຈັດການ › ສິດ ແລະ ໜ້າທີ່, ແລ້ວເຂົ້າລະບົບໃໝ່.</div>`;
     const evd = A.B.staff.filter(s => s.active !== false && G(s.group)), has = new Set(A.B.kpi.filter(k => k.status === 'ok').map(k => k.emp));
     const miss = evd.filter(s => !has.has(s.code)), rows = kupRows(), ok = rows.filter(x => !x.err);
     h += `<div class="card"><p class="muted small" style="margin-top:0">ເລືອກໄຟລ໌ KPI_ຊື່_2026.xlsx (ເລືອກຫຼາຍໄຟລ໌ພ້ອມກັນໄດ້). ລະບົບອ່ານຕົວຊີ້ວັດດ້ານ I ແລະ ຈັບຄູ່ກັບພະນັກງານຕາມຊື່ໄຟລ໌. ບັນທຶກແລ້ວ ກອກຟອມປະເມີນລວມໄດ້ເລີຍ.</p>
