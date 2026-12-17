@@ -974,13 +974,14 @@
     const miss = evd.filter(s => !has.has(s.code)), rows = kupRows(), ok = rows.filter(x => !x.err);
     h += `<div class="card"><p class="muted small" style="margin-top:0">ເລືອກໄຟລ໌ KPI_ຊື່_2026.xlsx (ເລືອກຫຼາຍໄຟລ໌ພ້ອມກັນໄດ້). ລະບົບອ່ານຕົວຊີ້ວັດດ້ານ I ແລະ ຈັບຄູ່ກັບພະນັກງານຕາມຊື່ໄຟລ໌. ບັນທຶກແລ້ວ ກອກຟອມປະເມີນລວມໄດ້ເລີຍ.</p>
       <label class="btn block">${ic('down')} ເລືອກໄຟລ໌ Excel<input type="file" id="kup-file" accept=".xlsx" multiple hidden></label></div>`;
-    if (rows.length) h += `<div class="card"><div class="scroll"><table class="tbl small"><thead><tr><th>ໄຟລ໌</th><th>ພະນັກງານ</th><th class="n">ຂໍ້</th><th></th></tr></thead><tbody>
+    const nBad = rows.length - ok.length;
+    if (rows.length) h += `<div class="card">${nBad ? `<div class="alert bad" style="margin-top:0"><b>${nBad} ໄຟລ໌ມີບັນຫາ</b> (ແຖວສີແດງ) — ຈະບໍ່ຖືກບັນທຶກ ຈົນກວ່າຈະແກ້: ເລືອກພະນັກງານ ຫຼື ແກ້ນ້ຳໜັກໃນໄຟລ໌ ແລ້ວເລືອກໄຟລ໌ໃໝ່.</div>` : ''}<div class="scroll"><table class="tbl small"><thead><tr><th>ໄຟລ໌</th><th>ພະນັກງານ</th><th class="n">ຂໍ້</th><th></th></tr></thead><tbody>
       ${rows.map((x, i) => `<tr${x.err ? ' style="background:var(--bad-2)"' : ''}><td>${esc(x.file)}</td>
         <td><select class="in kup-emp" data-i="${i}" aria-label="ພະນັກງານຂອງໄຟລ໌ ${esc(x.file)}"><option value="">— ເລືອກ</option>${evd.map(s => `<option value="${esc(s.code)}" ${s.code === x.emp ? 'selected' : ''}>${esc(s.name)} (${esc(s.code)})</option>`).join('')}</select></td>
         <td class="n">${x.items.length}</td><td>${x.err ? `<b style="color:var(--bad)">${esc(x.err)}</b>` : '✓ ' + x.sum + '%' + (has.has(x.emp) ? ' <span class="muted small">(ແທນທີ່ຂອງເກົ່າ)</span>' : '')}</td></tr>`).join('')}</tbody></table></div>
       <button class="btn pri block ${ok.length ? 'ready' : ''}" data-act="kpiUpSave" style="margin-top:10px" ${ok.length ? '' : 'disabled'}>${ic('check')} ບັນທຶກ ${ok.length} ຄົນ</button></div>`;
     h += `<div class="card"><div class="card-h">${ic('file')}<h3>ມີ KPI ແລ້ວ ${evd.length - miss.length} / ${evd.length} ຄົນ</h3></div>
-      ${miss.length ? `<details><summary>ຍັງບໍ່ມີ ${miss.length} ຄົນ</summary><p class="small">${miss.map(s => esc(s.name)).join(', ')}</p></details>` : '<p class="muted">ຄົບທຸກຄົນ</p>'}</div>`;
+      ${miss.length ? `<details open><summary>ຍັງບໍ່ມີ ${miss.length} ຄົນ</summary><p class="small">${miss.map(s => esc(s.name)).join(', ')}</p></details>` : '<p class="muted">ຄົບທຸກຄົນ</p>'}</div>`;
     return h;
   }
   async function ioLoad(file) {
@@ -1199,10 +1200,10 @@
     async logout() { await call('logout', {}, { noRender: true }); LSS(tokKey(), null); A.B = null; location.hash = ''; render(); },
     demoReset() { if (!confirm('ລ້າງຂໍ້ມູນທົດລອງທັງໝົດ ແລະ ເລີ່ມໃໝ່?')) return; A.store.reset(); LSS(tokKey(), null); A.B = null; location.hash = ''; render(); },
     async kpiUpSave() {
-      const ok = kupRows().filter(x => !x.err);
-      if (!ok.length || !confirm(`ບັນທຶກ KPI ${ok.length} ຄົນ? (ຄົນທີ່ມີ KPI ແລ້ວ ຈະຖືກແທນທີ່)`)) return;
+      const rows = kupRows(), ok = rows.filter(x => !x.err), bad = rows.filter(x => x.err);
+      if (!ok.length || !confirm(`ບັນທຶກ KPI ${ok.length} ຄົນ? (ຄົນທີ່ມີ KPI ແລ້ວ ຈະຖືກແທນທີ່)` + (bad.length ? `\n\n⚠️ ${bad.length} ໄຟລ໌ມີບັນຫາ ຈະບໍ່ຖືກບັນທຶກ:\n` + bad.map(x => x.file + ' — ' + x.err).join('\n') : ''))) return;
       const r = await call('kpiUpload', { list: ok.map(x => ({ emp: x.emp, items: x.items })) }, { noRender: true });
-      if (r.ok) { toast('ບັນທຶກ KPI ແລ້ວ ' + ok.length + ' ຄົນ', 'ok'); A.kup = null; } render();
+      if (r.ok) { toast('ບັນທຶກ KPI ແລ້ວ ' + ok.length + ' ຄົນ' + (bad.length ? ' · ບໍ່ໄດ້ບັນທຶກ ' + bad.length + ' ໄຟລ໌' : ''), bad.length ? 'err' : 'ok'); A.kup = bad.length ? A.kup.filter(x => bad.some(b => b.file === x.file)) : null; } render();
     },
     setPct(el) { const i = $(`[data-p="${el.dataset.k}"]`); i.value = el.dataset.v; updLive(); },
     async formSubmit() {
