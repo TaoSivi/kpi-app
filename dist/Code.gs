@@ -449,7 +449,7 @@ function login(X, req) {
 // ---------- KPI ----------
 // HR ອັບໂຫລດໄຟລ໌ KPI ລາຍຄົນ (ດ້ານ I) → ໃຊ້ໄດ້ທັນທີ, ບໍ່ມີຂັ້ນຕັ້ງ/ສົ່ງ/ກວດ. list = [{emp, items:[{t, target, w}]}]; ຜິດ 1 ຄົນ = ບໍ່ບັນທຶກທັງໝົດ
 function kpiUpload(X, u, req) {
-  X.need(X.can(u, 'kpiReview'));
+  X.need(X.can(u, 'kpiReview') || X.can(u, 'peers'));   // ຄົນມອບໝາຍຟອມ ອັບໂຫລດ KPI ໄດ້ນຳ (owner 2026-12-17)
   const r = X.openRound();
   if (!r) throw E('ບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່');
   const list = req.list;
@@ -866,7 +866,7 @@ function pub(s, full) {
 function canSeeKpi(X, u, k) {
   const e = X.by(k.emp);
   if (!e) return false;
-  return X.can(u, 'kpiReview') || X.can(u, 'results') || (k.emp === u.code && k.status === 'ok') || e.sup === u.code || X.owner(e) === u.code ||
+  return X.can(u, 'kpiReview') || X.can(u, 'peers') || X.can(u, 'results') || (k.emp === u.code && k.status === 'ok') || e.sup === u.code || X.owner(e) === u.code ||
     (X.approverOf(e) === u.code && k.status === 'ok');
 }
 function duties(X, u, r) {

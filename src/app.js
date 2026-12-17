@@ -22,7 +22,7 @@
     staff: ['ຈັດການພະນັກງານ ແລະ PIN', 'ເພີ່ມ/ແກ້ລາຍຊື່, ນຳເຂົ້າຈາກ Excel, ຕັ້ງ PIN'],
     roles: ['ກຳນົດສິດ ແລະ ບົດບາດ', 'ສ້າງບົດບາດ, ເລືອກສິດ, ມອບບົດບາດໃຫ້ພະນັກງານ'],
     round: ['ຈັດການຮອບປະເມີນ', 'ສ້າງຮອບ, ເປີດປະເມີນ, ປິດຮອບ, ປະກາດຜົນ'],
-    peers: ['ກຳນົດໃຜປະເມີນໃຜ', 'ເລືອກວ່າໃຜຈະໃຫ້ຄະແນນແຕ່ລະຟອມ: ຫົວໜ້າ, ເພື່ອນ, ລູກນ້ອງ'],
+    peers: ['ກຳນົດໃຜປະເມີນໃຜ', 'ເລືອກວ່າໃຜຈະໃຫ້ຄະແນນແຕ່ລະຟອມ: ຫົວໜ້າ, ເພື່ອນ, ລູກນ້ອງ; ອັບໂຫລດ KPI ລາຍຄົນ'],
     config: ['ຕັ້ງຄ່ານ້ຳໜັກ ແລະ ຟອມ', 'ແກ້ນ້ຳໜັກ 4 ດ້ານ, ເພີ່ມ/ລຶບຟອມ, ເລືອກຟອມຂອງແຕ່ລະກຸ່ມ'],
     kpiReview: ['ອັບໂຫລດ KPI ລາຍຄົນ', 'ອັບໂຫລດໄຟລ໌ KPI ຂອງແຕ່ລະຄົນ, ເບິ່ງ KPI ທຸກຄົນ'],
     progress: ['ເບິ່ງຄວາມຄືບໜ້າ', 'ເຫັນວ່າໃຜກອກຟອມໃດແລ້ວ, ເປີດຟອມຄືນໃຫ້ແກ້'],
@@ -210,7 +210,7 @@
     const x = dutyInfo(d), t = `<span class="grow">${esc(dutyForm(d))}</span>`;
     if (d.soon) return `<div class="fbtn off">${t}${chip('ຍັງບໍ່ເປີດ', 'grey')}</div>`;
     // ຍັງບໍ່ມີໄຟລ໌ KPI ລາຍຄົນ: ບອກວ່າລໍຫຍັງ; HR ກົດໄປອັບໂຫລດໄດ້ເລີຍ
-    if (x.blocked) return can('kpiReview') ? `<a class="fbtn off" href="#hr/work/kpi">${t}${chip('ຍັງບໍ່ມີ KPI · ກົດອັບໂຫລດ', 'warn')}</a>`
+    if (x.blocked) return can('kpiReview') || can('peers') ? `<a class="fbtn off" href="#hr/work/kpi">${t}${chip('ຍັງບໍ່ມີ KPI · ກົດອັບໂຫລດ', 'warn')}</a>`
       : `<div class="fbtn off">${t}${chip('ລໍ HR ອັບໂຫລດໄຟລ໌ KPI', 'grey')}</div>`;
     return `<a class="fbtn${d.done ? ' done' : ''}" href="${x.href}">${t}${d.done ? chip('✓ ສົ່ງແລ້ວ', 'ok') : `<span class="pill-btn">ກອກ ${ic('go')}</span>`}</a>`;
   }
@@ -969,7 +969,7 @@
     let h = `<a class="back" href="#hr/work">${ic('back')} ມອບໝາຍ</a><h2>ອັບໂຫລດ KPI ລາຍຄົນ</h2>`;
     if (!openRound()) return h + `<div class="card"><p>ເຮັດໄດ້ເມື່ອມີຮອບທີ່ເປີດຢູ່ (HR › ຮອບປະເມີນ).</p></div>`;
     // ບໍ່ມີສິດ = server ປະຕິເສດການບັນທຶກ → ບອກກ່ອນ ບໍ່ໃຫ້ອັບໂຫລດແລ້ວຄິດວ່າສຳເລັດ
-    if (!can('kpiReview')) return h + `<div class="alert bad">ບັນຊີນີ້ ຍັງບໍ່ມີສິດ <b>ອັບໂຫລດ KPI ລາຍຄົນ</b> — ອັບໂຫລດແລ້ວຈະບໍ່ຖືກບັນທຶກ. ໃຫ້ Admin ຕິກສິດນີ້ໃຫ້ບົດບາດຂອງທ່ານ ໃນ ຈັດການ › ສິດ ແລະ ໜ້າທີ່, ແລ້ວເຂົ້າລະບົບໃໝ່.</div>`;
+    if (!can('kpiReview') && !can('peers')) return h + `<div class="alert bad">ບັນຊີນີ້ ຍັງບໍ່ມີສິດ <b>ອັບໂຫລດ KPI ລາຍຄົນ</b> — ອັບໂຫລດແລ້ວຈະບໍ່ຖືກບັນທຶກ. ໃຫ້ Admin ຕິກສິດນີ້ໃຫ້ບົດບາດຂອງທ່ານ ໃນ ຈັດການ › ສິດ ແລະ ໜ້າທີ່, ແລ້ວເຂົ້າລະບົບໃໝ່.</div>`;
     const evd = A.B.staff.filter(s => s.active !== false && G(s.group)), has = new Set(A.B.kpi.filter(k => k.status === 'ok').map(k => k.emp));
     const miss = evd.filter(s => !has.has(s.code)), rows = kupRows(), ok = rows.filter(x => !x.err);
     h += `<div class="card"><p class="muted small" style="margin-top:0">ເລືອກໄຟລ໌ KPI_ຊື່_2026.xlsx (ເລືອກຫຼາຍໄຟລ໌ພ້ອມກັນໄດ້). ລະບົບອ່ານຕົວຊີ້ວັດດ້ານ I ແລະ ຈັບຄູ່ກັບພະນັກງານຕາມຊື່ໄຟລ໌. ບັນທຶກແລ້ວ ກອກຟອມປະເມີນລວມໄດ້ເລີຍ.</p>

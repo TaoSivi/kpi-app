@@ -40,7 +40,7 @@ ok(HR('staffSave', { row: Object.assign(row('S02'), { roles: ['HRASSIST'] }) }))
 ok(S02('evalAdd', { emps: ['S01'], fids: ['peer-spec'], raters: ['V01'] }));
 bad(S02('staffSave', { row: row('S01') }), /ສິດ/);
 bad(S02('roundStatus', { id: 'R2026', status: 'eval' }), /ສິດ/);
-bad(S02('kpiUpload', { list: [{ emp: 'S01', items: [{ t: 'x', w: 75 }] }] }), /ສິດ/);
+ok(S02('kpiUpload', { list: [{ emp: 'S01', items: [{ t: 'x', w: 75 }] }] }));   // ຄົນມອບໝາຍຟອມ ອັບໂຫລດ KPI ໄດ້ນຳ
 
 // escalation guard: someone with "staff" but not "roles" can't change roles
 ok(HR('roleSave', { role: { code: 'CLERK', name: 'ພະນັກງານທະບຽນ', perms: ['staff'] } }));
