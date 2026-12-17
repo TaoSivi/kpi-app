@@ -1747,7 +1747,9 @@ function makeDemoStore() {
   function formBtn(d) {
     const x = dutyInfo(d), t = `<span class="grow">${esc(dutyForm(d))}</span>`;
     if (d.soon) return `<div class="fbtn off">${t}${chip('ຍັງບໍ່ເປີດ', 'grey')}</div>`;
-    if (x.blocked) return `<div class="fbtn off">${t}${chip('ຍັງບໍ່ມີ KPI', 'grey')}</div>`;
+    // ຍັງບໍ່ມີໄຟລ໌ KPI ລາຍຄົນ: ບອກວ່າລໍຫຍັງ; HR ກົດໄປອັບໂຫລດໄດ້ເລີຍ
+    if (x.blocked) return can('kpiReview') ? `<a class="fbtn off" href="#hr/work/kpi">${t}${chip('ຍັງບໍ່ມີ KPI · ກົດອັບໂຫລດ', 'warn')}</a>`
+      : `<div class="fbtn off">${t}${chip('ລໍ HR ອັບໂຫລດໄຟລ໌ KPI', 'grey')}</div>`;
     return `<a class="fbtn${d.done ? ' done' : ''}" href="${x.href}">${t}${d.done ? chip('✓ ສົ່ງແລ້ວ', 'ok') : `<span class="pill-btn">ກອກ ${ic('go')}</span>`}</a>`;
   }
   // ໜ້າຫຼັກສະແດງແຕ່ຊື່; ກົດເຂົ້າໄປ (#p/ລະຫັດ) ຈຶ່ງເຫັນວຽກທີ່ຕ້ອງເຮັດ
