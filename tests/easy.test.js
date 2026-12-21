@@ -112,4 +112,16 @@ assert.ok(!rows('S02', 3).includes('V01:peer-spec') && rows('S02', 3).includes('
   ok(A('H01')('evalAdd', { emps: ['S01'], fids: ['peer-spec'], raters: ['V01'] }));
   assert.deepEqual(ok(A('V01')('boot')).boot.duties.map(d => d.kind + ':' + d.emp + ':' + d.fid), ['f3:S01:peer-spec']);
 }
+// ---- form 1 rater can be swapped in one step; refused while the old rater's form 1 is submitted
+{
+  const st = memStore(), tk = handle({ a: 'login', code: 'H01', pin: '1234' }, st).token, hr = (a, x) => handle(Object.assign({ a, t: tk }, x || {}), st);
+  const f1 = () => st.raw().peers.filter(p => p.emp === 'S02' && p.form === 1).map(p => p.by);
+  ok(hr('evalAdd', { emps: ['S02'], fids: ['overall:SPEC'], raters: ['HD1'] })); assert.deepEqual(f1(), ['HD1']);
+  ok(hr('evalAdd', { emps: ['S02'], fids: ['overall:SPEC'], raters: ['S03'] })); assert.deepEqual(f1(), ['S03']);      // replaced, not added
+  st.raw().answers.push({ id: 'a1', round: 'R2026', form: 1, emp: 'S02', by: 'S03', status: 'sub', at: 1, ans: {} });
+  bad(hr('evalAdd', { emps: ['S02'], fids: ['overall:SPEC'], raters: ['HD1'] }), /ສົ່ງຟອມປະເມີນລວມແລ້ວ/); assert.deepEqual(f1(), ['S03']);
+  ok(hr('evalAdd', { emps: ['S02'], fids: ['overall:SPEC'], raters: ['S03'] }));                                     // same rater again: fine
+  st.raw().answers[st.raw().answers.length - 1].status = 'open';                                                      // HR reopened it
+  ok(hr('evalAdd', { emps: ['S02'], fids: ['overall:SPEC'], raters: ['HD1'] })); assert.deepEqual(f1(), ['HD1']);
+}
 console.log('easy: all passed');

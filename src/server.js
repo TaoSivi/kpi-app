@@ -381,7 +381,13 @@ function evalAdd(X, u, req) {
         const mine = raters.filter(c => c !== e.code);                                   // ຕົນເອງບໍ່ປະເມີນຕົນເອງ — ຂ້າມ
         if (remove) list = list.filter(p => !(p.fid === fidE && mine.includes(p.by)));
         else {
-          if (num === 1) { if (mine.length > 1) throw E('ປະເມີນລວມ ມີຜູ້ປະເມີນໄດ້ 1 ຄົນ'); if (mine.length) list = mine.map(by => ({ by, fid: fidE })); }
+          if (num === 1) {
+            if (mine.length > 1) throw E('ປະເມີນລວມ ມີຜູ້ປະເມີນໄດ້ 1 ຄົນ');
+            // ແທນຜູ້ປະເມີນລວມເກົ່າ — ບໍ່ໄດ້ຖ້າຄົນເກົ່າສົ່ງແລ້ວ (ຄະແນນເກົ່າຍັງຖືກນັບ) ຈົນກວ່າຈະເປີດຄືນຟອມນັ້ນ
+            const gone = mine.length ? list.find(p => !mine.includes(p.by) && X.subAns(r.id, 1, e.code).some(a => a.by === p.by)) : null;
+            if (gone) throw E(`${e.name}: ${(X.by(gone.by) || { name: gone.by }).name} ສົ່ງຟອມປະເມີນລວມແລ້ວ — ເປີດຄືນຟອມນັ້ນກ່ອນ (ຄວາມຄືບໜ້າ) ຈຶ່ງປ່ຽນຜູ້ປະເມີນໄດ້`);
+            if (mine.length) list = mine.map(by => ({ by, fid: fidE }));
+          }
           else for (const by of mine) if (!list.some(p => p.by === by && p.fid === fidE)) list.push({ by, fid: fidE });
         }
       }
