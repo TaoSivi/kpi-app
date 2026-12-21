@@ -159,6 +159,7 @@ function kpiUpload(X, u, req) {
   });
   for (const { e, clean, ex, file } of out) {
     const k = X.kpi(r.id, e.code), h = { at: X.now, by: u.code, act: 'HR ອັບໂຫລດ', msg: String(file || req.file || '').slice(0, 120) };   // ຊື່ໄຟລ໌ທີ່ອັບໂຫລດ → ສະແດງໃນໜ້າມອບໝາຍ
+    if (ex && k && k.ex && k.ex.peerHR != null) ex.peerHR = k.ex.peerHR;   // ຄະແນນເພື່ອນທີ່ HR ກອກ ບໍ່ຫາຍເວລາອັບໂຫລດໄຟລ໌ໃໝ່
     if (k) Object.assign(k, { items: clean, ex, status: 'ok', hist: (k.hist || []).concat(h) });
     else X.db.kpi.push({ id: X.store.uuid(), round: r.id, emp: e.code, items: clean, ex, status: 'ok', hist: [h] });
   }
@@ -193,7 +194,7 @@ function cleanAns(X, form, e, k, a, fid) {
     const i = a.i;
     if (!Array.isArray(i) || i.length !== k.items.length || !i.every(v => typeof v === 'number' && v >= 0 && v <= 100))
       throw E('ກະລຸນາໃສ່ % ບັນລຸ (0–100) ທຸກຕົວຊີ້ວັດ');
-    return { i, iii: r100(a.iii, g.iii.length), iv: r100(a.iv || [], g.w[3] ? g.iv.length : 0), sac: g.split.sac ? r100([a.sac], 1)[0] : null, str: txt(a.str), imp: txt(a.imp), cmt: txt(a.cmt) };
+    return { i, iii: r100(a.iii, g.iii.length), iv: r100(a.iv || [], g.w[3] ? g.iv.length : 0), sac: g.split.sac ? r100([a.sac], 1)[0] : null, sup: (g.iiRows || []).some(r => r.k === 'sup') ? r100([a.sup], 1)[0] : null, str: txt(a.str), imp: txt(a.imp), cmt: txt(a.cmt) };
   }
   const F = formOf(X, fid);
   return { f: F.id, v: r100(a.v, F.items.length), w: F.items.map(it => it.w), note: txt(a.note) };
@@ -240,6 +241,18 @@ function ansPct(X, a) {
   const III = (wv(a.ans.iii, g.iii.map(x => x.w)) || 0) * w[2] / 100, IV = w[3] ? (wv(a.ans.iv, g.iv.map(x => x.w)) || 0) * w[3] / 100 : 0, max = w[0] + w[2] + w[3];
   return max ? r1((I + III + IV) / max * 100) : null;
 }
+// HR ກອກຄະແນນ "ເພື່ອນຮ່ວມງານ" ດ້ານ II ຂອງຄົນໜຶ່ງ (ເອົາຈາກຄະແນນສະເລ່ຍທີ່ເພື່ອນປະເມີນ); ວ່າງ = ລຶບ → ກັບໄປໃຊ້ສະເລ່ຍອັດຕະໂນມັດ
+function peerSet(X, u, req) {
+  X.need(X.can(u, 'progress'));
+  const r = X.openRound(), e = X.by(req.emp), k = r && e && X.kpi(r.id, e.code);
+  if (!k || k.status !== 'ok') throw E('ຄົນນີ້ຍັງບໍ່ມີ KPI');
+  if (!SC.effG(X.cfg, e.group, k).split.peer) throw E('ກຸ່ມນີ້ບໍ່ມີຄະແນນເພື່ອນຮ່ວມງານ');
+  const raw = req.v == null ? '' : String(req.v).trim(), v = Math.round(Number(raw) * 10) / 10;
+  if (raw !== '' && !(Number.isFinite(v) && v >= 0 && v <= 100)) throw E('ຄະແນນຕ້ອງຢູ່ລະຫວ່າງ 0–100');
+  k.ex = Object.assign({}, k.ex);
+  if (raw === '') delete k.ex.peerHR; else k.ex.peerHR = v;
+  X.ch.add('kpi');
+}
 function answerReopen(X, u, req) {
   X.need(X.can(u, 'progress'));
   const a = X.db.answers.find(x => x.id === req.id);
@@ -261,6 +274,7 @@ function result(X, r, e) {
   const sc = SC.score(X.cfg, e.group, k ? k.items : [], f1, a2.map(a => a.ans), short ? [] : a3.map(a => a.ans), a4.map(a => a.ans), k);
   const pv = a3.map(a => SC.wavg(a.ans.v, a.ans.w)).filter(x => x != null);
   if (k && k.ex) { const g = SC.effG(X.cfg, e.group, k); sc.eg = { w: g.w, split: g.split, iii: g.iii, iv: g.iv, iiName: g.iiName }; }
+  sc.peerHR = k && k.ex && k.ex.peerHR != null ? k.ex.peerHR : null;
   Object.assign(sc, { peerAvg: pv.length ? SC.round1(pv.reduce((s, x) => s + x, 0) / pv.length) : null, peerMin: peerMin(X), peerShort: short });
   sc.n = { peer: peerN, sub: new Set(a4.map(a => a.by)).size };       // ນັບເປັນຈຳນວນຄົນ (ບໍ່ແມ່ນຈຳນວນຟອມ) ເພື່ອປົກປິດຊື່
   return Object.assign({ emp: e.code, name: e.name, dept: e.dept, group: e.group, round: r.id, items: k ? k.items : [], f1, few: {} }, sc);
@@ -680,7 +694,7 @@ function boot(X, u, req) {
 
 const ACTIONS = {
   boot: () => { }, logout, kpiUpload,
-  answerSubmit, answerReopen, staffSave, staffImport, setPin, myPin, roundCreate, roundStatus, roundReset, workHead, evalAdd, evalImport, pickSet, configSave, roleSave, roleDelete
+  answerSubmit, answerReopen, peerSet, staffSave, staffImport, setPin, myPin, roundCreate, roundStatus, roundReset, workHead, evalAdd, evalImport, pickSet, configSave, roleSave, roleDelete
 };
 
 if (typeof module !== 'undefined') module.exports = { handle };

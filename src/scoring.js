@@ -290,9 +290,9 @@ function score(cfg, code, items, f1, f2, f3list, f4list, kpi) {
   const form = a => (a ? wavg(a.v, a.w) : null);
   const f2l = Array.isArray(f2) ? f2 : f2 ? [f2] : [];   // ຫຼາຍຟອມຫົວໜ້າ → ສະເລ່ຍ
   const parts = {
-    sup: avg(f2l.map(form).filter(x => x != null)),
+    sup: f1 && f1.sup != null ? f1.sup : avg(f2l.map(form).filter(x => x != null)),   // ໄຟລ໌ KPI ມີແຖວຫົວໜ້າ → ຜູ້ປະເມີນລວມກອກໃນຟອມ 1
     sac: f1 && sp.sac ? f1.sac : null,
-    peer: avg((f3list || []).map(form).filter(x => x != null)),
+    peer: kpi && kpi.ex && kpi.ex.peerHR != null ? kpi.ex.peerHR : avg((f3list || []).map(form).filter(x => x != null)),   // HR ກອກເອງ (ເອົາຈາກສະເລ່ຍເພື່ອນ) ມາກ່ອນ
     sub: sp.sub > 0 ? avg((f4list || []).map(form).filter(x => x != null)) : null
   };
   let num = 0, den = 0, redistributed = false;

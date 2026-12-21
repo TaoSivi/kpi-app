@@ -32,3 +32,23 @@ assert.ok(Math.abs(r.III - (100 * 5 / 15) * g.w[2] / 100) < 1e-9);              
 assert.deepEqual(r.eg.iii.map(x => x.w), [5, 10]);
 assert.equal(r.parts.sac, 100);
 console.log('perperson: all passed');
+// file with a "from the line manager" row: the overall form asks for it (required) and it feeds II.sup; HR sets the peer part
+const exR = Object.assign({}, ex, { iiRows: [{ n: 1, k: 'sup', t: 'sup', u: '%', tg: '80%', w: 7 }, { n: 3, k: 'peer', t: 'peer', u: '%', tg: '10%', w: 5 }, { n: 4, k: 'sac', t: 'sac', u: '%', tg: '10%', w: 3 }] });
+ok(as('H01')('answerReopen', { id: ok(HR('boot')).boot.hr.answers.find(a => a.emp === 'S01' && a.form === 1).id }));
+ok(HR('kpiUpload', { list: [{ emp: 'S01', items, ex: exR }] }));
+const A1 = { i: [100, 100], iii: [100, 0], iv: [100, 100], sac: 100 };
+assert.equal(as('HS1')('answerSubmit', { form: 1, emp: 'S01', ans: A1 }).ok, false);               // sup missing
+ok(as('HS1')('answerSubmit', { form: 1, emp: 'S01', ans: Object.assign({ sup: 80 }, A1) }));
+let r2 = ok(HR('boot')).boot.results.find(x => x.emp === 'S01');
+assert.equal(r2.parts.sup, 80);
+assert.equal(as('S01')('peerSet', { emp: 'S01', v: 90 }).ok, false);                                // only HR
+assert.equal(HR('peerSet', { emp: 'S01', v: 120 }).ok, false);
+ok(HR('peerSet', { emp: 'S01', v: 90 }));
+r2 = ok(HR('boot')).boot.results.find(x => x.emp === 'S01');
+assert.equal(r2.parts.peer, 90); assert.equal(r2.peerHR, 90);
+ok(HR('answerReopen', { id: ok(HR('boot')).boot.hr.answers.find(a => a.emp === 'S01' && a.form === 1).id }));
+ok(HR('kpiUpload', { list: [{ emp: 'S01', items, ex: exR }] }));                                     // re-upload keeps HR's peer score
+assert.equal(ok(HR('boot')).boot.results.find(x => x.emp === 'S01').peerHR, 90);
+ok(HR('peerSet', { emp: 'S01', v: '' }));
+assert.equal(ok(HR('boot')).boot.results.find(x => x.emp === 'S01').peerHR, null);
+console.log('perperson (sup + HR peer): passed');

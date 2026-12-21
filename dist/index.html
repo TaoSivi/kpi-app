@@ -839,9 +839,9 @@ function score(cfg, code, items, f1, f2, f3list, f4list, kpi) {
   const form = a => (a ? wavg(a.v, a.w) : null);
   const f2l = Array.isArray(f2) ? f2 : f2 ? [f2] : [];   // ຫຼາຍຟອມຫົວໜ້າ → ສະເລ່ຍ
   const parts = {
-    sup: avg(f2l.map(form).filter(x => x != null)),
+    sup: f1 && f1.sup != null ? f1.sup : avg(f2l.map(form).filter(x => x != null)),   // ໄຟລ໌ KPI ມີແຖວຫົວໜ້າ → ຜູ້ປະເມີນລວມກອກໃນຟອມ 1
     sac: f1 && sp.sac ? f1.sac : null,
-    peer: avg((f3list || []).map(form).filter(x => x != null)),
+    peer: kpi && kpi.ex && kpi.ex.peerHR != null ? kpi.ex.peerHR : avg((f3list || []).map(form).filter(x => x != null)),   // HR ກອກເອງ (ເອົາຈາກສະເລ່ຍເພື່ອນ) ມາກ່ອນ
     sub: sp.sub > 0 ? avg((f4list || []).map(form).filter(x => x != null)) : null
   };
   let num = 0, den = 0, redistributed = false;
@@ -1095,6 +1095,7 @@ function kpiUpload(X, u, req) {
   });
   for (const { e, clean, ex, file } of out) {
     const k = X.kpi(r.id, e.code), h = { at: X.now, by: u.code, act: 'HR ອັບໂຫລດ', msg: String(file || req.file || '').slice(0, 120) };   // ຊື່ໄຟລ໌ທີ່ອັບໂຫລດ → ສະແດງໃນໜ້າມອບໝາຍ
+    if (ex && k && k.ex && k.ex.peerHR != null) ex.peerHR = k.ex.peerHR;   // ຄະແນນເພື່ອນທີ່ HR ກອກ ບໍ່ຫາຍເວລາອັບໂຫລດໄຟລ໌ໃໝ່
     if (k) Object.assign(k, { items: clean, ex, status: 'ok', hist: (k.hist || []).concat(h) });
     else X.db.kpi.push({ id: X.store.uuid(), round: r.id, emp: e.code, items: clean, ex, status: 'ok', hist: [h] });
   }
@@ -1129,7 +1130,7 @@ function cleanAns(X, form, e, k, a, fid) {
     const i = a.i;
     if (!Array.isArray(i) || i.length !== k.items.length || !i.every(v => typeof v === 'number' && v >= 0 && v <= 100))
       throw E('ກະລຸນາໃສ່ % ບັນລຸ (0–100) ທຸກຕົວຊີ້ວັດ');
-    return { i, iii: r100(a.iii, g.iii.length), iv: r100(a.iv || [], g.w[3] ? g.iv.length : 0), sac: g.split.sac ? r100([a.sac], 1)[0] : null, str: txt(a.str), imp: txt(a.imp), cmt: txt(a.cmt) };
+    return { i, iii: r100(a.iii, g.iii.length), iv: r100(a.iv || [], g.w[3] ? g.iv.length : 0), sac: g.split.sac ? r100([a.sac], 1)[0] : null, sup: (g.iiRows || []).some(r => r.k === 'sup') ? r100([a.sup], 1)[0] : null, str: txt(a.str), imp: txt(a.imp), cmt: txt(a.cmt) };
   }
   const F = formOf(X, fid);
   return { f: F.id, v: r100(a.v, F.items.length), w: F.items.map(it => it.w), note: txt(a.note) };
@@ -1176,6 +1177,18 @@ function ansPct(X, a) {
   const III = (wv(a.ans.iii, g.iii.map(x => x.w)) || 0) * w[2] / 100, IV = w[3] ? (wv(a.ans.iv, g.iv.map(x => x.w)) || 0) * w[3] / 100 : 0, max = w[0] + w[2] + w[3];
   return max ? r1((I + III + IV) / max * 100) : null;
 }
+// HR ກອກຄະແນນ "ເພື່ອນຮ່ວມງານ" ດ້ານ II ຂອງຄົນໜຶ່ງ (ເອົາຈາກຄະແນນສະເລ່ຍທີ່ເພື່ອນປະເມີນ); ວ່າງ = ລຶບ → ກັບໄປໃຊ້ສະເລ່ຍອັດຕະໂນມັດ
+function peerSet(X, u, req) {
+  X.need(X.can(u, 'progress'));
+  const r = X.openRound(), e = X.by(req.emp), k = r && e && X.kpi(r.id, e.code);
+  if (!k || k.status !== 'ok') throw E('ຄົນນີ້ຍັງບໍ່ມີ KPI');
+  if (!SC.effG(X.cfg, e.group, k).split.peer) throw E('ກຸ່ມນີ້ບໍ່ມີຄະແນນເພື່ອນຮ່ວມງານ');
+  const raw = req.v == null ? '' : String(req.v).trim(), v = Math.round(Number(raw) * 10) / 10;
+  if (raw !== '' && !(Number.isFinite(v) && v >= 0 && v <= 100)) throw E('ຄະແນນຕ້ອງຢູ່ລະຫວ່າງ 0–100');
+  k.ex = Object.assign({}, k.ex);
+  if (raw === '') delete k.ex.peerHR; else k.ex.peerHR = v;
+  X.ch.add('kpi');
+}
 function answerReopen(X, u, req) {
   X.need(X.can(u, 'progress'));
   const a = X.db.answers.find(x => x.id === req.id);
@@ -1197,6 +1210,7 @@ function result(X, r, e) {
   const sc = SC.score(X.cfg, e.group, k ? k.items : [], f1, a2.map(a => a.ans), short ? [] : a3.map(a => a.ans), a4.map(a => a.ans), k);
   const pv = a3.map(a => SC.wavg(a.ans.v, a.ans.w)).filter(x => x != null);
   if (k && k.ex) { const g = SC.effG(X.cfg, e.group, k); sc.eg = { w: g.w, split: g.split, iii: g.iii, iv: g.iv, iiName: g.iiName }; }
+  sc.peerHR = k && k.ex && k.ex.peerHR != null ? k.ex.peerHR : null;
   Object.assign(sc, { peerAvg: pv.length ? SC.round1(pv.reduce((s, x) => s + x, 0) / pv.length) : null, peerMin: peerMin(X), peerShort: short });
   sc.n = { peer: peerN, sub: new Set(a4.map(a => a.by)).size };       // ນັບເປັນຈຳນວນຄົນ (ບໍ່ແມ່ນຈຳນວນຟອມ) ເພື່ອປົກປິດຊື່
   return Object.assign({ emp: e.code, name: e.name, dept: e.dept, group: e.group, round: r.id, items: k ? k.items : [], f1, few: {} }, sc);
@@ -1616,7 +1630,7 @@ function boot(X, u, req) {
 
 const ACTIONS = {
   boot: () => { }, logout, kpiUpload,
-  answerSubmit, answerReopen, staffSave, staffImport, setPin, myPin, roundCreate, roundStatus, roundReset, workHead, evalAdd, evalImport, pickSet, configSave, roleSave, roleDelete
+  answerSubmit, answerReopen, peerSet, staffSave, staffImport, setPin, myPin, roundCreate, roundStatus, roundReset, workHead, evalAdd, evalImport, pickSet, configSave, roleSave, roleDelete
 };
 
 if (typeof module !== 'undefined') module.exports = { handle };
@@ -1980,6 +1994,7 @@ function makeDemoStore() {
       const items = k ? k.items : [];
       // ລຽງ I, II, III, IV ຕາມ Excel (II = ສ່ວນຄວາມເສຍສະຫຼະ ທີ່ຜູ້ປະເມີນລວມໃຫ້; ນ້ຳໜັກສະແດງເປັນ % ຂອງທັງໝົດ ຄືໃນ Excel)
       return { title: 'ປະເມີນລວມ', items, texts: ['str', 'imp', 'cmt'], groups: [['i', items]]
+        .concat((g.iiRows || []).some(r => r.k === 'sup') ? [['sup', [Object.assign({ t: 'ການປະເມີນຈາກຫົວໜ້າສາຍງານ', tg: '' }, g.iiRows.find(r => r.k === 'sup'))]]] : [])
         .concat(g.split.sac ? [['sac', [Object.assign({ t: 'ຄວາມເສຍສະຫຼະຕໍ່ອົງກອນ', tg: '', w: Math.round(g.w[1] * g.split.sac) / 100 }, (g.iiRows || []).find(r => r.k === 'sac'))]]] : [])
         .concat([['iii', g.iii]], g.w[3] ? [['iv', g.iv]] : []) };
     }
@@ -1998,7 +2013,7 @@ function makeDemoStore() {
     let st = prev ? prev.ans : null;
     if (!done) { try { st = JSON.parse(LSG(draftKey(n, emp, fid)) || 'null') || st; } catch (x) { /* ignore */ } }
     st = st || {};
-    const sv = name => (name === 'sac' && st.sac != null && !Array.isArray(st.sac) ? [st.sac] : st[name]);
+    const sv = name => (['sac', 'sup'].includes(name) && st[name] != null && !Array.isArray(st[name]) ? [st[name]] : st[name]);
     const noKpi = n === 1 && !sp.items.length, noForm = noKpi || (n > 1 && !sp.F);   // ບໍ່ມີ KPI ດ້ານ I = ບໍ່ເປີດຟອມ (ບໍ່ໃຫ້ກອກຟອມທີ່ຂາດດ້ານ I)
     const kind = { 1: 'ປະເມີນລວມ', 2: f2Title(g), 3: 'ປະເມີນເພື່ອນຮ່ວມງານ', 4: 'ປະເມີນຫົວໜ້າ' }[n];
     let h = `<a class="back" href="${backTo(e.code)}">${ic('back')} ກັບຄືນ</a><div class="card fhead"><div class="fh-top"><div class="avatar lg" aria-hidden="true">${esc(initial(e.name))}</div>
@@ -2027,14 +2042,14 @@ function makeDemoStore() {
     const SEC = {
       i: ['I', 'ຄວາມສາມາດ ແລະ ຂອບເຂດວຽກງານ', 'ໃສ່ % ທີ່ບັນລຸເປົ້າໝາຍ (0–100) ຂອງແຕ່ລະຕົວຊີ້ວັດ', g.w[0] + '%'],
       iii: ['III', 'ລະບຽບວິໄນ', HINT, g.w[2] + '%'], iv: ['IV', 'ເສດຖະກິດ ການເມືອງ-ສັງຄົມ', HINT, g.w[3] + '%'],
-      sac: ['II', esc(g.iiName), 'ທ່ານປະເມີນສະເພາະຂໍ້ຄວາມເສຍສະຫຼະ — ສ່ວນອື່ນຂອງດ້ານ II ມາຈາກຄົນອື່ນ', g.w[1] + '%'],
+      sac: ['II', esc(g.iiName), (g.iiRows || []).some(r => r.k === 'sup') ? 'ທ່ານກອກຂໍ້ຫົວໜ້າສາຍງານ ແລະ ຄວາມເສຍສະຫຼະ — ຂໍ້ເພື່ອນຮ່ວມງານ HR ເປັນຜູ້ກອກ' : 'ທ່ານປະເມີນສະເພາະຂໍ້ຄວາມເສຍສະຫຼະ — ສ່ວນອື່ນຂອງດ້ານ II ມາຈາກຄົນອື່ນ', g.w[1] + '%'],
       v: [n === 2 ? 'II' : ic(n === 3 ? 'users' : 'pulse'), sp.F ? esc(sp.F.name) : '', HINT, '']
     };
     // ດ້ານ II: ສະແດງທຸກແຖວຕາມ Excel; ແຖວທີ່ຄົນອື່ນເປັນຜູ້ໃຫ້ຄະແນນ (ຫົວໜ້າ/ເພື່ອນ/ລູກນ້ອງ) ບໍ່ຕ້ອງກອກ
-    const FROM = { sup: 'ຫົວໜ້າສາຍງານ', sub: 'ລູກນ້ອງ', peer: 'ເພື່ອນຮ່ວມງານ' };
-    const iiRows = (its, val) => (g.iiRows || []).map(r => r.k === 'sac' ? prow('sac', 0, its[0], val) : `<div class="qrow krow"><div class="qt"><span class="qn">${r.n != null ? r.n : ''}</span><div class="qtx"><b>${esc(r.t)}</b> ${chip(r.w + '%')}
+    const FROM = { sup: 'ຫົວໜ້າສາຍງານ', sub: 'ລູກນ້ອງ', peer: 'HR (ຈາກຄະແນນສະເລ່ຍທີ່ເພື່ອນປະເມີນ)' };
+    const iiRows = (its, val) => (g.iiRows || []).map(r => r.k === 'sac' ? prow('sac', 0, its[its.length - 1], val) : r.k === 'sup' ? prow('sup', 0, sp.groups.find(x => x[0] === 'sup')[1][0], sv('sup') && sv('sup')[0]) : `<div class="qrow krow"><div class="qt"><span class="qn">${r.n != null ? r.n : ''}</span><div class="qtx"><b>${esc(r.t)}</b> ${chip(r.w + '%')}
       <div class="muted small">${r.u ? 'ຫົວໜ່ວຍ: ' + esc(r.u) + (r.tg ? ' · ' : '') : ''}${r.tg ? 'ເປົ້າໝາຍ: ' + esc(r.tg) : ''}</div></div></div><div class="kin muted small">ໃຫ້ຄະແນນໂດຍ ${FROM[r.k] || 'ຄົນອື່ນ'} — ທ່ານບໍ່ຕ້ອງກອກ</div></div>`).join('');
-    for (const [name, its] of sp.groups) if (its.length && !noKpi) h += sec(name, ...SEC[name], name === 'sac' && (g.iiRows || []).length ? iiRows(its, sv(name) && sv(name)[0]) : its.map((it, i) => prow(name, i, it, sv(name) && sv(name)[i])).join(''));
+    for (const [name, its] of sp.groups) if (its.length && !noKpi && name !== 'sup') h += sec(name, ...SEC[name], name === 'sac' && (g.iiRows || []).length ? iiRows(its, sv(name) && sv(name)[0]) : its.map((it, i) => prow(name, i, it, sv(name) && sv(name)[i])).join(''));
     if (!noForm) h += `<section class="card fsec"><div class="fsec-h"><span class="snum">${ic('file')}</span><div class="grow"><h2>ຄຳເຫັນ</h2></div></div><div class="tgrid">${sp.texts.map(t =>
       `<label class="f${t === 'cmt' || sp.texts.length === 1 ? ' wide' : ''}"><span>${TEXT_T[t]}</span><textarea class="in" data-t="${t}" maxlength="2000" ${done ? 'disabled' : ''}>${esc(st[t])}</textarea></label>`).join('')}</div></section>`;
     h += `</div>`;
@@ -2269,6 +2284,17 @@ function makeDemoStore() {
     h += `<div class="card"><h3>ຟອມທີ່ກ່ຽວຂ້ອງ</h3>${ans.length ? ans.map(a => `<div class="row" style="border-top:1px solid var(--line);padding:6px 0">
       <span class="grow">${FORM_NAME[a.form]} · ໂດຍ ${esc(nm(a.by))} <span class="muted small">${fdate(a.at)}</span></span>
       ${a.status === 'sub' && a.sc != null ? chip(f1d(a.sc) + '%', 'teal') : ''}${a.status === 'sub' ? (A.B.round.status === 'eval' ? `<button class="btn sm" data-act="reopen" data-id="${esc(a.id)}">ເປີດຄືນໃຫ້ແກ້</button>` : chip('ສົ່ງແລ້ວ', 'ok')) : chip('ເປີດຄືນແລ້ວ', 'warn')}</div>`).join('') : '<p class="muted">ຍັງບໍ່ມີຟອມສົ່ງເຂົ້າມາ</p>'}</div>`;
+    const rs = A.B.results.find(x => x.emp === emp), ge = effG(A.B.config, e.group, k);
+    if (k && k.status === 'ok' && ge.split.peer > 0 && rs) {
+      const hv = k.ex && k.ex.peerHR != null ? k.ex.peerHR : '';
+      h += `<div class="card"><h3>ຄະແນນເພື່ອນຮ່ວມງານ (ດ້ານ II)</h3>
+        <p class="muted small">ເພື່ອນປະເມີນແລ້ວ <b>${rs.n.peer}</b> ຄົນ (ຂັ້ນຕ່ຳ ${rs.peerMin}) · ຄະແນນສະເລ່ຍ <b>${rs.peerAvg == null ? '—' : f1d(rs.peerAvg) + '%'}</b>.
+        HR ກອກຄະແນນນີ້ເອງ ໂດຍເອົາຈາກຄະແນນສະເລ່ຍ. ຖ້າບໍ່ກອກ ລະບົບໃຊ້ສະເລ່ຍເອງ (ເມື່ອເພື່ອນຄົບຂັ້ນຕ່ຳ).</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><input id="peerv" class="in" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="${hv}" placeholder="% (0–100)" style="max-width:140px">
+        ${rs.peerAvg == null ? '' : `<button class="btn sm" data-act="peerAvg" data-v="${rs.peerAvg}">ໃຊ້ຄ່າສະເລ່ຍ ${f1d(rs.peerAvg)}%</button>`}
+        <button class="btn pri sm" data-act="peerSave" data-emp="${esc(emp)}">ບັນທຶກ</button></div>
+        ${hv === '' ? '' : `<p class="muted small" style="margin-top:6px">ກອກແລ້ວ ${hv}% — ລຶບຄ່າໃນຊ່ອງແລ້ວກົດບັນທຶກ ເພື່ອກັບໄປໃຊ້ສະເລ່ຍອັດຕະໂນມັດ</p>`}</div>`;
+    }
     return h;
   }
   function hrStaff() {
@@ -2954,10 +2980,12 @@ function makeDemoStore() {
         return toast(`ຍັງຕອບບໍ່ຄົບ ${miss.length} ຂໍ້ (ໝາຍສີແດງ)`, 'err');
       }
       if (!confirm('ສົ່ງຟອມນີ້? ສົ່ງແລ້ວຈະແກ້ໄຂບໍ່ໄດ້.')) return;
-      const ans = Object.assign({}, c.ans); if (ans.sac) ans.sac = ans.sac[0];
+      const ans = Object.assign({}, c.ans); if (ans.sac) ans.sac = ans.sac[0]; if (ans.sup) ans.sup = ans.sup[0];
       const r = await call('answerSubmit', { form: c.n, emp: c.e.code, fid: c.fid, ans }, { noRender: true });
       if (r.ok) { LSS(draftKey(c.n, c.e.code, c.fid), null); toast('ສົ່ງແລ້ວ ຂອບໃຈ!', 'ok'); go(backTo(c.e.code)); } else render();
     },
+    peerAvg(el) { $('#peerv').value = el.dataset.v; },
+    async peerSave(el) { const r = await call('peerSet', { emp: el.dataset.emp, v: $('#peerv').value }, { noRender: true }); if (r.ok) toast('ບັນທຶກແລ້ວ', 'ok'); render(); },
     print() { window.print(); },
     async reopen(el) { if (confirm('ເປີດຟອມນີ້ຄືນ ໃຫ້ຜູ້ປະເມີນແກ້ໄຂ ແລະ ສົ່ງໃໝ່?')) await call('answerReopen', { id: el.dataset.id }); },
     async pinsGen() {
