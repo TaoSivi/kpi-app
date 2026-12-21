@@ -484,14 +484,16 @@
     // ດ້ານ II: ຖ້າໄຟລ໌ KPI ມີແຖວ → ສະແດງຕາມແຖວ Excel (ເລກຂໍ້ + ຊື່ + ນ້ຳໜັກ); ບໍ່ດັ່ງນັ້ນສະແດງຕາມແຫຼ່ງຄະແນນ
     const rowSc = k => (P[k] != null ? f1d(P[k]) + '%' : '<span class="muted">ບໍ່ມີຂໍ້ມູນ</span>');
     const iiPart = () => g.iiRows ? g.iiRows.map(x => `<tr><td style="padding-left:20px">${x.n}. ${esc(x.t)}${x.k === 'peer' && r.peerHR != null ? ' <span class="muted small">(HR ກອກ)</span>' : ''}</td><td class="n">${x.w}%</td><td class="n">${x.k ? rowSc(x.k) : '—'}</td></tr>`).join('') : part('sup', 'ຫົວໜ້າສາຍງານ') + part('sub', 'ລູກນ້ອງ') + part('peer', 'ເພື່ອນຮ່ວມງານ') + part('sac', 'ຄວາມເສຍສະຫຼະ');
+    // ແຖວຫົວດ້ານ: ຄະແນນທີ່ໄດ້ / ນ້ຳໜັກ (ແລະ % ຂອງດ້ານ — ເທົ່າກັບກຣາຟ); ແຖວຂໍ້: % ຂອງຂໍ້
+    const sec = (pts, w) => (pts == null || !w ? '—' : `<b>${f1d(pts)}</b> / ${w} <span class="muted small">(${f1d(pts / w * 100)}%)</span>`);
     let h = `<div class="scroll"><table class="tbl"><thead><tr><th>ດ້ານ</th><th class="n">ນ້ຳໜັກ</th><th class="n">ຄະແນນ</th></tr></thead><tbody>
-      <tr><td><b>I. ຄວາມສາມາດ ແລະ ຂອບເຂດວຽກງານ</b></td><td class="n">${g.w[0]}%</td><td class="n"><b>${f1d(r.I)}</b></td></tr>
+      <tr><td><b>I. ຄວາມສາມາດ ແລະ ຂອບເຂດວຽກງານ</b></td><td class="n">${g.w[0]}%</td><td class="n">${sec(r.I, g.w[0])}</td></tr>
       ${r.items.map((it, i) => `<tr><td style="padding-left:20px">${it.n != null ? it.n + '. ' : ''}${esc(it.t)}</td><td class="n">${it.w}%</td><td class="n">${r.f1 ? r.f1.i[i] + '%' : '—'}</td></tr>`).join('')}
-      <tr><td><b>II. ${esc(g.iiName)}</b></td><td class="n">${g.w[1]}%</td><td class="n"><b>${r.f1 ? f1d(r.II) : '—'}</b></td></tr>
+      <tr><td><b>II. ${esc(g.iiName)}</b></td><td class="n">${g.w[1]}%</td><td class="n">${r.f1 ? sec(r.II, g.w[1]) : '—'}</td></tr>
       ${iiPart()}
-      <tr><td><b>III. ລະບຽບວິໄນ</b></td><td class="n">${g.w[2]}%</td><td class="n"><b>${f1d(r.III)}</b></td></tr>
+      <tr><td><b>III. ລະບຽບວິໄນ</b></td><td class="n">${g.w[2]}%</td><td class="n">${sec(r.III, g.w[2])}</td></tr>
       ${listRows('iii', g.iii)}
-      ${g.w[3] ? `<tr><td><b>IV. ເສດຖະກິດ ການເມືອງ-ສັງຄົມ</b></td><td class="n">${g.w[3]}%</td><td class="n"><b>${f1d(r.IV)}</b></td></tr>${listRows('iv', g.iv)}` : (g.iv0 || []).length ? `<tr><td><b>IV. ເສດຖະກິດ ການເມືອງ-ສັງຄົມ</b></td><td class="n">0%</td><td class="n">—</td></tr>${(g.iv0).map(x => `<tr><td style="padding-left:20px">${x.n != null ? x.n + '. ' : ''}${esc(x.t)}</td><td class="n">0%</td><td class="n">—</td></tr>`).join('')}` : ''}
+      ${g.w[3] ? `<tr><td><b>IV. ເສດຖະກິດ ການເມືອງ-ສັງຄົມ</b></td><td class="n">${g.w[3]}%</td><td class="n">${sec(r.IV, g.w[3])}</td></tr>${listRows('iv', g.iv)}` : (g.iv0 || []).length ? `<tr><td><b>IV. ເສດຖະກິດ ການເມືອງ-ສັງຄົມ</b></td><td class="n">0%</td><td class="n">—</td></tr>${(g.iv0).map(x => `<tr><td style="padding-left:20px">${x.n != null ? x.n + '. ' : ''}${esc(x.t)}</td><td class="n">0%</td><td class="n">—</td></tr>`).join('')}` : ''}
       <tr><td><b>ລວມ</b></td><td class="n">100%</td><td class="n"><b>${r.total == null ? '—' : f1d(r.total) + '%'}</b></td></tr></tbody></table></div>`;
     if (r.redistributed) h += `<p class="muted small">ໝາຍເຫດ: ບາງແຫຼ່ງໃນດ້ານ II ບໍ່ມີຄົນປະເມີນ — ນ້ຳໜັກຂອງແຫຼ່ງນັ້ນ ແບ່ງໃຫ້ແຫຼ່ງອື່ນຕາມສັດສ່ວນ.</p>`;
     if (r.f1) h += ['str', 'imp', 'cmt'].filter(t => r.f1[t]).map(t => `<p><b>${TEXT_T[t]}:</b> ${esc(r.f1[t])}</p>`).join('');
@@ -506,7 +508,7 @@
     const rows = L.map(x => { const a = H.answers.find(q => q.status === 'sub' && q.form === x.form && q.emp === emp && q.by === x.by && (x.form === 1 || q.fid === x.fid)); return { x, a }; }).sort((p, q) => p.x.form - q.x.form);
     const fname = x => (x.form > 1 && (A.B.config.forms.find(f => f.id === x.fid) || {}).name) || FORM_NAME[x.form];
     return `<div class="card"><div class="card-h">${ic('list')}<h3>ຄະແນນແຕ່ລະຟອມ (ແຍກຜູ້ປະເມີນ)</h3></div>${rows.map(({ x, a }) => `<div class="row" style="border-top:1px solid var(--line);padding:6px 0">
-      <span class="grow">${esc(fname(x))}<div class="muted small">ໂດຍ ${esc(nm(x.by))}</div></span>${a ? chip(f1d(a.sc) + '%', 'ok') : chip('ຍັງບໍ່ສົ່ງ', 'grey')}</div>`).join('')}</div>`;
+      <span class="grow">${esc(fname(x))}${x.form === 1 ? ' <span class="muted small">(ຄິດສະເພາະດ້ານ I+III+IV ທີ່ຜູ້ນີ້ໃຫ້ — ບໍ່ລວມ II)</span>' : ''}<div class="muted small">ໂດຍ ${esc(nm(x.by))}</div></span>${a ? chip(f1d(a.sc) + '%', 'ok') : chip('ຍັງບໍ່ສົ່ງ', 'grey')}</div>`).join('')}</div>`;
   }
   function vRes(emp) {
     const r = A.B.results.find(x => x.emp === emp);
