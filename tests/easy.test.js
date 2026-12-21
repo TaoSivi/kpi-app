@@ -124,4 +124,17 @@ assert.ok(!rows('S02', 3).includes('V01:peer-spec') && rows('S02', 3).includes('
   st.raw().answers[st.raw().answers.length - 1].status = 'open';                                                      // HR reopened it
   ok(hr('evalAdd', { emps: ['S02'], fids: ['overall:SPEC'], raters: ['HD1'] })); assert.deepEqual(f1(), ['HD1']);
 }
+// ---- one save, different forms per person (plan): S03 rates S01 with form 1 + sup form, S02 with the peer form only
+{
+  const st = memStore(), tk = handle({ a: 'login', code: 'H01', pin: '1234' }, st).token, hr = (a, x) => handle(Object.assign({ a, t: tk }, x || {}), st);
+  const by = (emp, f) => st.raw().peers.filter(p => p.emp === emp && p.form === f && p.by === 'S03').map(p => p.fid);
+  ok(hr('evalAdd', { raters: ['S03'], plan: [{ emp: 'S01', fids: ['overall:SPEC', 'sup-spec'] }, { emp: 'S02', fids: ['peer-spec'] }, { emp: 'V01', fids: [] }] }));
+  assert.deepEqual(by('S01', 1), ['overall:SPEC']); assert.deepEqual(by('S01', 2), ['sup-spec']); assert.deepEqual(by('S01', 3), []);
+  assert.deepEqual(by('S02', 3), ['peer-spec']); assert.deepEqual(by('S02', 1), []); assert.deepEqual(by('S02', 2), []);
+  bad(hr('evalAdd', { raters: ['S03'], plan: [{ emp: 'S01', fids: [] }] }), /ໃຫ້ຄົບ/);
+  bad(hr('evalAdd', { raters: ['S03'], plan: [{ emp: 'S01', fids: ['peer-spec'] }, { emp: 'S01', fids: ['sup-spec'] }] }), /ຊ້ຳ/);
+  bad(hr('evalAdd', { raters: ['S03'], plan: [{ emp: 'S02', fids: ['peer-spec'] }, { emp: 'P01', fids: ['peer-spec'] }] }), /ບໍ່ຖືກປະເມີນ/);   // all-or-nothing
+  ok(hr('evalAdd', { raters: ['S03'], remove: true, plan: [{ emp: 'S01', fids: ['sup-spec'] }, { emp: 'S02', fids: ['peer-spec'] }] }));
+  assert.deepEqual(by('S01', 2), []); assert.deepEqual(by('S02', 3), []); assert.deepEqual(by('S01', 1), ['overall:SPEC']);
+}
 console.log('easy: all passed');

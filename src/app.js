@@ -787,13 +787,15 @@
     const doneN = id => W.remove ? 0 : W.emps.filter(c => has(c, id).length).length;
     const done = id => W.emps.length > 0 && doneN(id) === W.emps.length;
     W.fids = W.fids.filter(i => !done(i));
+    const pf = W.pf || (W.pf = {});   // ໂໝດແຍກຕາມຄົນ: ຟອມຂອງແຕ່ລະຄົນ {ລະຫັດ: [ຟອມ]}
+    for (const c of Object.keys(pf)) pf[c] = pf[c].filter(i => W.remove || !has(c, i).length);
+    const fidsOf = c => (W.per ? pf[c] || [] : W.fids), kfOf = c => fidsOf(c).filter(i => i.startsWith('overall:')).map(i => i.slice(8));
     const folders = foldersOf(C), selG = new Set(W.emps.map(c => (S(c) || {}).group).filter(Boolean));
     // ຍັງບໍ່ມີຜັງອົງກອນ: ເລືອກໄດ້ເລີຍ. ຕິກໄຟລ໌ KPI 1 ອັນ = ທຸກຄົນທີ່ເລືອກໃຊ້ໄຟລ໌ນັ້ນ (ຍ້າຍກຸ່ມຕາມ); ຫຼາຍອັນ = ແຕ່ລະຄົນໃຊ້ໄຟລ໌ຂອງກຸ່ມຕົນເອງ
-    const ppl = W.emps.map(S).filter(Boolean), kf = W.fids.filter(i => i.startsWith('overall:')).map(i => i.slice(8));
-    const moves = !W.remove && kf.length === 1 ? ppl.filter(e => e.group !== kf[0]) : [];
-    const bad = kf.length > 1 ? ppl.filter(e => !kf.includes(e.group)) : [];
-    const noSub = W.fids.some(i => (C.forms.find(x => x.id === i) || {}).kind === 'team')
-      ? [...new Set(ppl.map(e => (kf.length === 1 && !W.remove ? kf[0] : e.group)))].filter(g => !((G(g) || {}).split || {}).sub) : [];
+    const ppl = W.emps.map(S).filter(Boolean), moveTo = e => (!W.remove && kfOf(e.code).length === 1 ? kfOf(e.code)[0] : e.group);
+    const moves = ppl.filter(e => moveTo(e) !== e.group);
+    const bad = ppl.filter(e => kfOf(e.code).length > 1 && !kfOf(e.code).includes(e.group));
+    const noSub = [...new Set(ppl.filter(e => fidsOf(e.code).some(i => (C.forms.find(x => x.id === i) || {}).kind === 'team')).map(moveTo))].filter(g => !((G(g) || {}).split || {}).sub);
     const names = L => L.slice(0, 5).map(e => esc(e.name)).join(', ') + (L.length > 5 ? ` ແລະ ອີກ ${L.length - 5} ຄົນ` : '');
     const frow = id => {
       const f = id.startsWith('overall:') ? { name: (C.groups[id.slice(8)] || {}).file || id, kind: 'overall', items: [] } : C.forms.find(x => x.id === id);
@@ -808,15 +810,31 @@
       return `<label class="check frm" style="padding-left:26px"><input type="checkbox" class="e-pk" value="${esc(e.code)}" data-g="${esc(k)}" ${by.length || (W.emps.includes(e.code) && W.fids.includes('overall:' + k)) ? 'checked' : ''} ${by.length ? 'disabled' : ''}>
         <span class="grow">${esc(kpiFile(e))}</span>${by.length ? chip('ມອບໝາຍແລ້ວ · ' + by.join(', ') + (W.raters.length && has(e.code, 'overall:' + k).some(p => !W.raters.includes(p.by)) ? ' · ສົ່ງແລ້ວ — ເປີດຄືນຟອມກ່ອນ ຈຶ່ງປ່ຽນໄດ້' : ''), 'ok') : old.length ? chip('ຈະແທນ ' + old.join(', '), 'warn') : chip('KPI ຂອງຄົນນີ້', 'ok')}</label>`; }).join('');
     const folder = (name, ids) => `<details class="folder${ids.some(i => i.startsWith('overall:') && selG.has(i.slice(8))) ? ' mine' : ''}" open><summary>${ic('file')} <b>${esc(name)}</b>${ids.some(i => i.startsWith('overall:') && selG.has(i.slice(8))) ? ' ' + chip('ກຸ່ມຂອງຄົນທີ່ເລືອກ', 'ok') : ''}${ids.filter(i => W.fids.includes(i)).length ? ' ' + chip('ຕິກ ' + ids.filter(i => W.fids.includes(i)).length, 'teal') : ''}</summary>${ids.map(i => frow(i) + (i.startsWith('overall:') ? prows(i.slice(8)) : '')).join('')}</details>`;
-    h += `<div class="card">${step(3, 'ເລືອກຟອມ (ຕິກໄດ້ຫຼາຍອັນ)', W.fids.length, 'fids')}
-      <p class="muted small" style="margin:0 0 8px">ຊື່ຟອມ ແລະ ໂຟເດີ ຕາມໄຟລ໌ KPI 2026 ທຸກຢ່າງ. ໄຟລ໌ KPI_..._2026 = ປະເມີນລວມ (ໃຫ້ຄະແນນລວມ) ຂອງກຸ່ມນັ້ນ. ເລືອກໄດ້ເລີຍ: ຕິກໄຟລ໌ KPI ອັນໃດ ຄົນທີ່ເລືອກຈະໃຊ້ໄຟລ໌ນັ້ນ.</p>
-      ${folders.map(f => folder(f.name, f.ids)).join('')}</div>`;
-    const n = W.emps.length * W.fids.length * W.raters.length;
+    // ໂໝດແຍກຕາມຄົນ: ແຕ່ລະຄົນທີ່ເລືອກ ມີລາຍການຟອມຂອງຕົນ (ຟອມກຸ່ມຕົນເອງກ່ອນ, ກຸ່ມອື່ນຢູ່ໃນ "ຟອມອື່ນ")
+    const pfRow = (c, id) => {
+      const e = S(c), ov = id.startsWith('overall:'), f = ov ? { name: id === 'overall:' + e.group ? kpiFile(e) : (C.groups[id.slice(8)] || {}).file || id, kind: 'overall', items: [] } : C.forms.find(x => x.id === id);
+      if (!f) return '';
+      const d = !W.remove && has(c, id).length > 0, o = d ? [] : old1([c], id);
+      return `<label class="check frm"><input type="checkbox" class="e-pf" data-emp="${esc(c)}" value="${esc(id)}" ${d || (pf[c] || []).includes(id) ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="grow">${esc(f.name)}</span>
+        ${d ? chip('ມອບໝາຍແລ້ວ', 'ok') : o.length ? chip('ຈະແທນ ' + o.map(p => nm(p.by)).join(', '), 'warn') : ''}${ov ? chip('KPI ລວມ', 'ok') : chip(KS[f.kind], 'teal') + chip(f.items.length + ' ຂໍ້', 'grey')}</label>`;
+    };
+    const perList = () => ppl.map(e => {
+      const own = (folders.find(f => f.ids.includes('overall:' + e.group)) || { ids: [] }).ids, rest = folders.flatMap(f => f.ids).filter(i => !own.includes(i));
+      const k = (pf[e.code] || []).length;
+      return `<div class="pf-e"><div class="row"><b class="grow">${esc(e.name)}</b>${chip('ກຸ່ມ ' + G(e.group).name, 'teal')}${chip(k ? 'ຕິກ ' + k : 'ຍັງບໍ່ຕິກ', k ? 'teal' : 'grey')}</div>
+        ${own.map(i => pfRow(e.code, i)).join('')}<details><summary class="muted small">ຟອມຂອງກຸ່ມອື່ນ (${rest.length})</summary>${rest.map(i => pfRow(e.code, i)).join('')}</details></div>`;
+    }).join('');
+    const nF = W.per ? W.emps.reduce((a, c) => a + fidsOf(c).length, 0) : W.fids.length;
+    h += `<div class="card">${step(3, 'ເລືອກຟອມ (ຕິກໄດ້ຫຼາຍອັນ)', nF, W.per ? 'pf' : 'fids')}
+      ${W.emps.length > 1 || W.per ? `<label class="check" style="margin-bottom:8px"><input type="checkbox" id="e-per" ${W.per ? 'checked' : ''}> <span><b>ເລືອກຟອມແຍກແຕ່ລະຄົນ</b> — ຜູ້ປະເມີນດຽວກັນ ໃຫ້ຟອມຕ່າງກັນແຕ່ລະຄົນ</span></label>` : ''}
+      ${W.per ? (perList() || '<p class="muted">ເລືອກຜູ້ຖືກປະເມີນ (ຂັ້ນ 2) ກ່ອນ</p>') : `<p class="muted small" style="margin:0 0 8px">ຊື່ຟອມ ແລະ ໂຟເດີ ຕາມໄຟລ໌ KPI 2026 ທຸກຢ່າງ. ໄຟລ໌ KPI_..._2026 = ປະເມີນລວມ (ໃຫ້ຄະແນນລວມ) ຂອງກຸ່ມນັ້ນ. ເລືອກໄດ້ເລີຍ: ຕິກໄຟລ໌ KPI ອັນໃດ ຄົນທີ່ເລືອກຈະໃຊ້ໄຟລ໌ນັ້ນ.</p>
+      ${folders.map(f => folder(f.name, f.ids)).join('')}`}</div>`;
+    const n = W.raters.length * W.emps.reduce((a, c) => a + fidsOf(c).length, 0);
     h += `<div class="card"><label class="check"><input type="checkbox" id="e-remove" ${W.remove ? 'checked' : ''}> <span>ເອົາອອກ (ແທນການເພີ່ມ)</span></label></div>
-      ${moves.length ? `<div class="alert info">ໃຊ້ໄຟລ໌ <b>${esc(C.groups[kf[0]].file)}</b>: ${names(moves)} ຈະຖືກຍ້າຍໄປ <b>ກຸ່ມ ${esc(C.groups[kf[0]].name)}</b> (ນ້ຳໜັກຄະແນນ ແລະ ຂໍ້ III–IV ຕາມໄຟລ໌ນີ້).</div>` : ''}
+      ${moves.length ? `<div class="alert info">ຈະຖືກຍ້າຍກຸ່ມ ຕາມໄຟລ໌ KPI ທີ່ຕິກ (ນ້ຳໜັກຄະແນນ ແລະ ຂໍ້ III–IV ຕາມໄຟລ໌ນັ້ນ): ${moves.slice(0, 5).map(e => `${esc(e.name)} → <b>ກຸ່ມ ${esc(C.groups[moveTo(e)].name)}</b>`).join(', ')}${moves.length > 5 ? ` ແລະ ອີກ ${moves.length - 5} ຄົນ` : ''}</div>` : ''}
       ${noSub.length ? `<div class="alert info">ໝາຍເຫດ: ກຸ່ມ ${noSub.map(g => esc(G(g).name)).join(', ')} ບໍ່ນັບຄະແນນຈາກລູກນ້ອງ (ຕາມຄູ່ມື) — ຟອມທີມ ກອກໄດ້ ແຕ່ບໍ່ເຂົ້າຄະແນນລວມ.</div>` : ''}
       ${bad.length ? `<div class="alert bad"><b>ຍັງບັນທຶກບໍ່ໄດ້:</b> ຕິກໄຟລ໌ KPI ຫຼາຍອັນ = ແຕ່ລະຄົນໃຊ້ໄຟລ໌ຂອງກຸ່ມຕົນເອງ, ແຕ່ ${names(bad)} ບໍ່ມີໄຟລ໌ຂອງກຸ່ມຕົນເອງໃນທີ່ຕິກ. ຕິກໄຟລ໌ KPI ອັນດຽວ ຫຼື ມອບໝາຍຄົນເຫຼົ່ານີ້ແຍກ.</div>` : ''}
-      <div class="fbar no-print"><div class="fb-prog"><div class="t">${W.raters.length} ຜູ້ປະເມີນ × ${W.emps.length} ຄົນ × ${W.fids.length} ຟອມ = <b>${n}</b> ລາຍການ</div></div>
+      <div class="fbar no-print"><div class="fb-prog"><div class="t">${W.per ? `${W.raters.length} ຜູ້ປະເມີນ × ຟອມແຍກຕາມຄົນ` : `${W.raters.length} ຜູ້ປະເມີນ × ${W.emps.length} ຄົນ × ${W.fids.length} ຟອມ`} = <b>${n}</b> ລາຍການ</div></div>
       <button class="btn pri ${n && !bad.length ? 'ready' : ''}" data-act="easySave" ${n && !bad.length ? '' : 'disabled'}>${ic('check')} ${W.remove ? 'ເອົາອອກ' : 'ບັນທຶກ'}</button></div>`;
     return h;
   }
@@ -1277,12 +1295,14 @@
       const W = A.work, ps = A.B.staff.filter(s => s.active !== false && s.group === el.dataset.g).map(s => s.code), full = ps.every(c => W.emps.includes(c));
       W.emps = full ? W.emps.filter(c => !ps.includes(c)) : [...new Set(W.emps.concat(ps))]; render();
     },
-    easyClear(el) { A.work[el.dataset.w] = []; render(); },
+    easyClear(el) { A.work[el.dataset.w] = el.dataset.w === 'pf' ? {} : []; render(); },
     async easySave() {
       const W = A.work;
-      const repl = W.remove || !W.fids.some(i => i.startsWith('overall')) ? [] : (A.B.hr.evals || []).filter(p => p.form === 1 && W.emps.includes(p.emp) && !W.raters.includes(p.by));
+      const fidsOf = c => (W.per ? (W.pf || {})[c] || [] : W.fids);
+      const repl = W.remove ? [] : (A.B.hr.evals || []).filter(p => p.form === 1 && W.emps.includes(p.emp) && fidsOf(p.emp).some(i => i.startsWith('overall')) && !W.raters.includes(p.by));
       if (repl.length && !confirm('ປ່ຽນຜູ້ປະເມີນລວມ (ຟອມທີ 1):\n' + repl.map(p => `${nm(p.emp)}: ${nm(p.by)} → ${W.raters.map(nm).join(', ')}`).join('\n'))) return;
-      const r = await call('evalAdd', { emps: W.emps, fids: W.fids, raters: W.raters, remove: W.remove }, { noRender: true });
+      const r = await call('evalAdd', W.per ? { raters: W.raters, remove: W.remove, plan: W.emps.map(emp => ({ emp, fids: fidsOf(emp) })).filter(x => x.fids.length) }
+        : { emps: W.emps, fids: W.fids, raters: W.raters, remove: W.remove }, { noRender: true });
       if (r.ok) { toast(W.remove ? 'ເອົາອອກແລ້ວ' : 'ບັນທຶກແລ້ວ', 'ok'); A.work = null; go(W.back || '#hr/work'); } else render();
     },
     ioExport() {
@@ -1513,6 +1533,16 @@
       render();
     }
     else if (t.id === 'e-remove') { A.work.remove = t.checked; render(); }
+    else if (t.id === 'e-per') {   // ເປີດໂໝດແຍກ: ເອົາຟອມທີ່ຕິກໄວ້ແລ້ວ ໃສ່ໃຫ້ທຸກຄົນເປັນຈຸດເລີ່ມ
+      const W = A.work; W.per = t.checked;
+      if (W.per) { W.pf = {}; for (const c of W.emps) W.pf[c] = W.fids.filter(i => !i.startsWith('overall:') || i === 'overall:' + (S(c) || {}).group); }
+      render();
+    }
+    else if (t.classList.contains('e-pf')) {
+      const W = A.work, c = t.dataset.emp, L = W.pf[c] || (W.pf[c] = []);
+      if (t.checked) { if (!L.includes(t.value)) L.push(t.value); } else W.pf[c] = L.filter(x => x !== t.value);
+      render();
+    }
     else if (t.classList.contains('rmem')) {
       const l = A.rsel.list;
       if (t.checked) { if (!l.includes(t.value)) l.push(t.value); } else l.splice(l.indexOf(t.value), 1);

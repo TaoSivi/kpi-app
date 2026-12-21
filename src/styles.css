@@ -518,3 +518,5 @@ body.app .foot { display: none; }   /* ໂລໂກ້+ຊື່ບໍລິສ�
 .wp-f { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
 .fchip { display: inline-flex; align-items: center; gap: 2px; background: var(--pri-2); border-radius: 999px; padding: 2px 2px 2px 10px; font-size: 13.5px; max-width: 100%; }
 .xbtn { border: 0; background: transparent; color: var(--bad); font-size: 18px; line-height: 1; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; flex: none; } .xbtn:hover { background: var(--bad-2); }
+.pf-e{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.pf-e details summary{cursor:pointer;padding:4px 0}

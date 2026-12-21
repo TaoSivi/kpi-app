@@ -686,49 +686,55 @@ function evalAdd(X, u, req) {
   const r = X.openRound();
   if (!r) throw E('ບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່');
   const uniq = a => [...new Set((a || []).map(String))];
-  const emps = uniq(req.emps), raters = uniq(req.raters), fids = uniq(req.fids);
-  if (!emps.length || !raters.length || !fids.length) throw E('ກະລຸນາເລືອກຄົນຖືກປະເມີນ, ຟອມ ແລະ ຜູ້ປະເມີນ ໃຫ້ຄົບ');
+  const raters = uniq(req.raters), remove = !!req.remove, next = new Map(), regroup = new Map();
+  // plan = ແຕ່ລະຄົນມີຟອມຂອງຕົນເອງ (ຜູ້ປະເມີນຊຸດດຽວກັນ); ບໍ່ມີ plan = ທຸກຄົນທີ່ເລືອກ ໃຊ້ຟອມຊຸດດຽວກັນ
+  const plan = Array.isArray(req.plan);
+  const jobs = plan ? req.plan.map(p => ({ emps: uniq(p && p.emp ? [p.emp] : []), fids: uniq(p && p.fids) })).filter(j => j.emps.length && j.fids.length)
+    : [{ emps: uniq(req.emps), fids: uniq(req.fids) }];
+  if (!raters.length || !jobs.length || jobs.some(j => !j.emps.length || !j.fids.length)) throw E('ກະລຸນາເລືອກຄົນຖືກປະເມີນ, ຟອມ ແລະ ຜູ້ປະເມີນ ໃຫ້ຄົບ');
+  if (plan && new Set(jobs.map(j => j.emps[0])).size !== jobs.length) throw E('ມີຄົນຖືກປະເມີນຊ້ຳໃນລາຍການ');
   for (const c of raters) { const p = X.by(c); if (!p || p.active === false) throw E(`ບໍ່ພົບພະນັກງານ ${c}`); }
-  for (const c of emps) if (!X.evaluated(X.by(c))) throw E(`${(X.by(c) || { name: c }).name}: ບໍ່ຖືກປະເມີນ (ບໍ່ມີກຸ່ມ KPI)`);
-  const forms = fids.map(id => id.startsWith('overall') ? { id, num: 1 } : (() => { const F = X.cfg.forms.find(f => f.id === id); if (!F) throw E('ບໍ່ພົບຟອມ'); return { id, num: KIND_NUM[F.kind] }; })());
-  const remove = !!req.remove, next = new Map(), regroup = new Map();
-  // ຍັງບໍ່ມີຜັງອົງກອນ: HR ເລືອກໄດ້ເລີຍ. ໄຟລ໌ KPI_<ກຸ່ມ>_2026 ທີ່ຕິກ = ກຸ່ມຂອງຄົນນັ້ນ (ຕິກ 1 ໄຟລ໌ → ໃຊ້ກັບທຸກຄົນທີ່ເລືອກ;
-  // ຕິກຫຼາຍໄຟລ໌ → ແຕ່ລະຄົນໄດ້ໄຟລ໌ຂອງກຸ່ມຕົນເອງ)
-  const kpiFiles = forms.filter(f => f.num === 1 && f.id !== 'overall').map(f => f.id.slice(8));
-  for (const g of kpiFiles) if (!X.cfg.groups[g]) throw E('ບໍ່ພົບໄຟລ໌ KPI');
-  for (const eCode of emps) {
-    const e = X.by(eCode);
-    let grp = e.group;
-    if (!remove && kpiFiles.length === 1) grp = kpiFiles[0];
-    else if (kpiFiles.length > 1 && !kpiFiles.includes(e.group))
-      throw E(`${e.name} ຢູ່ກຸ່ມ ${X.cfg.groups[e.group].name} — ບໍ່ມີໄຟລ໌ KPI ຂອງກຸ່ມນີ້ໃນທີ່ຕິກ. ຕິກໄຟລ໌ KPI ດຽວ ຫຼື ມອບໝາຍຄົນນີ້ແຍກ`);
-    if (grp !== e.group) {
-      if (X.kpi(r.id, e.code)) throw E(`${e.name}: ມີ KPI ໃນຮອບນີ້ແລ້ວ — ປ່ຽນໄປໃຊ້ໄຟລ໌ KPI ຂອງກຸ່ມອື່ນບໍ່ໄດ້`);
-      regroup.set(e.code, grp);
-    }
-    const ovE = 'overall:' + grp;
-    for (const num of new Set(forms.map(f => f.num))) {
-      let list = pairsOf(X, r, e, num), hit = false;
-      for (const F of forms.filter(f => f.num === num)) {
-        const fidE = num === 1 ? ovE : F.id;
-        if (num === 1 && F.id !== 'overall' && F.id !== fidE) continue;                  // ຫຼາຍໄຟລ໌ KPI: ໄຟລ໌ຂອງກຸ່ມອື່ນ ບໍ່ແມ່ນຂອງຄົນນີ້
-        hit = true;
-        const mine = raters.filter(c => c !== e.code);                                   // ຕົນເອງບໍ່ປະເມີນຕົນເອງ — ຂ້າມ
-        if (remove) list = list.filter(p => !(p.fid === fidE && mine.includes(p.by)));
-        else {
-          if (num === 1) {
-            if (mine.length > 1) throw E('ປະເມີນລວມ ມີຜູ້ປະເມີນໄດ້ 1 ຄົນ');
-            // ແທນຜູ້ປະເມີນລວມເກົ່າ — ບໍ່ໄດ້ຖ້າຄົນເກົ່າສົ່ງແລ້ວ (ຄະແນນເກົ່າຍັງຖືກນັບ) ຈົນກວ່າຈະເປີດຄືນຟອມນັ້ນ
-            const gone = mine.length ? list.find(p => !mine.includes(p.by) && X.subAns(r.id, 1, e.code).some(a => a.by === p.by)) : null;
-            if (gone) throw E(`${e.name}: ${(X.by(gone.by) || { name: gone.by }).name} ສົ່ງຟອມປະເມີນລວມແລ້ວ — ເປີດຄືນຟອມນັ້ນກ່ອນ (ຄວາມຄືບໜ້າ) ຈຶ່ງປ່ຽນຜູ້ປະເມີນໄດ້`);
-            if (mine.length) list = mine.map(by => ({ by, fid: fidE }));
-          }
-          else for (const by of mine) if (!list.some(p => p.by === by && p.fid === fidE)) list.push({ by, fid: fidE });
-        }
+  for (const { emps, fids } of jobs) {
+    for (const c of emps) if (!X.evaluated(X.by(c))) throw E(`${(X.by(c) || { name: c }).name}: ບໍ່ຖືກປະເມີນ (ບໍ່ມີກຸ່ມ KPI)`);
+    const forms = fids.map(id => id.startsWith('overall') ? { id, num: 1 } : (() => { const F = X.cfg.forms.find(f => f.id === id); if (!F) throw E('ບໍ່ພົບຟອມ'); return { id, num: KIND_NUM[F.kind] }; })());
+    // ຍັງບໍ່ມີຜັງອົງກອນ: HR ເລືອກໄດ້ເລີຍ. ໄຟລ໌ KPI_<ກຸ່ມ>_2026 ທີ່ຕິກ = ກຸ່ມຂອງຄົນນັ້ນ (ຕິກ 1 ໄຟລ໌ → ໃຊ້ກັບທຸກຄົນທີ່ເລືອກ;
+    // ຕິກຫຼາຍໄຟລ໌ → ແຕ່ລະຄົນໄດ້ໄຟລ໌ຂອງກຸ່ມຕົນເອງ)
+    const kpiFiles = forms.filter(f => f.num === 1 && f.id !== 'overall').map(f => f.id.slice(8));
+    for (const g of kpiFiles) if (!X.cfg.groups[g]) throw E('ບໍ່ພົບໄຟລ໌ KPI');
+    for (const eCode of emps) {
+      const e = X.by(eCode);
+      let grp = e.group;
+      if (!remove && kpiFiles.length === 1) grp = kpiFiles[0];
+      else if (kpiFiles.length > 1 && !kpiFiles.includes(e.group))
+        throw E(`${e.name} ຢູ່ກຸ່ມ ${X.cfg.groups[e.group].name} — ບໍ່ມີໄຟລ໌ KPI ຂອງກຸ່ມນີ້ໃນທີ່ຕິກ. ຕິກໄຟລ໌ KPI ດຽວ ຫຼື ມອບໝາຍຄົນນີ້ແຍກ`);
+      if (grp !== e.group) {
+        if (X.kpi(r.id, e.code)) throw E(`${e.name}: ມີ KPI ໃນຮອບນີ້ແລ້ວ — ປ່ຽນໄປໃຊ້ໄຟລ໌ KPI ຂອງກຸ່ມອື່ນບໍ່ໄດ້`);
+        regroup.set(e.code, grp);
       }
-      if (!hit) continue;
-      if (list.length > 40) throw E('ເລືອກໄດ້ບໍ່ເກີນ 40 ລາຍການຕໍ່ຄົນ');
-      next.set(e.code + '|' + num, { emp: e.code, num, list });
+      const ovE = 'overall:' + grp;
+      for (const num of new Set(forms.map(f => f.num))) {
+        let list = pairsOf(X, r, e, num), hit = false;
+        for (const F of forms.filter(f => f.num === num)) {
+          const fidE = num === 1 ? ovE : F.id;
+          if (num === 1 && F.id !== 'overall' && F.id !== fidE) continue;                  // ຫຼາຍໄຟລ໌ KPI: ໄຟລ໌ຂອງກຸ່ມອື່ນ ບໍ່ແມ່ນຂອງຄົນນີ້
+          hit = true;
+          const mine = raters.filter(c => c !== e.code);                                   // ຕົນເອງບໍ່ປະເມີນຕົນເອງ — ຂ້າມ
+          if (remove) list = list.filter(p => !(p.fid === fidE && mine.includes(p.by)));
+          else {
+            if (num === 1) {
+              if (mine.length > 1) throw E('ປະເມີນລວມ ມີຜູ້ປະເມີນໄດ້ 1 ຄົນ');
+              // ແທນຜູ້ປະເມີນລວມເກົ່າ — ບໍ່ໄດ້ຖ້າຄົນເກົ່າສົ່ງແລ້ວ (ຄະແນນເກົ່າຍັງຖືກນັບ) ຈົນກວ່າຈະເປີດຄືນຟອມນັ້ນ
+              const gone = mine.length ? list.find(p => !mine.includes(p.by) && X.subAns(r.id, 1, e.code).some(a => a.by === p.by)) : null;
+              if (gone) throw E(`${e.name}: ${(X.by(gone.by) || { name: gone.by }).name} ສົ່ງຟອມປະເມີນລວມແລ້ວ — ເປີດຄືນຟອມນັ້ນກ່ອນ (ຄວາມຄືບໜ້າ) ຈຶ່ງປ່ຽນຜູ້ປະເມີນໄດ້`);
+              if (mine.length) list = mine.map(by => ({ by, fid: fidE }));
+            }
+            else for (const by of mine) if (!list.some(p => p.by === by && p.fid === fidE)) list.push({ by, fid: fidE });
+          }
+        }
+        if (!hit) continue;
+        if (list.length > 40) throw E('ເລືອກໄດ້ບໍ່ເກີນ 40 ລາຍການຕໍ່ຄົນ');
+        next.set(e.code + '|' + num, { emp: e.code, num, list });
+      }
     }
   }
   applyRegroup(X, regroup);
