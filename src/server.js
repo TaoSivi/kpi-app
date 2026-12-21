@@ -261,6 +261,15 @@ function peerSet(X, u, req) {
   if (raw === '') delete k.ex.peerHR; else k.ex.peerHR = v;
   X.ch.add('kpi');
 }
+// ລຶບຄຳຕອບຟອມ 2–4 ຂອງຮອບທີ່ເປີດຢູ່ ທີ່ບໍ່ມີຟອມ/ບໍ່ມີການມອບໝາຍແລ້ວ (liveAns = false) — ບໍ່ນັບຄະແນນຢູ່ແລ້ວ, ນີ້ແຕ່ເອົາອອກຈາກຖານຂໍ້ມູນ
+const staleAns = (X, r) => X.db.answers.filter(a => a.round === r.id && !liveAns(X, a));
+function answersPurge(X, u) {
+  X.need(X.can(u, 'progress'));
+  const r = X.openRound();
+  if (!r) throw E('ບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່');
+  const gone = new Set(staleAns(X, r));
+  X.db.answers = X.db.answers.filter(a => !gone.has(a)); X.ch.add('answers');
+}
 function answerReopen(X, u, req) {
   X.need(X.can(u, 'progress'));
   const a = X.db.answers.find(x => x.id === req.id);
@@ -682,6 +691,7 @@ function boot(X, u, req) {
         return { emp: e.code, f, custom };
       }),
       evals: evals.flatMap(e => [1, 2, 3, 4].flatMap(n => pairsOf(X, r, e, n).map(p => ({ emp: e.code, by: p.by, form: n, fid: p.fid })))),
+      stale: P.has('progress') ? staleAns(X, r).length : 0,
       answers: !P.has('progress') ? [] : X.db.answers.filter(a => a.round === r.id && liveAns(X, a)).map(a => ({ id: a.id, form: a.form, fid: a.ans && a.ans.f, emp: a.emp, by: a.by, status: a.status, at: a.at, sc: P.has('results') ? ansPct(X, a) : undefined })),
       progress: evals.map(e => {
         const p3 = pairsOf(X, r, e, 3);
@@ -701,7 +711,7 @@ function boot(X, u, req) {
 
 const ACTIONS = {
   boot: () => { }, logout, kpiUpload,
-  answerSubmit, answerReopen, peerSet, staffSave, staffImport, setPin, myPin, roundCreate, roundStatus, roundReset, workHead, evalAdd, evalImport, pickSet, configSave, roleSave, roleDelete
+  answerSubmit, answerReopen, answersPurge, peerSet, staffSave, staffImport, setPin, myPin, roundCreate, roundStatus, roundReset, workHead, evalAdd, evalImport, pickSet, configSave, roleSave, roleDelete
 };
 
 if (typeof module !== 'undefined') module.exports = { handle };

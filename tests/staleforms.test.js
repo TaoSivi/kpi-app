@@ -19,3 +19,10 @@ assert.equal(r.parts.sub, null);
 assert.ok(!b.hr.answers.some(a => a.id === 'x2' || a.id === 'x4'));  // and hidden from HR's list
 assert.equal(b.hr.progress.find(p => p.emp === 'S01').f2, false);
 console.log('staleforms: all passed');
+// HR can purge them (only users with the progress right); live answers stay
+assert.equal(b.hr.stale, 2);
+assert.equal(handle({ a: 'answersPurge', t: tok.S01 }, store).ok, false);
+ok(HR('answersPurge'));
+assert.equal(store.raw().answers.filter(a => a.id === 'x2' || a.id === 'x4').length, 0);
+assert.equal(ok(HR('boot')).boot.hr.stale, 0);
+console.log('staleforms purge: passed');

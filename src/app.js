@@ -604,6 +604,7 @@
       ${stat('ຫົວໜ້າປະເມີນ', 'shield', `${f12}<small> / ${N}</small>`, 'ສົ່ງຄົບທັງ 2 ຟອມ', N ? f12 / N : 0)}
       ${stat('ເພື່ອນປະເມີນ', 'users', `${f3d}<small> / ${f3n}</small>`, noPeer ? `${noPeer} ຄົນ ຍັງບໍ່ມີເພື່ອນ` : 'ຄົນທີ່ເພື່ອນສົ່ງຄົບ', f3n ? f3d / f3n : 0)}
       ${stat('ລູກນ້ອງປະເມີນ', 'pulse', `${f4d}<small> / ${f4n}</small>`, 'ຫົວໜ້າທີ່ລູກນ້ອງສົ່ງຄົບ', f4n ? f4d / f4n : 0)}</div>`;
+    if (H.stale) h += `<div class="alert row" style="gap:8px"><span class="grow"><b>ມີຄຳຕອບເກົ່າ ${H.stale} ອັນ</b> ຂອງຟອມທີ່ຖືກລຶບ/ບໍ່ໄດ້ມອບໝາຍແລ້ວ — ບໍ່ນັບຄະແນນ</span><button class="btn sm" data-act="answersPurge">ລ້າງຄຳຕອບເກົ່າ</button></div>`;
     const noSup = P.filter(p => p.noSup);
     if (noSup.length) h += `<details class="alert"><summary><b>${noSup.length} ຄົນ ຍັງບໍ່ໄດ້ເລືອກຜູ້ປະເມີນລວມ</b> (ໃຫ້ຄະແນນລວມ) — <a href="#hr/work/emp">ໄປເລືອກ</a></summary><p class="small" style="margin:8px 0 0">${noSup.map(p => esc(nm(p.emp))).join(', ')}</p></details>`;
     h += deptFilter();
@@ -1331,6 +1332,7 @@
       const r = await call('answerSubmit', { form: c.n, emp: c.e.code, fid: c.fid, ans }, { noRender: true });
       if (r.ok) { LSS(draftKey(c.n, c.e.code, c.fid), null); toast('ສົ່ງແລ້ວ ຂອບໃຈ!', 'ok'); go(backTo(c.e.code)); } else render();
     },
+    async answersPurge() { if (!confirm('ລຶບຄຳຕອບເກົ່າທີ່ບໍ່ກ່ຽວຂ້ອງອອກຖາວອນ? (ບໍ່ກະທົບຄະແນນ)')) return; const r = await call('answersPurge', {}, { noRender: true }); if (r.ok) toast('ລ້າງແລ້ວ', 'ok'); render(); },
     peerAvg(el) { $('#peerv').value = el.dataset.v; },
     async peerSave(el) { const r = await call('peerSet', { emp: el.dataset.emp, v: $('#peerv').value }, { noRender: true }); if (r.ok) toast('ບັນທຶກແລ້ວ', 'ok'); render(); },
     print() { window.print(); },
