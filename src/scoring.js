@@ -281,6 +281,7 @@ function effG(cfg, code, kpi) {
   if (ex.split) o.split = Object.assign({ sup: 0, sub: 0, peer: 0, sac: 0 }, ex.split);
   if (ex.iii) o.iii = ex.iii;
   if (ex.iv) o.iv = ex.iv;
+  o.iiName = LEAD;   // ທຸກໄຟລ໌ KPI ຂຽນຫົວຂໍ້ດ້ານ II ວ່າ "ພາວະຄວາມເປັນຜູ້ນຳ"
   return o;
 }
 function score(cfg, code, items, f1, f2, f3list, f4list, kpi) {

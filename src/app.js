@@ -334,8 +334,10 @@
     const k = kpiOf(e.code), g = effG(A.B.config, e.group, k);
     if (n === 1) {
       const items = k ? k.items : [];
-      return { title: 'ປະເມີນລວມ', items, texts: ['str', 'imp', 'cmt'], groups: [['i', items], ['iii', g.iii]].concat(g.w[3] ? [['iv', g.iv]] : [])
-        .concat(g.split.sac ? [['sac', [{ t: 'ຄວາມເສຍສະຫຼະຕໍ່ອົງກອນ', tg: '', w: g.split.sac }]]] : []) };
+      // ລຽງ I, II, III, IV ຕາມ Excel (II = ສ່ວນຄວາມເສຍສະຫຼະ ທີ່ຜູ້ປະເມີນລວມໃຫ້; ນ້ຳໜັກສະແດງເປັນ % ຂອງທັງໝົດ ຄືໃນ Excel)
+      return { title: 'ປະເມີນລວມ', items, texts: ['str', 'imp', 'cmt'], groups: [['i', items]]
+        .concat(g.split.sac ? [['sac', [{ t: 'ຄວາມເສຍສະຫຼະຕໍ່ອົງກອນ', tg: '', w: Math.round(g.w[1] * g.split.sac) / 100 }]]] : [])
+        .concat([['iii', g.iii]], g.w[3] ? [['iv', g.iv]] : []) };
     }
     const F = A.B.config.forms.find(f => f.id === fid) || formFor(g, n);
     return { title: n === 2 ? f2Title(g) : n === 3 ? 'ປະເມີນເພື່ອນຮ່ວມງານ' : 'ປະເມີນຫົວໜ້າ', F, texts: ['note'], groups: [['v', F ? F.items : []]] };
@@ -353,7 +355,7 @@
     if (!done) { try { st = JSON.parse(LSG(draftKey(n, emp, fid)) || 'null') || st; } catch (x) { /* ignore */ } }
     st = st || {};
     const sv = name => (name === 'sac' && st.sac != null && !Array.isArray(st.sac) ? [st.sac] : st[name]);
-    const noForm = n > 1 && !sp.F;
+    const noKpi = n === 1 && !sp.items.length, noForm = noKpi || (n > 1 && !sp.F);   // ບໍ່ມີ KPI ດ້ານ I = ບໍ່ເປີດຟອມ (ບໍ່ໃຫ້ກອກຟອມທີ່ຂາດດ້ານ I)
     const kind = { 1: 'ປະເມີນລວມ', 2: f2Title(g), 3: 'ປະເມີນເພື່ອນຮ່ວມງານ', 4: 'ປະເມີນຫົວໜ້າ' }[n];
     let h = `<a class="back" href="${backTo(e.code)}">${ic('back')} ກັບຄືນ</a><div class="card fhead"><div class="fh-top"><div class="avatar lg" aria-hidden="true">${esc(initial(e.name))}</div>
       <div class="grow"><div class="fh-kind"><span class="chip fkind">${esc(kind)}</span></div>
@@ -365,26 +367,26 @@
       if (n === 1) h += `<div class="ftiles-h muted small">ຄະແນນທີ່ທ່ານໃຫ້ຕອນນີ້ · ດ້ານ II ມາຈາກຄະແນນທີ່ຄົນອື່ນໃຫ້</div><div id="live" class="ftiles"></div>`;
       else h += `<div class="ftiles-h muted small">ຄະແນນລວມຂອງຟອມນີ້ (ສະເລ່ຍຖ່ວງນ້ຳໜັກ)</div><div id="live" class="ftiles"></div>`;
     }
-    if (noForm) h += `<div class="alert" style="margin-top:12px">ກຸ່ມນີ້ຍັງບໍ່ໄດ້ເລືອກຟອມ. ໃຫ້ HR ເລືອກໃນ ໜ້າ HR › ຟອມ ກ່ອນ.</div>`;
+    if (noForm) h += `<div class="alert" style="margin-top:12px">${noKpi ? 'ຄົນນີ້ຍັງບໍ່ມີ KPI (ດ້ານ I). ໃຫ້ HR ອັບໂຫລດໄຟລ໌ KPI ຂອງຄົນນີ້ກ່ອນ ແລ້ວຈຶ່ງກອກຟອມໄດ້.' : 'ກຸ່ມນີ້ຍັງບໍ່ໄດ້ເລືອກຟອມ. ໃຫ້ HR ເລືອກໃນ ໜ້າ HR › ຟອມ ກ່ອນ.'}</div>`;
     h += `</div><div id="fm" data-n="${n}" data-emp="${esc(emp)}" data-fid="${esc(fid)}">`;
     const sec = (key, num, title, sub, weight, rows) => `<section class="card fsec" data-sec="${key}"><div class="fsec-h"><span class="snum">${num}</span>
       <div class="grow"><h2>${title}</h2>${sub ? `<div class="muted small">${sub}</div>` : ''}</div>${weight ? chip(weight) : ''}${done ? '' : '<span class="sprog">0/0</span>'}</div><div class="qlist">${rows}</div></section>`;
     const prow = (name, i, it, val) => {
       const tg = it.tg != null && it.tg !== '' ? it.tg : it.target;
       return `<div class="qrow krow" data-pitem="${name}.${i}"><div class="qt"><span class="qn">${i + 1}</span><div class="qtx"><b>${esc(it.t)}</b> ${chip(it.w + '%')}
-        ${tg ? `<div class="muted small">ເປົ້າໝາຍ: ${esc(tg)}</div>` : ''}</div></div>
+        ${tg || it.u ? `<div class="muted small">${it.u ? 'ຫົວໜ່ວຍ: ' + esc(it.u) + (tg ? ' · ' : '') : ''}${tg ? 'ເປົ້າໝາຍ: ' + esc(tg) : ''}</div>` : ''}</div></div>
         <div class="kin"><div class="pin"><input class="in" type="number" inputmode="decimal" min="0" max="100" data-p="${name}.${i}" aria-label="% ທີ່ໄດ້ ${esc(it.t)}"
           value="${val != null ? val : ''}" ${done ? 'disabled' : ''}><span>%</span></div>
         ${done ? '' : `<div class="qlabel">ກົດເລືອກໄວ:</div><div class="quick">${[100, 90, 80, 70, 60, 50].map(v => `<button type="button" data-act="setPct" data-k="${name}.${i}" data-v="${v}" aria-label="ຕັ້ງ ${v}%">${v}</button>`).join('')}</div>`}</div></div>`;
     };
     const HINT = 'ໃສ່ % ທີ່ໄດ້ (0–100) ແຕ່ລະຂໍ້';
     const SEC = {
-      i: ['I', 'ວຽກງານວິຊາສະເພາະ', 'ໃສ່ % ທີ່ບັນລຸເປົ້າໝາຍ (0–100) ຂອງແຕ່ລະຕົວຊີ້ວັດ', g.w[0] + '%'],
+      i: ['I', 'ຄວາມສາມາດ ແລະ ຂອບເຂດວຽກງານ', 'ໃສ່ % ທີ່ບັນລຸເປົ້າໝາຍ (0–100) ຂອງແຕ່ລະຕົວຊີ້ວັດ', g.w[0] + '%'],
       iii: ['III', 'ລະບຽບວິໄນ', HINT, g.w[2] + '%'], iv: ['IV', 'ເສດຖະກິດ ການເມືອງ-ສັງຄົມ', HINT, g.w[3] + '%'],
-      sac: ['II', 'ຄວາມເສຍສະຫຼະຕໍ່ອົງກອນ', 'ສ່ວນໜຶ່ງຂອງດ້ານ II ' + esc(g.iiName), ''],
+      sac: ['II', esc(g.iiName), 'ທ່ານປະເມີນສະເພາະຂໍ້ຄວາມເສຍສະຫຼະ — ສ່ວນອື່ນຂອງດ້ານ II ມາຈາກຄົນອື່ນ', g.w[1] + '%'],
       v: [n === 2 ? 'II' : ic(n === 3 ? 'users' : 'pulse'), sp.F ? esc(sp.F.name) : '', HINT, '']
     };
-    for (const [name, its] of sp.groups) if (its.length) h += sec(name, ...SEC[name], its.map((it, i) => prow(name, i, it, sv(name) && sv(name)[i])).join(''));
+    for (const [name, its] of sp.groups) if (its.length && !noKpi) h += sec(name, ...SEC[name], its.map((it, i) => prow(name, i, it, sv(name) && sv(name)[i])).join(''));
     if (!noForm) h += `<section class="card fsec"><div class="fsec-h"><span class="snum">${ic('file')}</span><div class="grow"><h2>ຄຳເຫັນ</h2></div></div><div class="tgrid">${sp.texts.map(t =>
       `<label class="f${t === 'cmt' || sp.texts.length === 1 ? ' wide' : ''}"><span>${TEXT_T[t]}</span><textarea class="in" data-t="${t}" maxlength="2000" ${done ? 'disabled' : ''}>${esc(st[t])}</textarea></label>`).join('')}</div></section>`;
     h += `</div>`;
@@ -473,7 +475,7 @@
     const part = (k, t) => sp[k] ? `<tr><td style="padding-left:20px">${t} (${sp[k]}%)</td><td></td><td class="n">${P[k] != null ? f1d(P[k]) + '%' : (r.few[k] ? '<span class="muted">ຂໍ້ມູນໜ້ອຍເກີນໄປ</span>' : '<span class="muted">ບໍ່ມີຂໍ້ມູນ</span>')}</td></tr>` : '';
     const listRows = (key, its) => its.map((it, i) => `<tr><td style="padding-left:20px">${esc(it.t)}</td><td class="n">${it.w}%</td><td class="n">${r.f1 && r.f1[key] && r.f1[key][i] != null ? r.f1[key][i] + '%' : '—'}</td></tr>`).join('');
     let h = `<div class="scroll"><table class="tbl"><thead><tr><th>ດ້ານ</th><th class="n">ນ້ຳໜັກ</th><th class="n">ຄະແນນ</th></tr></thead><tbody>
-      <tr><td><b>I. ວຽກງານວິຊາສະເພາະ</b></td><td class="n">${g.w[0]}%</td><td class="n"><b>${f1d(r.I)}</b></td></tr>
+      <tr><td><b>I. ຄວາມສາມາດ ແລະ ຂອບເຂດວຽກງານ</b></td><td class="n">${g.w[0]}%</td><td class="n"><b>${f1d(r.I)}</b></td></tr>
       ${r.items.map((it, i) => `<tr><td style="padding-left:20px">${esc(it.t)}</td><td class="n">${it.w}%</td><td class="n">${r.f1 ? r.f1.i[i] + '%' : '—'}</td></tr>`).join('')}
       <tr><td><b>II. ${esc(g.iiName)}</b></td><td class="n">${g.w[1]}%</td><td class="n"><b>${f1d(r.II)}</b></td></tr>
       ${part('sup', 'ຫົວໜ້າສາຍງານ')}${part('sub', 'ລູກນ້ອງ')}${part('peer', 'ເພື່ອນຮ່ວມງານ')}${part('sac', 'ຄວາມເສຍສະຫຼະ')}
@@ -1020,7 +1022,7 @@
       const row = { file: f.name, emp: '', items: [], ex: undefined, err: '' };
       try {
         const x = await readXlsx(f, true);
-        row.items = x.items.map(i => ({ t: i.t, target: i.tg, w: i.w })); row.ex = x.ex;
+        row.items = x.items.map(i => ({ t: i.t, u: i.u, target: i.tg, w: i.w })); row.ex = x.ex;
         const m = find(f.name).length ? find(f.name) : find(x.who);
         if (m.length === 1) row.emp = m[0].code;
       } catch (e) { row.err = 'ອ່ານໄຟລ໌ບໍ່ໄດ້'; }
