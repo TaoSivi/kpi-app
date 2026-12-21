@@ -211,7 +211,7 @@
   // ໄຟລ໌ KPI ຂອງແຕ່ລະຄົນ ຕາມ KPI_TO_Audit: KPI_<ຊື່>_2026 (ປີ ເອົາຈາກຊື່ໄຟລ໌ຂອງກຸ່ມ)
   const kpiFile = e => { const g = G(e.group); return g && g.file ? 'KPI_' + e.name + (g.file.match(/_\d{4}$/) || [''])[0] : ''; };
   const dutyForm = d => {
-    if (d.kind === 'f1') { const e = S(d.emp); return (e && kpiFile(e)) || 'ປະເມີນລວມ (ຟອມ KPI ຫຼັກ)'; }
+    if (d.kind === 'f1') { const e = S(d.emp); return (e && !d.blocked && kpiFile(e)) || 'ປະເມີນລວມ (ຟອມ KPI ຫຼັກ)'; }   // ຊື່ໄຟລ໌ ສະແດງເມື່ອອັບໂຫລດແລ້ວເທົ່ານັ້ນ
     const f = A.B.config.forms.find(x => x.id === d.fid);
     return f ? f.name : dutyInfo(d).t;
   };
@@ -820,15 +820,16 @@
     };
     // ໄຟລ໌ KPI ຂອງແຕ່ລະຄົນ (KPI_<ຊື່>_2026) ຕາມໂຟເດີ: ຕິກ = ເລືອກຄົນນັ້ນ + ໄຟລ໌ KPI ຂອງກຸ່ມ. ຊື່ມາຈາກຂໍ້ມູນພະນັກງານ, ບໍ່ຢູ່ໃນໂຄດ
     // ຊື່ KPI_<ຊື່>_2026 ເປັນແຕ່ຊື່: ບອກສະຖານະແທ້ວ່າອັບໂຫລດ KPI ແລ້ວບໍ (ບໍ່ມີ = ຜູ້ປະເມີນຍັງກອກບໍ່ໄດ້)
+    const kname = e => { const k = kpiOf(e.code); return k && k.status === 'ok' ? kpiFile(e) : e.name; };   // ບໍ່ມີໄຟລ໌ = ສະແດງຊື່ຄົນ ບໍ່ແມ່ນຊື່ໄຟລ໌
     const kst = c => { const k = kpiOf(c); return k && k.status === 'ok' ? chip('ມີ KPI ແລ້ວ', 'ok') : `<a class="chip warn" href="#hr/work/kpi" title="ອັບໂຫລດ KPI ລາຍຄົນ">ຍັງບໍ່ອັບໂຫລດ KPI ›</a>`; };
     const prows = k => evaluatedPeople.filter(e => e.group === k).map(e => {
       const by = W.remove ? [] : has(e.code, 'overall:' + k).map(p => nm(p.by)), old = by.length ? [] : old1([e.code], 'overall:' + k).map(p => nm(p.by));
       return `<label class="check frm" style="padding-left:26px"><input type="checkbox" class="e-pk" value="${esc(e.code)}" data-g="${esc(k)}" ${by.length || (W.emps.includes(e.code) && W.fids.includes('overall:' + k)) ? 'checked' : ''} ${by.length ? 'disabled' : ''}>
-        <span class="grow">${esc(kpiFile(e))}</span>${by.length ? chip('ມອບໝາຍແລ້ວ · ' + by.join(', ') + (W.raters.length && has(e.code, 'overall:' + k).some(p => !W.raters.includes(p.by)) ? ' · ສົ່ງແລ້ວ — ເປີດຄືນຟອມກ່ອນ ຈຶ່ງປ່ຽນໄດ້' : ''), 'ok') : old.length ? chip('ຈະແທນ ' + old.join(', '), 'warn') : ''}${kst(e.code)}</label>`; }).join('');
+        <span class="grow">${esc(kname(e))}</span>${by.length ? chip('ມອບໝາຍແລ້ວ · ' + by.join(', ') + (W.raters.length && has(e.code, 'overall:' + k).some(p => !W.raters.includes(p.by)) ? ' · ສົ່ງແລ້ວ — ເປີດຄືນຟອມກ່ອນ ຈຶ່ງປ່ຽນໄດ້' : ''), 'ok') : old.length ? chip('ຈະແທນ ' + old.join(', '), 'warn') : ''}${kst(e.code)}</label>`; }).join('');
     const folder = (name, ids) => `<details class="folder${ids.some(i => i.startsWith('overall:') && selG.has(i.slice(8))) ? ' mine' : ''}" open><summary>${ic('file')} <b>${esc(name)}</b>${ids.some(i => i.startsWith('overall:') && selG.has(i.slice(8))) ? ' ' + chip('ກຸ່ມຂອງຄົນທີ່ເລືອກ', 'ok') : ''}${ids.filter(i => W.fids.includes(i)).length ? ' ' + chip('ຕິກ ' + ids.filter(i => W.fids.includes(i)).length, 'teal') : ''}</summary>${ids.map(i => frow(i) + (i.startsWith('overall:') ? prows(i.slice(8)) : '')).join('')}</details>`;
     // ໂໝດແຍກຕາມຄົນ: ແຕ່ລະຄົນທີ່ເລືອກ ມີລາຍການຟອມຂອງຕົນ (ຟອມກຸ່ມຕົນເອງກ່ອນ, ກຸ່ມອື່ນຢູ່ໃນ "ຟອມອື່ນ")
     const pfRow = (c, id) => {
-      const e = S(c), ov = id.startsWith('overall:'), f = ov ? { name: id === 'overall:' + e.group ? kpiFile(e) : (C.groups[id.slice(8)] || {}).file || id, kind: 'overall', items: [] } : C.forms.find(x => x.id === id);
+      const e = S(c), ov = id.startsWith('overall:'), f = ov ? { name: id === 'overall:' + e.group ? kname(e) : (C.groups[id.slice(8)] || {}).file || id, kind: 'overall', items: [] } : C.forms.find(x => x.id === id);
       if (!f) return '';
       const d = !W.remove && has(c, id).length > 0, o = d ? [] : old1([c], id);
       return `<label class="check frm"><input type="checkbox" class="e-pf" data-emp="${esc(c)}" value="${esc(id)}" ${d || (pf[c] || []).includes(id) ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="grow">${esc(f.name)}</span>
