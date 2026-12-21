@@ -491,7 +491,7 @@
   const HR_TABS = [['staff', 'ພະນັກງານ', 'staff'], ['forms', 'ຟອມ ແລະ ນ້ຳໜັກ', 'config'], ['work', 'ມອບໝາຍ', 'peers'], ['map', 'ໃຜປະເມີນໃຜ', 'peers'],
     ['round', 'ຮອບປະເມີນ', 'round'], ['progress', 'ຄວາມຄືບໜ້າ', 'progress'], ['results', 'ຜົນ', 'results'], ['roles', 'ສິດ ແລະ ໜ້າທີ່', 'roles']];
   const TAB_IC = { progress: 'pulse', staff: 'users', roles: 'shield', work: 'target', map: 'users', results: 'chart', round: 'cal', forms: 'file' };
-  const TAB_OF = { who: 'progress', import: 'staff', sum: 'results', config: 'forms' };   // ໜ້າຍ່ອຍ → ເມນູທີ່ມັນຢູ່
+  const TAB_OF = { who: 'progress', import: 'staff', heads: 'staff', sum: 'results', config: 'forms' };   // ໜ້າຍ່ອຍ → ເມນູທີ່ມັນຢູ່
   const hrTabs = () => HR_TABS.filter(t => can(t[2]));
   const seg = (L, cur) => `<div class="seg no-print" role="tablist">${L.map(([k, t]) => `<a role="tab" href="#hr/${k}" class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-selected="true"' : ''}>${t}</a>`).join('')}</div>`;
   function hrHub(tabs) {
@@ -513,12 +513,12 @@
     const cur = TAB_OF[tab] || tab, T = tabs.find(t => t[0] === cur);
     if (!T) return notFound();
     // ຈໍແຄບ: ປຸ່ມກັບໄປເມນູ + ຫົວຂໍ້; ຈໍກວ້າງ: ແຖບເມນູ. ໜ້າຍ່ອຍ (ແກ້ໄຂ, ນຳເຂົ້າ...) ມີປຸ່ມກັບຂອງມັນເອງ
-    const sub = arg || tab === 'who' || tab === 'import';
+    const sub = arg || tab === 'who' || tab === 'import' || tab === 'heads';
     let h = `<div class="tabs hr-tabs no-print">${tabs.map(([k, t]) => `<a href="#hr/${k}" class="${cur === k ? 'on' : ''}">${ic(TAB_IC[k])} ${t}</a>`).join('')}</div>`;
     if (!sub) h += `<a class="back hr-back no-print" href="#hr">${ic('back')} ຈັດການ</a><h1 class="no-print">${T[1]}</h1>`;
     if (cur === 'results' && !sub) h += seg([['results', 'ລາຍຄົນ'], ['sum', 'ສະຫຼຸບຝ່າຍ']], tab);
     if (cur === 'forms' && !sub) h += seg([['forms', 'ຟອມ'], ['config', 'ນ້ຳໜັກ ແລະ ອື່ນໆ']], tab);
-    const V = { progress: hrProgress, who: hrWho, staff: arg ? hrStaffEdit : hrStaff, import: hrImport, results: hrResults, sum: hrSum, round: hrRound, work: hrWork, map: () => `<div class="card wmap">${wPanel() || '<p class="muted">ຍັງບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່</p>'}</div>`, forms: hrForms, config: hrConfig, roles: arg ? hrRoleEdit : hrRoles }[tab];
+    const V = { progress: hrProgress, who: hrWho, staff: arg ? hrStaffEdit : hrStaff, import: hrImport, heads: hrHead, results: hrResults, sum: hrSum, round: hrRound, work: hrWork, map: () => `<div class="card wmap">${wPanel() || '<p class="muted">ຍັງບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່</p>'}</div>`, forms: hrForms, config: hrConfig, roles: arg ? hrRoleEdit : hrRoles }[tab];
     return h + (V ? V(arg) : '');
   }
   const evaluated = () => A.B.staff.filter(s => s.active !== false && G(s.group));
@@ -587,7 +587,7 @@
     const q = A.hrQ.toLowerCase();
     const list = A.B.staff.filter(s => !q || [s.code, s.name, s.dept, s.pos].join(' ').toLowerCase().includes(q));
     const noPin = A.B.staff.filter(s => s.active !== false && !s.hasPin);
-    let h = `<div class="btns" style="margin-top:0"><a class="btn pri" href="#hr/staff/new">+ ເພີ່ມພະນັກງານ</a><a class="btn" href="#hr/import">ນຳເຂົ້າຈາກ Excel</a></div>`;
+    let h = `<div class="btns" style="margin-top:0"><a class="btn pri" href="#hr/staff/new">+ ເພີ່ມພະນັກງານ</a><a class="btn" href="#hr/import">ນຳເຂົ້າຈາກ Excel</a>${can('staff') ? '<a class="btn" href="#hr/heads">ຕັ້ງຫົວໜ້າ (ຫຼາຍຄົນພ້ອມກັນ)</a>' : ''}</div>`;
     if (A.pins) {
       h += `<div class="card"><div class="alert bad">ພິມ ຫຼື ບັນທຶກ PIN ເຫຼົ່ານີ້ໄວ້ດຽວນີ້ — ຈະບໍ່ສະແດງອີກ</div><div class="scroll"><table class="tbl"><thead><tr><th>ລະຫັດ</th><th>ຊື່</th><th>PIN</th></tr></thead><tbody>
         ${A.pins.map(p => `<tr><td>${esc(p.code)}</td><td>${esc(nm(p.code))}</td><td><b>${p.pin}</b></td></tr>`).join('')}</tbody></table></div>
@@ -605,7 +605,7 @@
       .map(s => `<option value="${esc(s.code)}" ${s.code === sel ? 'selected' : ''}>${esc(s.name)} (${esc(s.code)})</option>`).join('');
   }
   function hrStaffEdit(code) {
-    const isNew = code === 'new', s = isNew ? { code: '', name: '', dept: '', div: '', pos: '', group: '', sup: '', appr: '', roles: [], active: true } : S(code);
+    const isNew = code === 'new', s = isNew ? { code: '', name: '', dept: '', div: '', pos: '', group: '', sup: '', roles: [], active: true } : S(code);
     if (!s) return notFound();
     const fld = (k, t, extra) => `<label class="f"><span>${t}</span><input class="in" name="${k}" value="${esc(s[k])}" ${extra || ''}></label>`;
     return `<a class="back" href="#hr/staff">${ic('back')} ລາຍຊື່</a><h2>${isNew ? 'ເພີ່ມພະນັກງານ' : esc(s.name)}</h2>
@@ -622,10 +622,10 @@
         <div class="row"><input class="in grow" id="newpin" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" placeholder="4–6 ຕົວເລກ" required style="width:auto">
         <button class="btn">ຕັ້ງ PIN</button></div></form>`}`;
   }
-  const IMP_COLS = ['code', 'name', 'dept', 'div', 'pos', 'group', 'sup', 'appr', 'roles'];
+  const IMP_COLS = ['code', 'name', 'dept', 'div', 'pos', 'group', 'sup', 'roles'];
   function hrImport() {
     let h = `<a class="back" href="#hr/staff">${ic('back')} ລາຍຊື່</a><div class="card"><h3>ນຳເຂົ້າພະນັກງານ ຈາກ Excel</h3>
-      <p class="muted small">ກັອບປີ້ແຖວຈາກ Excel ແລ້ວວາງໃສ່ລຸ່ມນີ້. ລຳດັບຖັນ:<br><b>ລະຫັດ · ຊື່ ແລະ ນາມສະກຸນ · ພະແນກ · ຝ່າຍ · ຕຳແໜ່ງ · ກຸ່ມ KPI · ລະຫັດຫົວໜ້າ · ລະຫັດຜູ້ອະນຸມັດ · ລະຫັດບົດບາດ (${A.B.roles.map(r => esc(r.code)).join(', ')})</b><br>
+      <p class="muted small">ກັອບປີ້ແຖວຈາກ Excel ແລ້ວວາງໃສ່ລຸ່ມນີ້. ລຳດັບຖັນ:<br><b>ລະຫັດ · ຊື່ ແລະ ນາມສະກຸນ · ພະແນກ · ຝ່າຍ · ຕຳແໜ່ງ · ກຸ່ມ KPI · ລະຫັດຫົວໜ້າ · ລະຫັດບົດບາດ (${A.B.roles.map(r => esc(r.code)).join(', ')})</b><br>
       ກຸ່ມ KPI: ${Object.entries(A.B.config.groups).map(([k, g]) => esc(g.name)).join(', ')} (ຫຼື ວ່າງ). ລະຫັດທີ່ມີແລ້ວ ຈະຖືກອັບເດດ.</p>
       <textarea class="in" id="imp-text" rows="8" placeholder="E001	ນາງ ...	ບັນຊີ	..."></textarea>
       <button class="btn block" data-act="impParse" style="margin-top:8px">ກວດເບິ່ງກ່ອນ</button></div>`;
@@ -641,6 +641,8 @@
     for (const [k, g] of Object.entries(groups)) { gByName[g.name.trim()] = k; gByName[k] = k; }
     return text.split(/\r?\n/).map(l => l.split(l.includes('\t') ? '\t' : ',').map(x => x.trim())).filter(c => c.some(Boolean))
       .filter(c => c[0] !== 'ລະຫັດ').map(c => {
+        // ແຖວແບບເກົ່າ 9 ຖັນ ມີ "ຜູ້ອະນຸມັດ" ຢູ່ຖັນທີ 8 (ເອົາອອກແລ້ວ) — ຂ້າມຖັນນັ້ນ ບໍ່ໃຫ້ບົດບາດອ່ານຜິດຖັນ
+        if (c.length >= 9) c.splice(7, 1);
         const o = {}; IMP_COLS.forEach((k, i) => { o[k] = c[i] || ''; });
         o.group = gByName[o.group] !== undefined ? gByName[o.group] : o.group;
         return o;
@@ -721,7 +723,7 @@
   function hrRound() {
     const r = A.B.round, open = A.B.rounds.find(x => x.status === 'setup' || x.status === 'eval');
     const MOVES = {
-      setup: [['eval', 'ເປີດໃຫ້ປະເມີນ', 'pri', 'ທຸກຄົນຈະເລີ່ມກອກຟອມປະເມີນໄດ້ ແລະ ລະບົບຈະແບ່ງເພື່ອນຮ່ວມງານໃຫ້ເອງ. HR ຍັງອັບໂຫລດ KPI ຕໍ່ໄດ້.']],
+      setup: [['eval', 'ເປີດໃຫ້ປະເມີນ', 'pri', 'ຜູ້ປະເມີນທີ່ມອບໝາຍແລ້ວ ຈະເລີ່ມກອກຟອມໄດ້. HR ຍັງອັບໂຫລດ KPI ແລະ ມອບໝາຍຕໍ່ໄດ້.']],
       eval: [['closed', 'ປິດຮອບ ແລະ ຄິດໄລ່ຜົນ', 'pri', 'ຟອມທີ່ຍັງບໍ່ສົ່ງ ຈະບໍ່ຖືກນັບ.'], ['setup', 'ກັບໄປໄລຍະກະກຽມ', '', '']],
       closed: [['published', 'ປະກາດຜົນ ໃຫ້ພະນັກງານເຫັນ', 'ok', 'ພະນັກງານ ແລະ ຫົວໜ້າ ຈະເຫັນຜົນຂອງຕົນ.'], ['eval', 'ເປີດປະເມີນຄືນ', '', '']],
       published: [['closed', 'ຖອນການປະກາດ', '', '']]
@@ -819,10 +821,9 @@
     return h;
   }
 
-  // ---------- ມອບໝາຍ (ລຳດັບ: ແບບງ່າຍ → ຕັ້ງຫົວໜ້າ → ແບ່ງເພື່ອນ → ສະຫຼຸບ) ----------
+  // ---------- ມອບໝາຍ: ອັບໂຫລດ KPI → ແບບງ່າຍ → ນຳເຂົ້າ/ສົ່ງອອກ ----------
   function hrWork(mode) {
     if (mode === 'easy') return hrEasy();
-    if (mode === 'head') return hrHead();
     if (mode === 'io') return hrIO();
     if (mode === 'kpi') return hrKpiUp();
     if (mode) return notFound();
@@ -831,16 +832,15 @@
       <a class="card go" href="#hr/work/easy" style="border:2px solid var(--accent)"><div class="card-h">${ic('check')}<h3>ມອບໝາຍແບບງ່າຍ</h3>${chip('ໃຊ້ອັນນີ້ກ່ອນ', 'ok')}</div>
         <p class="muted small">ຜູ້ປະເມີນ → ຜູ້ຖືກປະເມີນ → ຟອມ → ບັນທຶກ</p></a>
       <a class="card go" href="#hr/work/io"><div class="card-h">${ic('down')}<h3>ນຳເຂົ້າ / ສົ່ງອອກ ດ້ວຍ Excel</h3></div>
-        <p class="muted small">ແກ້ຫຼາຍຄົນພ້ອມກັນໃນ Excel</p></a>
-      <a class="card go" href="#hr/work/head"><div class="card-h">${ic('shield')}<h3>ຕັ້ງຫົວໜ້າໂດຍກົງ (ໂຄງສ້າງ)</h3></div>
-        <p class="muted small">ກຳນົດຫົວໜ້າສາຍງານຂອງແຕ່ລະຄົນ</p></a>`;
+        <p class="muted small">ແກ້ຫຼາຍຄົນພ້ອມກັນໃນ Excel</p></a>`;
   }
   function hrHead() {
     const W = A.work && A.work.mode === 'head' ? A.work : (A.work = { mode: 'head', who: '', sel: [], q: '' });
     const people = A.B.staff.filter(s => s.active !== false).slice().sort((x, y) => x.name.localeCompare(y.name));
     const who = W.who ? S(W.who) : null;
     const step = (n, t) => `<div class="card-h"><span class="snum">${n}</span><h3>${t}</h3></div>`;
-    let h = `<a class="back" href="#hr/work">${ic('back')} ມອບໝາຍ</a><h2>ຕັ້ງຫົວໜ້າໂດຍກົງ</h2>
+    let h = `<a class="back" href="#hr/staff">${ic('back')} ລາຍຊື່</a><h2>ຕັ້ງຫົວໜ້າໂດຍກົງ</h2>
+      <p class="muted small">ຫົວໜ້າໂດຍກົງ ເຫັນຜົນຂອງລູກນ້ອງຫຼັງປະກາດຜົນ. ບໍ່ແມ່ນການມອບໝາຍຟອມ — ມອບໝາຍຢູ່ ຈັດການ › ມອບໝາຍ.</p>
       <div class="card">${step(1, 'ເລືອກຫົວໜ້າ')}<select class="in" id="w-who"><option value="">— ກົດເລືອກຊື່ —</option>${people.map(s => `<option value="${esc(s.code)}" ${W.who === s.code ? 'selected' : ''}>${esc(s.name)} · ${esc(s.pos || '')} · ${esc(s.dept || '')}</option>`).join('')}</select></div>`;
     if (!who) return h;
     const q = (W.q || '').trim().toLowerCase();
@@ -1176,7 +1176,7 @@
       const R = { home: vHome, pick: vPick, p: vPerson, kpi: vKpi, form: vForm, res: p.length ? vRes : vResList, print: vPrint, hr: vHr };
       if (r !== 'hr' || p[1] !== 'kpi') A.kup = null;
       if (r !== 'hr' || p[0] !== 'forms') A.fdraft = null;
-      if (r !== 'hr' || p[0] !== 'work') A.work = null;
+      if (r !== 'hr' || !['work', 'heads'].includes(p[0])) A.work = null;
       if (r !== 'pick') { A.pick = null; A.pq = ''; }
       if (r !== 'hr' || p[1] !== 'io') A.io = null;
       if (r !== 'hr' || p[0] !== 'roles' || !p[1]) { A.rsel = null; A.rq = ''; }
@@ -1310,7 +1310,7 @@
     async workSave() {
       const W = A.work;
       const r = await call('workHead', { head: W.who, emps: W.sel }, { noRender: true });
-      if (r.ok) { toast('ບັນທຶກແລ້ວ', 'ok'); go('#hr/work'); } else render();
+      if (r.ok) { toast('ບັນທຶກແລ້ວ', 'ok'); go('#hr/staff'); } else render();
     },
     async formSave(el) {
       const id = el.dataset.id, C = JSON.parse(JSON.stringify(A.B.config));
@@ -1411,7 +1411,7 @@
       }
       const changed = A.B.staff.filter(s => was.includes(s.code) !== want.includes(s.code)).map(s => {
         const roles = (s.roles || []).filter(x => x !== code).concat(want.includes(s.code) ? [code] : []);
-        return { code: s.code, name: s.name, dept: s.dept, div: s.div, pos: s.pos, group: s.group, sup: s.sup, appr: s.appr, roles, active: s.active };
+        return { code: s.code, name: s.name, dept: s.dept, div: s.div, pos: s.pos, group: s.group, sup: s.sup, roles, active: s.active };
       });
       if (changed.length && can('staff')) {
         const r2 = await call('staffImport', { rows: changed }, { noRender: true });

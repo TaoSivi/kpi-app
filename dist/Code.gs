@@ -405,7 +405,6 @@ function ctx(db, cfg, store) {
   };
   X.can = (u, p) => X.perms(u).has(p);
   X.owner = e => { const r = X.openRound() || db.rounds[db.rounds.length - 1]; return (r && e && evaluators(X, r, e, 1)[0]) || ''; };   // ຜູ້ທີ່ HR ມອບໄຟລ໌ KPI ຂອງຄົນນີ້ໃຫ້
-  X.approverOf = e => { if (e.appr) return e.appr; const s = X.by(e.sup); return (s && s.sup) || null; };
   X.openRound = () => db.rounds.find(r => r.status === 'setup' || r.status === 'eval');
   X.round = id => (id && db.rounds.find(r => r.id === id)) || X.openRound() || db.rounds[db.rounds.length - 1] || null;
   X.kpi = (rid, emp) => db.kpi.find(k => k.round === rid && k.emp === emp);
@@ -602,7 +601,7 @@ function cleanStaff(X, row, old) {
   if (group && !X.cfg.groups[group]) throw E(`${code}: ກຸ່ມ KPI "${group}" ບໍ່ຖືກ`);
   const t = v => String(v || '').trim().slice(0, 100), up = v => t(v).toUpperCase();
   return Object.assign({ pin: '', fails: 0, lockUntil: 0 }, old || {}, {
-    code, name, group, dept: t(row.dept), div: t(row.div), pos: t(row.pos), sup: up(row.sup), appr: up(row.appr),
+    code, name, group, dept: t(row.dept), div: t(row.div), pos: t(row.pos), sup: up(row.sup),
     roles: (Array.isArray(row.roles) ? row.roles : String(row.roles || '').split(/[,\s]+/)).map(x => String(x).toUpperCase()).filter(x => X.db.roles.some(r => r.code === x)),
     active: row.active !== false && row.active !== 'false'
   });
@@ -611,10 +610,9 @@ function checkStaff(list, roles) {
   const by = new Map(list.map(s => [s.code, s]));
   if (by.size !== list.length) throw E('ມີລະຫັດພະນັກງານຊ້ຳກັນ');
   for (const s of list) {
-    for (const f of ['sup', 'appr']) {
-      if (!s[f]) continue;
-      if (s[f] === s.code) throw E(`${s.code}: ເລືອກຕົນເອງເປັນ${f === 'sup' ? 'ຫົວໜ້າ' : 'ຜູ້ອະນຸມັດ'}ບໍ່ໄດ້`);
-      if (!by.has(s[f])) throw E(`${s.code}: ບໍ່ພົບລະຫັດ ${s[f]}`);
+    if (s.sup) {
+      if (s.sup === s.code) throw E(`${s.code}: ເລືອກຕົນເອງເປັນຫົວໜ້າບໍ່ໄດ້`);
+      if (!by.has(s.sup)) throw E(`${s.code}: ບໍ່ພົບລະຫັດ ${s.sup}`);
     }
     let c = s, n = 0;
     while (c && c.sup) { c = by.get(c.sup); if (c === s || ++n > list.length) throw E(`${s.code}: ສາຍບັງຄັບບັນຊາ ເປັນວົງວຽນ`); }
@@ -801,7 +799,7 @@ function evalImport(X, u, req) {
 // ຫົວໜ້າ → ເລືອກພະນັກງານທີ່ຈະປະເມີນ → ເລືອກຟອມ. ຄົນທີ່ຕິກ ຈະມີຫົວໜ້າຄົນນີ້ (ປະເມີນລວມ + ຟອມຫົວໜ້າສາຍງານ); ຄົນທີ່ເຄີຍຢູ່ໃຕ້ ແລ້ວບໍ່ຕິກ = ເອົາອອກ
 // req = {head, emps:[ລະຫັດ]}
 function workHead(X, u, req) {
-  X.need(X.can(u, 'peers') && X.can(u, 'staff'));
+  X.need(X.can(u, 'staff'));   // ແກ້ແຕ່ຫົວໜ້າໃນລາຍຊື່ພະນັກງານ (ຄືກັບ staffSave)
   const head = X.by(String(req.head || '')), emps = [...new Set((req.emps || []).map(String))];
   if (!head || head.active === false) throw E('ບໍ່ພົບຫົວໜ້າ');
   const list = X.db.staff.map(s => Object.assign({}, s));
@@ -866,14 +864,13 @@ function logout(X, u, req) { X.db.sessions = X.db.sessions.filter(s => s.t !== r
 // ---------- boot: ທຸກຢ່າງທີ່ຜູ້ໃຊ້ຄົນນີ້ມີສິດເຫັນ ----------
 function pub(s, full) {
   const p = { code: s.code, name: s.name, dept: s.dept, div: s.div, pos: s.pos, group: s.group, sup: s.sup };
-  if (full) Object.assign(p, { appr: s.appr, roles: s.roles || [], active: s.active !== false, hasPin: !!s.pin });
+  if (full) Object.assign(p, { roles: s.roles || [], active: s.active !== false, hasPin: !!s.pin });
   return p;
 }
 function canSeeKpi(X, u, k) {
   const e = X.by(k.emp);
   if (!e) return false;
-  return X.can(u, 'kpiReview') || X.can(u, 'peers') || X.can(u, 'results') || (k.emp === u.code && k.status === 'ok') || e.sup === u.code || X.owner(e) === u.code ||
-    (X.approverOf(e) === u.code && k.status === 'ok');
+  return X.can(u, 'kpiReview') || X.can(u, 'peers') || X.can(u, 'results') || (k.emp === u.code && k.status === 'ok') || e.sup === u.code || X.owner(e) === u.code;
 }
 function duties(X, u, r) {
   const D = [];
