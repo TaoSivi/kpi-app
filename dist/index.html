@@ -1213,7 +1213,7 @@ function roundCreate(X, u, req) {
   X.db.rounds.push(r); X.ch.add('rounds');
   if (req.copyKpi && prev) {
     for (const k of X.db.kpi.filter(k => k.round === prev.id))
-      X.db.kpi.push({ id: X.store.uuid(), round: r.id, emp: k.emp, items: clone(k.items), status: 'ok', hist: [] });
+      X.db.kpi.push({ id: X.store.uuid(), round: r.id, emp: k.emp, items: clone(k.items), ex: k.ex ? clone(k.ex) : undefined, status: 'ok', hist: [] });
     X.ch.add('kpi');
   }
 }

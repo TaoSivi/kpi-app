@@ -3,7 +3,7 @@ const GS_TABS = {
   staff: ['ພະນັກງານ', ['code', 'name', 'dept', 'div', 'pos', 'group', 'sup', 'appr', 'roles', 'active', 'pin', 'fails', 'lockUntil'],
     ['ລະຫັດ', 'ຊື່ ແລະ ນາມສະກຸນ', 'ພະແນກ', 'ຝ່າຍ', 'ຕຳແໜ່ງ', 'ກຸ່ມ KPI', 'ຫົວໜ້າ (ລະຫັດ)', 'ຜູ້ອະນຸມັດ (ລະຫັດ)', 'ບົດບາດ', 'ໃຊ້ງານ', 'PIN (hash)', 'ຜິດ', 'ລັອກເຖິງ']],
   rounds: ['ຮອບ', ['id', 'name', 'status', 'at'], ['id', 'ຊື່ຮອບ', 'ສະຖານະ', 'ສ້າງເມື່ອ']],
-  kpi: ['KPI', ['id', 'round', 'emp', 'items', 'status', 'hist'], ['id', 'ຮອບ', 'ພະນັກງານ', 'ຕົວຊີ້ວັດ', 'ສະຖານະ', 'ປະຫວັດ']],
+  kpi: ['KPI', ['id', 'round', 'emp', 'items', 'status', 'hist', 'ex'], ['id', 'ຮອບ', 'ພະນັກງານ', 'ຕົວຊີ້ວັດ', 'ສະຖານະ', 'ປະຫວັດ', 'ດ້ານ II-IV ຕາມໄຟລ໌']],
   peers: ['ເພື່ອນ', ['round', 'emp', 'by', 'form', 'fid', 'self'], ['ຮອບ', 'ຜູ້ຖືກປະເມີນ', 'ຜູ້ປະເມີນ', 'ຟອມ (1-4)', 'ລະຫັດຟອມ', 'ເລືອກເອງ']],
   answers: ['ຄຳຕອບ', ['id', 'round', 'form', 'emp', 'by', 'ans', 'status', 'at'], ['id', 'ຮອບ', 'ຟອມ', 'ຜູ້ຖືກປະເມີນ', 'ຜູ້ປະເມີນ', 'ຄຳຕອບ', 'ສະຖານະ', 'ເວລາ']],
   sessions: ['sessions', ['t', 'code', 'exp'], ['token', 'ລະຫັດ', 'ໝົດອາຍຸ']],
@@ -11,18 +11,20 @@ const GS_TABS = {
   results: ['ຜົນ', ['round', 'emp', 'name', 'dept', 'group', 'I', 'II', 'III', 'IV', 'total', 'grade'],
     ['ຮອບ', 'ລະຫັດ', 'ຊື່', 'ພະແນກ', 'ກຸ່ມ', 'ດ້ານ I', 'ດ້ານ II', 'ດ້ານ III', 'ດ້ານ IV', 'ລວມ %', 'ລະດັບ']]
 };
-const GS_JSON = ['roles', 'items', 'hist', 'ans', 'perms'];
+const GS_JSON = ['roles', 'items', 'hist', 'ans', 'perms', 'ex'];
 const GS_NUM = ['fails', 'lockUntil', 'at', 'form', 'exp', 'I', 'II', 'III', 'IV', 'total'];
 const GS_CONFIG_TAB = 'ຕັ້ງຄ່າ';
 
 function gsSheet(ss, name) { return ss.getSheetByName(name) || ss.insertSheet(name); }
 function gsDecode(key, v) {
+  if (key === 'ex') return v == null || v === '' ? undefined : JSON.parse(v);   // ແຖວເກົ່າບໍ່ມີຖັນນີ້ → undefined
   if (GS_JSON.includes(key)) return v === '' ? (key === 'ans' ? {} : []) : JSON.parse(v);
   if (GS_NUM.includes(key)) return v === '' || v == null ? null : Number(v);
   if (key === 'active') return String(v) !== 'false';
   return v == null ? '' : String(v);
 }
 function gsEncode(key, v) {
+  if (key === 'ex') return v == null ? '' : JSON.stringify(v);
   if (GS_JSON.includes(key)) return JSON.stringify(v == null ? [] : v);
   if (v == null) return '';
   return key === 'active' ? String(v !== false) : String(v);
