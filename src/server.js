@@ -1,7 +1,7 @@
 // ກົດລະບຽບ ແລະ ສິດທັງໝົດ ຢູ່ບ່ອນນີ້. ແລ່ນໄດ້ທັງ Apps Script, browser (ໂໝດທົດລອງ) ແລະ node tests.
 // store = {load, save(db, tables), hash, now, uuid, lock(fn)}
 const SC = typeof require !== 'undefined' && typeof module !== 'undefined'
-  ? require('./scoring.js') : { DEFAULT_CONFIG, score, hasSub, validateConfig };
+  ? require('./scoring.js') : { DEFAULT_CONFIG, score, hasSub, validateConfig, wavg, round1, effG };
 const TABLES = ['staff', 'rounds', 'kpi', 'peers', 'answers', 'sessions', 'results', 'roles'];
 const ROUND_FLOW = { setup: ['eval'], eval: ['setup', 'closed'], closed: ['eval', 'published'], published: ['closed'] };
 // ສິດທີ່ Admin ກຳນົດໃຫ້ແຕ່ລະບົດບາດໄດ້. ADMIN ມີທຸກສິດ ແລະ ແກ້ໄຂບໍ່ໄດ້.
@@ -109,6 +109,29 @@ function login(X, req) {
 }
 
 // ---------- KPI ----------
+// ດ້ານ II/III/IV ຕາມໄຟລ໌ KPI ຂອງແຕ່ລະຄົນ (ຖ້າມີ): ex = {w:[I,II,III,IV], ii:{sup,sub,peer,sac}, iii:[{t,u,tg,w}], iv:[...]}. ບໍ່ມີ/ຜິດ → ໃຊ້ຄ່າຂອງກຸ່ມ
+function cleanEx(e, ex, w0) {
+  if (!ex || typeof ex !== 'object') return undefined;
+  const items = (a, n) => {
+    if (!Array.isArray(a) || !a.length) return undefined;
+    if (a.length > 30) throw E(e.name + ': ດ້ານ ' + n + ' ເກີນ 30 ຂໍ້');
+    const L = a.map(it => ({ t: String((it && it.t) || '').trim().slice(0, 300), u: String((it && it.u) || '%').trim().slice(0, 20) || '%', tg: String(it && it.tg != null ? it.tg : '').trim().slice(0, 40), w: Math.round(Number(it && it.w) * 100) / 100 }));
+    if (!L.every(o => o.t && o.w >= 0 && o.w <= 100) || !(L.reduce((s, o) => s + o.w, 0) > 0)) throw E(e.name + ': ຂໍ້ ດ້ານ ' + n + ' ບໍ່ຖືກ');
+    return L;
+  };
+  const out = {};
+  const w = Array.isArray(ex.w) && ex.w.length === 4 ? ex.w.map(Number) : null;
+  if (w && w[0] === w0 && w.every(v => v >= 0) && Math.abs(w.reduce((s, v) => s + v, 0) - 100) <= 0.01) out.w = w;
+  if (ex.ii && typeof ex.ii === 'object') {
+    const p = {}; let t = 0;
+    for (const k of ['sup', 'sub', 'peer', 'sac']) { const v = Number(ex.ii[k]) || 0; if (v < 0) throw E(e.name + ': ດ້ານ II ບໍ່ຖືກ'); p[k] = v; t += v; }
+    if (t > 0) out.split = Object.fromEntries(Object.entries(p).map(([k, v]) => [k, Math.round(v / t * 10000) / 100]));
+  }
+  const iii = items(ex.iii, 'III'), iv = items(ex.iv, 'IV');
+  if (iii) out.iii = iii;
+  if (iv) out.iv = iv;
+  return Object.keys(out).length ? out : undefined;
+}
 // HR ອັບໂຫລດໄຟລ໌ KPI ລາຍຄົນ (ດ້ານ I) → ໃຊ້ໄດ້ທັນທີ, ບໍ່ມີຂັ້ນຕັ້ງ/ສົ່ງ/ກວດ. list = [{emp, items:[{t, target, w}]}]; ຜິດ 1 ຄົນ = ບໍ່ບັນທຶກທັງໝົດ
 function kpiUpload(X, u, req) {
   X.need(X.can(u, 'kpiReview') || X.can(u, 'peers'));   // ຄົນມອບໝາຍຟອມ ອັບໂຫລດ KPI ໄດ້ນຳ (owner 2026-12-17)
@@ -128,14 +151,14 @@ function kpiUpload(X, u, req) {
       if (!t || !(w > 0 && w <= 100)) throw E(e.name + ': ຕົວຊີ້ວັດ ຫຼື ນ້ຳໜັກບໍ່ຖືກ');
       return { t, target: String(it.target || '').trim().slice(0, 300), w };
     });
-    const need = X.cfg.groups[e.group].w[0], sum = Math.round(clean.reduce((s, it) => s + it.w, 0) * 100) / 100;
+    const ex = cleanEx(e, x.ex, X.cfg.groups[e.group].w[0]), need = X.cfg.groups[e.group].w[0], sum = Math.round(clean.reduce((s, it) => s + it.w, 0) * 100) / 100;
     if (Math.abs(sum - need) > 0.01) throw E(`${e.name}: ນ້ຳໜັກດ້ານ I ລວມ ${sum}% — ກຸ່ມ ${X.cfg.groups[e.group].name} ຕ້ອງ = ${need}%`);
-    return { e, clean, file: String(x.file || '').trim() };
+    return { e, clean, ex, file: String(x.file || '').trim() };
   });
-  for (const { e, clean, file } of out) {
+  for (const { e, clean, ex, file } of out) {
     const k = X.kpi(r.id, e.code), h = { at: X.now, by: u.code, act: 'HR ອັບໂຫລດ', msg: String(file || req.file || '').slice(0, 120) };   // ຊື່ໄຟລ໌ທີ່ອັບໂຫລດ → ສະແດງໃນໜ້າມອບໝາຍ
-    if (k) Object.assign(k, { items: clean, status: 'ok', hist: (k.hist || []).concat(h) });
-    else X.db.kpi.push({ id: X.store.uuid(), round: r.id, emp: e.code, items: clean, status: 'ok', hist: [h] });
+    if (k) Object.assign(k, { items: clean, ex, status: 'ok', hist: (k.hist || []).concat(h) });
+    else X.db.kpi.push({ id: X.store.uuid(), round: r.id, emp: e.code, items: clean, ex, status: 'ok', hist: [h] });
   }
   X.ch.add('kpi');
 }
@@ -157,7 +180,7 @@ function canEval(X, u, form, e, r) {
   return [1, 2, 3, 4].includes(form) && evaluators(X, r, e, form).includes(u.code);
 }
 function cleanAns(X, form, e, k, a, fid) {
-  const g = X.cfg.groups[e.group];
+  const g = SC.effG(X.cfg, e.group, k);
   const r100 = (arr, n) => {
     if (!Array.isArray(arr) || arr.length !== n || !arr.every(v => typeof v === 'number' && v >= 0 && v <= 100))
       throw E('ກະລຸນາໃສ່ % (0–100) ໃຫ້ຄົບທຸກຂໍ້');
@@ -209,7 +232,7 @@ function ansPct(X, a) {
   const wv = (v, w) => { let s = 0, t = 0; (v || []).forEach((x, i) => { const k = Number(w[i]) || 0; s += (Number(x) || 0) * k; t += k; }); return t ? s / t : null; };
   const r1 = x => (x == null ? null : Math.round((x + 1e-9) * 10) / 10);
   if (a.form > 1) return r1(wv(a.ans.v, a.ans.w || []));
-  const e = X.by(a.emp), g = e && X.cfg.groups[e.group], k = g && X.kpi(a.round, a.emp);
+  const e = X.by(a.emp), k = e && X.kpi(a.round, a.emp), g = k && SC.effG(X.cfg, e.group, k);
   if (!g || !k) return null;
   const w = g.w, I = (a.ans.i || []).reduce((s, v, i) => s + (Number(v) || 0) * ((k.items[i] || {}).w || 0) / 100, 0);
   const III = (wv(a.ans.iii, g.iii.map(x => x.w)) || 0) * w[2] / 100, IV = w[3] ? (wv(a.ans.iv, g.iv.map(x => x.w)) || 0) * w[3] / 100 : 0, max = w[0] + w[2] + w[3];
@@ -233,8 +256,9 @@ function result(X, r, e) {
   const a4 = SC.hasSub(X.cfg, e.group) ? X.subAns(r.id, 4, e.code) : [];
   const f1 = k && k.status === 'ok' ? latest(1) : null;
   const peerN = new Set(a3.map(a => a.by)).size, short = peerN < peerMin(X);   // ເພື່ອນປະເມີນຕ່ຳກວ່າຂັ້ນຕ່ຳ → ຄະແນນເພື່ອນບໍ່ຖືກນັບ (ຄິດ II ຈາກສ່ວນອື່ນ)
-  const sc = SC.score(X.cfg, e.group, k ? k.items : [], f1, a2.map(a => a.ans), short ? [] : a3.map(a => a.ans), a4.map(a => a.ans));
+  const sc = SC.score(X.cfg, e.group, k ? k.items : [], f1, a2.map(a => a.ans), short ? [] : a3.map(a => a.ans), a4.map(a => a.ans), k);
   const pv = a3.map(a => SC.wavg(a.ans.v, a.ans.w)).filter(x => x != null);
+  if (k && k.ex) { const g = SC.effG(X.cfg, e.group, k); sc.eg = { w: g.w, split: g.split, iii: g.iii, iv: g.iv }; }
   Object.assign(sc, { peerAvg: pv.length ? SC.round1(pv.reduce((s, x) => s + x, 0) / pv.length) : null, peerMin: peerMin(X), peerShort: short });
   sc.n = { peer: peerN, sub: new Set(a4.map(a => a.by)).size };       // ນັບເປັນຈຳນວນຄົນ (ບໍ່ແມ່ນຈຳນວນຟອມ) ເພື່ອປົກປິດຊື່
   return Object.assign({ emp: e.code, name: e.name, dept: e.dept, group: e.group, round: r.id, items: k ? k.items : [], f1, few: {} }, sc);

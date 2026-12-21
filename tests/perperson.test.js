@@ -1,0 +1,30 @@
+// II/III/IV come from each person's own KPI file (kpi.ex) when present; otherwise the group's settings.
+const assert = require('node:assert/strict');
+const { handle } = require('../src/server.js');
+const { memStore } = require('./helpers.js');
+const store = memStore(); const tok = {};
+for (const c of ['H01', 'S01', 'HS1']) tok[c] = handle({ a: 'login', code: c, pin: '1234' }, store).token;
+const as = c => (a, x) => handle(Object.assign({ a, t: tok[c] }, x || {}), store);
+const ok = r => { assert.equal(r.ok, true, r.err); return r; };
+const HR = as('H01'), B = ok(HR('boot')).boot, e = B.staff.find(s => s.code === 'S01'), g = B.config.groups[e.group];
+const items = [{ t: 'a', target: '', w: g.w[0] - 10 }, { t: 'b', target: '', w: 10 }];
+const ex = { w: g.w, ii: { sup: 7, peer: 5, sac: 3 }, iii: [{ t: 'x', u: '%', tg: '', w: 5 }, { t: 'y', u: '%', tg: '', w: 10 }], iv: [{ t: 'z', u: '%', tg: '', w: 1 }, { t: 'q', u: '%', tg: '', w: 3 }] };
+ok(HR('kpiUpload', { list: [{ emp: 'S01', items, ex }] }));
+let k = ok(as('S01')('boot')).boot.kpi.find(x => x.emp === 'S01');
+assert.deepEqual(k.ex.split, { sup: 46.67, sub: 0, peer: 33.33, sac: 20 });     // 7/5/3 → % of II
+assert.equal(k.ex.iii.length, 2);
+// wrong I-weight in ex.w is ignored; bad item weight is refused
+ok(HR('kpiUpload', { list: [{ emp: 'S01', items, ex: Object.assign({}, ex, { w: [1, 2, 3, 94] }) }] }));
+assert.equal(ok(as('S01')('boot')).boot.kpi.find(x => x.emp === 'S01').ex.w, undefined);
+assert.equal(HR('kpiUpload', { list: [{ emp: 'S01', items, ex: { iii: [{ t: 'x', w: -1 }] } }] }).ok, false);
+ok(HR('kpiUpload', { list: [{ emp: 'S01', items, ex }] }));
+// the evaluator's form takes the file's III/IV item counts, and the score uses the file's weights
+ok(HR('evalAdd', { emps: ['S01'], fids: ['overall'], raters: ['HS1'] }));
+ok(HR('roundStatus', { id: 'R2026', status: 'eval' }));
+assert.equal(as('HS1')('answerSubmit', { form: 1, emp: 'S01', ans: { i: [100, 100], iii: [100, 100, 100], iv: [100, 100], sac: 100 } }).ok, false);   // g.iii.length would be wrong
+ok(as('HS1')('answerSubmit', { form: 1, emp: 'S01', ans: { i: [100, 100], iii: [100, 0], iv: [100, 100], sac: 100 } }));
+const r = ok(HR('boot')).boot.results.find(x => x.emp === 'S01');
+assert.ok(Math.abs(r.III - (100 * 5 / 15) * g.w[2] / 100) < 1e-9);                      // (100*5 + 0*10)/15 = 33.3% of III
+assert.deepEqual(r.eg.iii.map(x => x.w), [5, 10]);
+assert.equal(r.parts.sac, 100);
+console.log('perperson: all passed');

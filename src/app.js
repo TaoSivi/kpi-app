@@ -331,7 +331,7 @@
   const FKIND = { 2: 'sup', 3: 'peer', 4: 'team' };
   const formFor = (g, n) => A.B.config.forms.find(f => f.id === (g.fs || {})[FKIND[n]]);
   function formSpec(n, e, fid) {
-    const g = G(e.group), k = kpiOf(e.code);
+    const k = kpiOf(e.code), g = effG(A.B.config, e.group, k);
     if (n === 1) {
       const items = k ? k.items : [];
       return { title: 'ປະເມີນລວມ', items, texts: ['str', 'imp', 'cmt'], groups: [['i', items], ['iii', g.iii]].concat(g.w[3] ? [['iv', g.iv]] : [])
@@ -425,7 +425,7 @@
     const live = $('#live'); if (!live) return;
     const tile = (l, v, m) => `<div class="ftile"><small>${l}</small><b>${v}<span> / ${m}</span></b></div>`;
     if (c.n > 1) { const its = c.sp.groups[0][1], tot = miss.length ? null : wavg(c.ans.v, its.map(x => x.w)); live.innerHTML = tile('ຄະແນນລວມຟອມນີ້', tot == null ? '—' : f1d(tot), 100); return; }
-    const g = G(c.e.group), I = c.sp.items.reduce((s, it, i) => s + (c.ans.i[i] || 0) * it.w / 100, 0);
+    const g = effG(A.B.config, c.e.group, kpiOf(c.e.code)), I = c.sp.items.reduce((s, it, i) => s + (c.ans.i[i] || 0) * it.w / 100, 0);
     const part = (arr, items) => (arr.includes(null) ? null : wavg(arr, items.map(x => x.w)));
     const p3 = part(c.ans.iii, g.iii), p4 = !g.w[3] ? 100 : part(c.ans.iv, g.iv);
     live.innerHTML = tile('ດ້ານ I', f1d(I), g.w[0]) + tile('ດ້ານ III', p3 == null ? '—' : f1d(p3 * g.w[2] / 100), g.w[2]) + (g.w[3] ? tile('ດ້ານ IV', p4 == null ? '—' : f1d(p4 * g.w[3] / 100), g.w[3]) : '')
@@ -445,8 +445,9 @@
   }
   const gradeBox = r => `<div class="grade ${r.grade || 'none'}">${r.grade || 'ບໍ່ຄົບ'}</div>`;
   // ກຣາຟແມງມຸມ: ແຕ່ລະແກນ = % ທີ່ໄດ້ຂອງແຕ່ລະສ່ວນ (ສະເພາະສ່ວນທີ່ກຸ່ມນີ້ມີນ້ຳໜັກ)
+  const gOfR = r => (r.eg ? Object.assign({}, G(r.group), r.eg) : G(r.group));   // ດ້ານ II/III/IV ຕາມໄຟລ໌ KPI ຂອງຄົນນັ້ນ
   function radar(r) {
-    const g = G(r.group), sp = g.split, P = r.parts || {}, pc = (v, w) => (v == null ? null : v / w * 100);
+    const g = gOfR(r), sp = g.split, P = r.parts || {}, pc = (v, w) => (v == null ? null : v / w * 100);
     const ax = [['ວຽກງານ (KPI)', pc(r.I, g.w[0]), g.w[0]], ['ຫົວໜ້າປະເມີນ', P.sup, sp.sup], ['ລູກນ້ອງປະເມີນ', P.sub, sp.sub], ['ເພື່ອນປະເມີນ', P.peer, sp.peer],
       ['ເສຍສະຫຼະ', P.sac, sp.sac], ['ລະບຽບວິໄນ', pc(r.III, g.w[2]), g.w[2]], ['ການເມືອງ-ສັງຄົມ', pc(r.IV, g.w[3]), g.w[3]]].filter(a => a[2]);
     const N = ax.length, cx = 200, cy = 158, R = 92;
@@ -468,7 +469,7 @@
   const resRow = r => `<a class="list-row" href="#res/${esc(r.emp)}" style="color:inherit;text-decoration:none">${gradeBox(r).replace('grade ', 'grade sm ')}
     <div class="grow"><b>${esc(r.name)}</b><div class="muted">${esc(r.dept)} · ${esc((G(r.group) || {}).name)}</div></div><b>${r.total == null ? '—' : f1d(r.total) + '%'}</b></a>`;
   function resBody(r) {
-    const g = G(r.group), sp = g.split, P = r.parts;
+    const g = gOfR(r), sp = g.split, P = r.parts;
     const part = (k, t) => sp[k] ? `<tr><td style="padding-left:20px">${t} (${sp[k]}%)</td><td></td><td class="n">${P[k] != null ? f1d(P[k]) + '%' : (r.few[k] ? '<span class="muted">ຂໍ້ມູນໜ້ອຍເກີນໄປ</span>' : '<span class="muted">ບໍ່ມີຂໍ້ມູນ</span>')}</td></tr>` : '';
     const listRows = (key, its) => its.map((it, i) => `<tr><td style="padding-left:20px">${esc(it.t)}</td><td class="n">${it.w}%</td><td class="n">${r.f1 && r.f1[key] && r.f1[key][i] != null ? r.f1[key][i] + '%' : '—'}</td></tr>`).join('');
     let h = `<div class="scroll"><table class="tbl"><thead><tr><th>ດ້ານ</th><th class="n">ນ້ຳໜັກ</th><th class="n">ຄະແນນ</th></tr></thead><tbody>
@@ -1016,10 +1017,10 @@
     const find = n => { const k = nameKey(n); return k ? evd.filter(s => nameKey(s.name) === k) : []; };
     const out = [];
     for (const f of files) {
-      const row = { file: f.name, emp: '', items: [], err: '' };
+      const row = { file: f.name, emp: '', items: [], ex: undefined, err: '' };
       try {
         const x = await readXlsx(f, true);
-        row.items = x.items.map(i => ({ t: i.t, target: i.tg, w: i.w }));
+        row.items = x.items.map(i => ({ t: i.t, target: i.tg, w: i.w })); row.ex = x.ex;
         const m = find(f.name).length ? find(f.name) : find(x.who);
         if (m.length === 1) row.emp = m[0].code;
       } catch (e) { row.err = 'ອ່ານໄຟລ໌ບໍ່ໄດ້'; }
@@ -1127,7 +1128,20 @@
     if (items.length && wsumOf(items) <= 1.5) items.forEach(i => { i.w = Math.round(i.w * 10000) / 100; });   // Excel keeps 0.18 for 18%
     if (!sec1) return items;
     const who = Object.values(rows.find(o => Object.values(o).some(v => typeof v === 'string' && /Name and surname|ຊື່ ແລະ ນາມສະກຸນ/.test(v))) || {}).find(v => typeof v === 'string' && v.includes(':'));
-    return { items, who: who ? who.split(':').pop().trim() : '' };
+    // ດ້ານ II/III/IV ຕາມໄຟລ໌ (ນ້ຳໜັກ Excel ເປັນສ່ວນ 0.07 → 7): ສ່ວນທີ່ນ້ຳໜັກລວມ = 0 ຂ້າມ (ໃຊ້ຄ່າຂອງກຸ່ມ)
+    const raw = { II: [], III: [], IV: [] }, hd = {}; let sec = null;
+    for (const o of rows.slice(hi + 1)) {
+      const head = Object.values(o).find(v => typeof v === 'string' && /^\s*(I{1,3}|IV)\.\s/.test(v));
+      if (head) { sec = head.match(/^\s*(I{1,3}|IV)\./)[1]; const p = head.match(/\((\d+(?:\.\d+)?)\s*%\)/); if (p) hd[sec] = Number(p[1]); continue; }
+      if (raw[sec] && typeof o[cols.n] === 'number' && o[cols.t]) raw[sec].push({ t: String(o[cols.t]).replace(/\s+/g, ' ').trim(), u: String(o[cols.u] || '%'), tg: o[cols.tg] == null ? '' : String(o[cols.tg]), w: Number(o[cols.w]) || 0 });
+    }
+    for (const L of Object.values(raw)) if (L.length && wsumOf(L) <= 1.5) L.forEach(i => { i.w = Math.round(i.w * 10000) / 100; });
+    const ex = {}, pos = L => L.length && wsumOf(L) > 0;
+    if (['I', 'II', 'III', 'IV'].every(k => hd[k] != null)) ex.w = [hd.I, hd.II, hd.III, hd.IV];
+    if (pos(raw.II)) { ex.ii = {}; for (const i of raw.II) { const k = /ລູກນ້ອງ/.test(i.t) ? 'sub' : /ເພື່ອນ/.test(i.t) ? 'peer' : /ເສຍສະຫຼະ/.test(i.t) ? 'sac' : /ຫົວໜ້າ/.test(i.t) ? 'sup' : null; if (k) ex.ii[k] = (ex.ii[k] || 0) + i.w; } }
+    if (pos(raw.III)) ex.iii = raw.III;
+    if (pos(raw.IV)) ex.iv = raw.IV;
+    return { items, who: who ? who.split(':').pop().trim() : '', ex: Object.keys(ex).length ? ex : undefined };
   }
   const formUsers = id => {
     return Object.values(A.B.config.groups).filter(g => Object.values(g.fs || {}).includes(id)).map(g => g.name);
@@ -1275,7 +1289,7 @@
     async kpiUpSave() {
       const rows = kupRows(), ok = rows.filter(x => !x.err), bad = rows.filter(x => x.err);
       if (!ok.length || !confirm(`ບັນທຶກ KPI ${ok.length} ຄົນ? (ຄົນທີ່ມີ KPI ແລ້ວ ຈະຖືກແທນທີ່)` + (bad.length ? `\n\n⚠️ ${bad.length} ໄຟລ໌ມີບັນຫາ ຈະບໍ່ຖືກບັນທຶກ:\n` + bad.map(x => x.file + ' — ' + x.err).join('\n') : ''))) return;
-      const r = await call('kpiUpload', { list: ok.map(x => ({ emp: x.emp, items: x.items, file: x.file.replace(/\.xlsx$/i, '') })) }, { noRender: true });
+      const r = await call('kpiUpload', { list: ok.map(x => ({ emp: x.emp, items: x.items, ex: x.ex, file: x.file.replace(/\.xlsx$/i, '') })) }, { noRender: true });
       if (r.ok) { toast('ບັນທຶກ KPI ແລ້ວ ' + ok.length + ' ຄົນ' + (bad.length ? ' · ບໍ່ໄດ້ບັນທຶກ ' + bad.length + ' ໄຟລ໌' : ''), bad.length ? 'err' : 'ok'); A.kup = bad.length ? A.kup.filter(x => bad.some(b => b.file === x.file)) : null; } render();
     },
     setPct(el) { const i = $(`[data-p="${el.dataset.k}"]`); i.value = el.dataset.v; updLive(); },

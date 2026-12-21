@@ -272,8 +272,19 @@ function hasSub(cfg, code) { const g = cfg.groups[code]; return !!g && g.split.s
 function avg(list) { return list.length ? list.reduce((a, b) => a + b, 0) / list.length : null; }
 
 // items: KPI ດ້ານ I [{w}], f1 = {i:[% ບັນລຸ], iii:[%], iv:[%], sac:%}, f2/f3list/f4list = [{v:[%], w:[ນ້ຳໜັກ]}]
-function score(cfg, code, items, f1, f2, f3list, f4list) {
-  const g = cfg.groups[code], w = g.w, sp = g.split;
+// ກຸ່ມ + ຄ່າສະເພາະຄົນຈາກໄຟລ໌ KPI ຂອງຄົນນັ້ນ (kpi.ex = {w, split, iii, iv}): ທຸກຢ່າງຕົງຕາມໄຟລ໌ ຖ້າໄຟລ໌ມີ, ບໍ່ດັ່ງນັ້ນໃຊ້ຄ່າຂອງກຸ່ມ
+function effG(cfg, code, kpi) {
+  const g = cfg.groups[code], ex = kpi && kpi.ex;
+  if (!g || !ex) return g;
+  const o = Object.assign({}, g);
+  if (ex.w) o.w = ex.w;
+  if (ex.split) o.split = Object.assign({ sup: 0, sub: 0, peer: 0, sac: 0 }, ex.split);
+  if (ex.iii) o.iii = ex.iii;
+  if (ex.iv) o.iv = ex.iv;
+  return o;
+}
+function score(cfg, code, items, f1, f2, f3list, f4list, kpi) {
+  const g = effG(cfg, code, kpi), w = g.w, sp = g.split;
   const form = a => (a ? wavg(a.v, a.w) : null);
   const f2l = Array.isArray(f2) ? f2 : f2 ? [f2] : [];   // ຫຼາຍຟອມຫົວໜ້າ → ສະເລ່ຍ
   const parts = {
@@ -330,4 +341,4 @@ function validateConfig(cfg) {
   return errs;
 }
 
-if (typeof module !== 'undefined') module.exports = { DEFAULT_CONFIG, GRADES, FORM_KINDS, wavg, round1, grade, gradeText, hasSub, score, validateConfig };
+if (typeof module !== 'undefined') module.exports = { DEFAULT_CONFIG, GRADES, FORM_KINDS, wavg, round1, grade, gradeText, hasSub, score, effG, validateConfig };

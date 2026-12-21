@@ -33,3 +33,7 @@ ok(HR('configSave', { config: { peerMin: 5 } }));
 assert.equal(ok(HR('boot')).boot.config.peerMin, 5);
 assert.equal(ok(HR('boot')).boot.results.find(x => x.emp === 'S01').peerShort, true);
 console.log('peermin: all passed');
+// the browser/Apps Script bundle has no require(): every SC.* helper the server uses must be in its fallback object
+const fb = require('fs').readFileSync(require('path').join(__dirname, '../src/server.js'), 'utf8').match(/: \{ (DEFAULT_CONFIG[^}]*) \};/)[1].split(/,\s*/);
+for (const m of new Set(require('fs').readFileSync(require('path').join(__dirname, '../src/server.js'), 'utf8').match(/\bSC\.\w+/g))) assert.ok(fb.includes(m.slice(3)), 'missing in SC fallback: ' + m);
+console.log('peermin: SC fallback ok');
