@@ -181,6 +181,12 @@ function pairsOf(X, r, e, f) {
   return out;
 }
 const evaluators = (X, r, e, f) => [...new Set(pairsOf(X, r, e, f).map(p => p.by))];
+// ຄຳຕອບຂອງຟອມ 2–4 ນັບໄດ້ ກໍຕໍ່ເມື່ອຟອມນັ້ນຍັງຢູ່ໃນຄັງ ແລະ ຍັງມອບໝາຍໃຫ້ຜູ້ກອກຢູ່ (ຟອມທີ່ລຶບແລ້ວ ຫຼື ມອບໝາຍຖືກເອົາອອກ → ຄຳຕອບເກົ່າບໍ່ນັບ, ບໍ່ສະແດງ)
+function liveAns(X, a) {
+  if (a.form === 1) return true;
+  const e = X.by(a.emp), r = X.db.rounds.find(x => x.id === a.round);
+  return !!(e && r && pairsOf(X, r, e, a.form).some(p => p.by === a.by && X.cfg.forms.some(f => f.id === p.fid) && (a.form !== 3 || p.fid === (a.ans || {}).f)));
+}
 function canEval(X, u, form, e, r) {
   return [1, 2, 3, 4].includes(form) && evaluators(X, r, e, form).includes(u.code);
 }
@@ -268,14 +274,13 @@ function answerReopen(X, u, req) {
 function result(X, r, e) {
   const k = X.kpi(r.id, e.code);
   const latest = f => { const l = X.subAns(r.id, f, e.code); return l.length ? l.reduce((a, b) => (a.at >= b.at ? a : b)).ans : null; };
-  const p3 = pairsOf(X, r, e, 3);
-  const a2 = X.subAns(r.id, 2, e.code), a3 = X.subAns(r.id, 3, e.code).filter(a => p3.some(p => p.by === a.by && p.fid === a.ans.f));
-  const a4 = SC.hasSub(X.cfg, e.group) ? X.subAns(r.id, 4, e.code) : [];
+  const a2 = X.subAns(r.id, 2, e.code).filter(a => liveAns(X, a)), a3 = X.subAns(r.id, 3, e.code).filter(a => liveAns(X, a));
+  const a4 = SC.hasSub(X.cfg, e.group) ? X.subAns(r.id, 4, e.code).filter(a => liveAns(X, a)) : [];
   const f1 = k && k.status === 'ok' ? latest(1) : null;
   const peerN = new Set(a3.map(a => a.by)).size, short = peerN < peerMin(X);   // ເພື່ອນປະເມີນຕ່ຳກວ່າຂັ້ນຕ່ຳ → ຄະແນນເພື່ອນບໍ່ຖືກນັບ (ຄິດ II ຈາກສ່ວນອື່ນ)
   const sc = SC.score(X.cfg, e.group, k ? k.items : [], f1, a2.map(a => a.ans), short ? [] : a3.map(a => a.ans), a4.map(a => a.ans), k);
   const pv = a3.map(a => SC.wavg(a.ans.v, a.ans.w)).filter(x => x != null);
-  if (k && k.ex) { const g = SC.effG(X.cfg, e.group, k); sc.eg = { w: g.w, split: g.split, iii: g.iii, iv: g.iv, iiName: g.iiName }; }
+  if (k && k.ex) { const g = SC.effG(X.cfg, e.group, k); sc.eg = { w: g.w, split: g.split, iii: g.iii, iv: g.iv, iiName: g.iiName, iiRows: g.iiRows, iv0: g.iv0 }; }
   sc.peerHR = k && k.ex && k.ex.peerHR != null ? k.ex.peerHR : null;
   Object.assign(sc, { peerAvg: pv.length ? SC.round1(pv.reduce((s, x) => s + x, 0) / pv.length) : null, peerMin: peerMin(X), peerShort: short });
   sc.n = { peer: peerN, sub: new Set(a4.map(a => a.by)).size };       // ນັບເປັນຈຳນວນຄົນ (ບໍ່ແມ່ນຈຳນວນຟອມ) ເພື່ອປົກປິດຊື່
@@ -664,7 +669,7 @@ function boot(X, u, req) {
     rounds: X.db.rounds, round: r,
     kpi: r ? X.db.kpi.filter(k => k.round === r.id && canSeeKpi(X, u, k)) : [],
     duties: duties(X, u, r),
-    answersMine: r ? X.db.answers.filter(a => a.round === r.id && a.by === u.code).map(a => Object.assign({}, a, { sc: ansPct(X, a) })) : [],
+    answersMine: r ? X.db.answers.filter(a => a.round === r.id && a.by === u.code && liveAns(X, a)).map(a => Object.assign({}, a, { sc: ansPct(X, a) })) : [],
     results, hr: null,
     pick: { fid: pickFid(X), mine: r ? pickOf(X, r, u).map(p => p.emp) : [], got: r && X.evaluated(u) ? { n: result(X, r, u).n.peer, min: peerMin(X) } : null }
   };
@@ -677,15 +682,15 @@ function boot(X, u, req) {
         return { emp: e.code, f, custom };
       }),
       evals: evals.flatMap(e => [1, 2, 3, 4].flatMap(n => pairsOf(X, r, e, n).map(p => ({ emp: e.code, by: p.by, form: n, fid: p.fid })))),
-      answers: !P.has('progress') ? [] : X.db.answers.filter(a => a.round === r.id).map(a => ({ id: a.id, form: a.form, fid: a.ans && a.ans.f, emp: a.emp, by: a.by, status: a.status, at: a.at, sc: P.has('results') ? ansPct(X, a) : undefined })),
+      answers: !P.has('progress') ? [] : X.db.answers.filter(a => a.round === r.id && liveAns(X, a)).map(a => ({ id: a.id, form: a.form, fid: a.ans && a.ans.f, emp: a.emp, by: a.by, status: a.status, at: a.at, sc: P.has('results') ? ansPct(X, a) : undefined })),
       progress: evals.map(e => {
         const p3 = pairsOf(X, r, e, 3);
         const k = X.kpi(r.id, e.code);
         return {
           emp: e.code, kpi: k ? k.status : 'none',
-          f1: X.subAns(r.id, 1, e.code).length > 0, f2: X.subAns(r.id, 2, e.code).length > 0,
-          f3: { done: X.subAns(r.id, 3, e.code).filter(a => p3.some(p => p.by === a.by && p.fid === a.ans.f)).length, of: p3.length },
-          f4: SC.hasSub(X.cfg, e.group) ? { done: X.subAns(r.id, 4, e.code).length, of: pairsOf(X, r, e, 4).length } : null,
+          f1: X.subAns(r.id, 1, e.code).length > 0, f2: X.subAns(r.id, 2, e.code).some(a => liveAns(X, a)),
+          f3: { done: X.subAns(r.id, 3, e.code).filter(a => liveAns(X, a)).length, of: p3.length },
+          f4: SC.hasSub(X.cfg, e.group) ? { done: X.subAns(r.id, 4, e.code).filter(a => liveAns(X, a)).length, of: pairsOf(X, r, e, 4).length } : null,
           noSup: !evaluators(X, r, e, 1).length
         };
       })
