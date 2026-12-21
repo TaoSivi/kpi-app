@@ -336,7 +336,7 @@
       const items = k ? k.items : [];
       // ລຽງ I, II, III, IV ຕາມ Excel (II = ສ່ວນຄວາມເສຍສະຫຼະ ທີ່ຜູ້ປະເມີນລວມໃຫ້; ນ້ຳໜັກສະແດງເປັນ % ຂອງທັງໝົດ ຄືໃນ Excel)
       return { title: 'ປະເມີນລວມ', items, texts: ['str', 'imp', 'cmt'], groups: [['i', items]]
-        .concat(g.split.sac ? [['sac', [{ t: 'ຄວາມເສຍສະຫຼະຕໍ່ອົງກອນ', tg: '', w: Math.round(g.w[1] * g.split.sac) / 100 }]]] : [])
+        .concat(g.split.sac ? [['sac', [Object.assign({ t: 'ຄວາມເສຍສະຫຼະຕໍ່ອົງກອນ', tg: '', w: Math.round(g.w[1] * g.split.sac) / 100 }, (g.iiRows || []).find(r => r.k === 'sac'))]]] : [])
         .concat([['iii', g.iii]], g.w[3] ? [['iv', g.iv]] : []) };
     }
     const F = A.B.config.forms.find(f => f.id === fid) || formFor(g, n);
@@ -348,7 +348,7 @@
     const n = Number(nS), e = S(emp);
     if (!e || !G(e.group) || ![1, 2, 3, 4].includes(n)) return notFound();
     const fid = n === 1 ? '' : (fidArg || ((A.B.duties.find(d => d.kind === 'f' + n && d.emp === emp) || {}).fid) || '');
-    const g = G(e.group), sp = formSpec(n, e, fid);
+    const g = effG(A.B.config, e.group, kpiOf(e.code)), sp = formSpec(n, e, fid);
     const prev = A.B.answersMine.find(a => a.form === n && a.emp === emp && (n === 1 || (a.ans && a.ans.f === fid)));
     const done = prev && prev.status === 'sub';
     let st = prev ? prev.ans : null;
@@ -373,7 +373,7 @@
       <div class="grow"><h2>${title}</h2>${sub ? `<div class="muted small">${sub}</div>` : ''}</div>${weight ? chip(weight) : ''}${done ? '' : '<span class="sprog">0/0</span>'}</div><div class="qlist">${rows}</div></section>`;
     const prow = (name, i, it, val) => {
       const tg = it.tg != null && it.tg !== '' ? it.tg : it.target;
-      return `<div class="qrow krow" data-pitem="${name}.${i}"><div class="qt"><span class="qn">${i + 1}</span><div class="qtx"><b>${esc(it.t)}</b> ${chip(it.w + '%')}
+      return `<div class="qrow krow" data-pitem="${name}.${i}"><div class="qt"><span class="qn">${it.n != null ? it.n : i + 1}</span><div class="qtx"><b>${esc(it.t)}</b> ${chip(it.w + '%')}
         ${tg || it.u ? `<div class="muted small">${it.u ? 'ຫົວໜ່ວຍ: ' + esc(it.u) + (tg ? ' · ' : '') : ''}${tg ? 'ເປົ້າໝາຍ: ' + esc(tg) : ''}</div>` : ''}</div></div>
         <div class="kin"><div class="pin"><input class="in" type="number" inputmode="decimal" min="0" max="100" data-p="${name}.${i}" aria-label="% ທີ່ໄດ້ ${esc(it.t)}"
           value="${val != null ? val : ''}" ${done ? 'disabled' : ''}><span>%</span></div>
@@ -386,7 +386,11 @@
       sac: ['II', esc(g.iiName), 'ທ່ານປະເມີນສະເພາະຂໍ້ຄວາມເສຍສະຫຼະ — ສ່ວນອື່ນຂອງດ້ານ II ມາຈາກຄົນອື່ນ', g.w[1] + '%'],
       v: [n === 2 ? 'II' : ic(n === 3 ? 'users' : 'pulse'), sp.F ? esc(sp.F.name) : '', HINT, '']
     };
-    for (const [name, its] of sp.groups) if (its.length && !noKpi) h += sec(name, ...SEC[name], its.map((it, i) => prow(name, i, it, sv(name) && sv(name)[i])).join(''));
+    // ດ້ານ II: ສະແດງທຸກແຖວຕາມ Excel; ແຖວທີ່ຄົນອື່ນເປັນຜູ້ໃຫ້ຄະແນນ (ຫົວໜ້າ/ເພື່ອນ/ລູກນ້ອງ) ບໍ່ຕ້ອງກອກ
+    const FROM = { sup: 'ຫົວໜ້າສາຍງານ', sub: 'ລູກນ້ອງ', peer: 'ເພື່ອນຮ່ວມງານ' };
+    const iiRows = (its, val) => (g.iiRows || []).map(r => r.k === 'sac' ? prow('sac', 0, its[0], val) : `<div class="qrow krow"><div class="qt"><span class="qn">${r.n != null ? r.n : ''}</span><div class="qtx"><b>${esc(r.t)}</b> ${chip(r.w + '%')}
+      <div class="muted small">${r.u ? 'ຫົວໜ່ວຍ: ' + esc(r.u) + (r.tg ? ' · ' : '') : ''}${r.tg ? 'ເປົ້າໝາຍ: ' + esc(r.tg) : ''}</div></div></div><div class="kin muted small">ໃຫ້ຄະແນນໂດຍ ${FROM[r.k] || 'ຄົນອື່ນ'} — ທ່ານບໍ່ຕ້ອງກອກ</div></div>`).join('');
+    for (const [name, its] of sp.groups) if (its.length && !noKpi) h += sec(name, ...SEC[name], name === 'sac' && (g.iiRows || []).length ? iiRows(its, sv(name) && sv(name)[0]) : its.map((it, i) => prow(name, i, it, sv(name) && sv(name)[i])).join(''));
     if (!noForm) h += `<section class="card fsec"><div class="fsec-h"><span class="snum">${ic('file')}</span><div class="grow"><h2>ຄຳເຫັນ</h2></div></div><div class="tgrid">${sp.texts.map(t =>
       `<label class="f${t === 'cmt' || sp.texts.length === 1 ? ' wide' : ''}"><span>${TEXT_T[t]}</span><textarea class="in" data-t="${t}" maxlength="2000" ${done ? 'disabled' : ''}>${esc(st[t])}</textarea></label>`).join('')}</div></section>`;
     h += `</div>`;
@@ -416,12 +420,12 @@
     const t = $('#fmiss'); if (t) t.textContent = miss.length ? `ຕອບແລ້ວ ${got} ຈາກ ${total} ຂໍ້ · ຍັງເຫຼືອ ${miss.length} ຂໍ້` : `ຕອບຄົບແລ້ວ! ກົດ "ສົ່ງຟອມ" ໄດ້ເລີຍ`;
     const bar = $('#fbar'); if (bar) bar.style.width = (total ? got / total * 100 : 0) + '%';
     const sub = $('#fsub'); if (sub) sub.classList.toggle('ready', !miss.length);
-    $$('#fm .qrow').forEach(el => {
+    $$('#fm .qrow[data-pitem]').forEach(el => {
       const v = $('[data-p]', el).value, ok = v !== '' && Number(v) >= 0 && Number(v) <= 100;
       el.classList.toggle('ans', ok); if (ok) el.classList.remove('miss');
     });
     $$('#fm .fsec[data-sec]').forEach(sec => {
-      const rows = $$('.qrow', sec), k = rows.filter(r => r.classList.contains('ans')).length, sp = $('.sprog', sec);
+      const rows = $$('.qrow[data-pitem]', sec), k = rows.filter(r => r.classList.contains('ans')).length, sp = $('.sprog', sec);
       if (sp) { sp.textContent = `${k}/${rows.length}`; sp.classList.toggle('full', k === rows.length); }
     });
     const live = $('#live'); if (!live) return;
@@ -1022,7 +1026,7 @@
       const row = { file: f.name, emp: '', items: [], ex: undefined, err: '' };
       try {
         const x = await readXlsx(f, true);
-        row.items = x.items.map(i => ({ t: i.t, u: i.u, target: i.tg, w: i.w })); row.ex = x.ex;
+        row.items = x.items.map(i => ({ n: i.n, t: i.t, u: i.u, target: i.tg, w: i.w })); row.ex = x.ex;
         const m = find(f.name).length ? find(f.name) : find(x.who);
         if (m.length === 1) row.emp = m[0].code;
       } catch (e) { row.err = 'ອ່ານໄຟລ໌ບໍ່ໄດ້'; }
@@ -1125,8 +1129,10 @@
     }
     let body = rows.slice(hi + 1);
     if (sec1) { const end = body.findIndex(o => typeof o[cols.n] === 'string' && o[cols.n].includes('ລວມ')); if (end >= 0) body = body.slice(0, end); }
-    const items = body.filter(o => typeof o[cols.n] === 'number' && o[cols.t]).map(o => ({
-      t: String(o[cols.t]).replace(/\s+/g, ' ').trim(), u: String(o[cols.u] || '%'), tg: o[cols.tg] == null ? '' : String(o[cols.tg]), w: Number(o[cols.w]) || 0 }));
+    // ເປົ້າໝາຍ 0.8 (Excel ຮູບແບບ %) → "80%"; n = ເລກ ລ/ດ ໃນ Excel (ບາງໄຟລ໌ຂ້າມເລກ ເຊັ່ນ 1,3,4)
+    const tgOf = o => { const v = o[cols.tg], u = String(o[cols.u] || '%'); return v == null ? '' : typeof v === 'number' && v > 0 && v <= 1 && u === '%' ? Math.round(v * 10000) / 100 + '%' : String(v); };
+    const rowOf = o => ({ n: o[cols.n], t: String(o[cols.t]).replace(/\s+/g, ' ').trim(), u: String(o[cols.u] || '%'), tg: tgOf(o), w: Number(o[cols.w]) || 0 });
+    const items = body.filter(o => typeof o[cols.n] === 'number' && o[cols.t]).map(rowOf);
     if (items.length && wsumOf(items) <= 1.5) items.forEach(i => { i.w = Math.round(i.w * 10000) / 100; });   // Excel keeps 0.18 for 18%
     if (!sec1) return items;
     const who = Object.values(rows.find(o => Object.values(o).some(v => typeof v === 'string' && /Name and surname|ຊື່ ແລະ ນາມສະກຸນ/.test(v))) || {}).find(v => typeof v === 'string' && v.includes(':'));
@@ -1135,12 +1141,12 @@
     for (const o of rows.slice(hi + 1)) {
       const head = Object.values(o).find(v => typeof v === 'string' && /^\s*(I{1,3}|IV)\.\s/.test(v));
       if (head) { sec = head.match(/^\s*(I{1,3}|IV)\./)[1]; const p = head.match(/\((\d+(?:\.\d+)?)\s*%\)/); if (p) hd[sec] = Number(p[1]); continue; }
-      if (raw[sec] && typeof o[cols.n] === 'number' && o[cols.t]) raw[sec].push({ t: String(o[cols.t]).replace(/\s+/g, ' ').trim(), u: String(o[cols.u] || '%'), tg: o[cols.tg] == null ? '' : String(o[cols.tg]), w: Number(o[cols.w]) || 0 });
+      if (raw[sec] && typeof o[cols.n] === 'number' && o[cols.t]) raw[sec].push(rowOf(o));
     }
     for (const L of Object.values(raw)) if (L.length && wsumOf(L) <= 1.5) L.forEach(i => { i.w = Math.round(i.w * 10000) / 100; });
     const ex = {}, pos = L => L.length && wsumOf(L) > 0;
     if (['I', 'II', 'III', 'IV'].every(k => hd[k] != null)) ex.w = [hd.I, hd.II, hd.III, hd.IV];
-    if (pos(raw.II)) { ex.ii = {}; for (const i of raw.II) { const k = /ລູກນ້ອງ/.test(i.t) ? 'sub' : /ເພື່ອນ/.test(i.t) ? 'peer' : /ເສຍສະຫຼະ/.test(i.t) ? 'sac' : /ຫົວໜ້າ/.test(i.t) ? 'sup' : null; if (k) ex.ii[k] = (ex.ii[k] || 0) + i.w; } }
+    if (pos(raw.II)) { ex.ii = {}; ex.iiRows = []; for (const i of raw.II) { const k = /ລູກນ້ອງ/.test(i.t) ? 'sub' : /ເພື່ອນ/.test(i.t) ? 'peer' : /ເສຍສະຫຼະ/.test(i.t) ? 'sac' : /ຫົວໜ້າ/.test(i.t) ? 'sup' : null; if (k) { ex.ii[k] = (ex.ii[k] || 0) + i.w; ex.iiRows.push(Object.assign({ k }, i)); } } }
     if (pos(raw.III)) ex.iii = raw.III;
     if (pos(raw.IV)) ex.iv = raw.IV;
     return { items, who: who ? who.split(':').pop().trim() : '', ex: Object.keys(ex).length ? ex : undefined };

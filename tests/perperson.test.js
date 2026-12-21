@@ -17,6 +17,10 @@ assert.equal(k.ex.iii.length, 2);
 ok(HR('kpiUpload', { list: [{ emp: 'S01', items, ex: Object.assign({}, ex, { w: [1, 2, 3, 94] }) }] }));
 assert.equal(ok(as('S01')('boot')).boot.kpi.find(x => x.emp === 'S01').ex.w, undefined);
 assert.equal(HR('kpiUpload', { list: [{ emp: 'S01', items, ex: { iii: [{ t: 'x', w: -1 }] } }] }).ok, false);
+ok(HR('kpiUpload', { list: [{ emp: 'S01', items: items.map((x, i) => Object.assign({ n: i + 1 }, x)), ex: Object.assign({}, ex, { iiRows: [{ n: 1, k: 'sup', t: 'a', u: '%', tg: '80%', w: 7 }, { n: 4, k: 'sac', t: 'b', u: '%', tg: '10%', w: 3 }] }) }] }));
+const kk = ok(as('S01')('boot')).boot.kpi.find(x => x.emp === 'S01');
+assert.deepEqual(kk.ex.iiRows.map(r => [r.n, r.k]), [[1, 'sup'], [4, 'sac']]);   // Excel numbering (1,4) and II rows kept
+assert.equal(kk.items[1].n, 2);
 ok(HR('kpiUpload', { list: [{ emp: 'S01', items, ex }] }));
 // the evaluator's form takes the file's III/IV item counts, and the score uses the file's weights
 ok(HR('evalAdd', { emps: ['S01'], fids: ['overall'], raters: ['HS1'] }));

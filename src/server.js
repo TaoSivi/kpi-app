@@ -115,7 +115,7 @@ function cleanEx(e, ex, w0) {
   const items = (a, n) => {
     if (!Array.isArray(a) || !a.length) return undefined;
     if (a.length > 30) throw E(e.name + ': ດ້ານ ' + n + ' ເກີນ 30 ຂໍ້');
-    const L = a.map(it => ({ t: String((it && it.t) || '').trim().slice(0, 300), u: String((it && it.u) || '%').trim().slice(0, 20) || '%', tg: String(it && it.tg != null ? it.tg : '').trim().slice(0, 40), w: Math.round(Number(it && it.w) * 100) / 100 }));
+    const L = a.map(it => ({ n: it && it.n != null && Number.isFinite(Number(it.n)) ? Number(it.n) : undefined, t: String((it && it.t) || '').trim().slice(0, 300), u: String((it && it.u) || '%').trim().slice(0, 20) || '%', tg: String(it && it.tg != null ? it.tg : '').trim().slice(0, 40), w: Math.round(Number(it && it.w) * 100) / 100 }));
     if (!L.every(o => o.t && o.w >= 0 && o.w <= 100) || !(L.reduce((s, o) => s + o.w, 0) > 0)) throw E(e.name + ': ຂໍ້ ດ້ານ ' + n + ' ບໍ່ຖືກ');
     return L;
   };
@@ -130,6 +130,8 @@ function cleanEx(e, ex, w0) {
   const iii = items(ex.iii, 'III'), iv = items(ex.iv, 'IV');
   if (iii) out.iii = iii;
   if (iv) out.iv = iv;
+  const rows = items(ex.iiRows, 'II');   // ແຖວດ້ານ II ຕາມ Excel (k = sup/sub/peer/sac) ສຳລັບສະແດງໃນຟອມ
+  if (rows) out.iiRows = rows.map((o, i) => Object.assign(o, { k: ['sup', 'sub', 'peer', 'sac'].includes(ex.iiRows[i].k) ? ex.iiRows[i].k : '' }));
   return Object.keys(out).length ? out : undefined;
 }
 // HR ອັບໂຫລດໄຟລ໌ KPI ລາຍຄົນ (ດ້ານ I) → ໃຊ້ໄດ້ທັນທີ, ບໍ່ມີຂັ້ນຕັ້ງ/ສົ່ງ/ກວດ. list = [{emp, items:[{t, target, w}]}]; ຜິດ 1 ຄົນ = ບໍ່ບັນທຶກທັງໝົດ
@@ -149,7 +151,7 @@ function kpiUpload(X, u, req) {
     const clean = items.map(it => {
       const t = String(it.t || '').trim().slice(0, 300), w = Math.round(Number(it.w) * 100) / 100;
       if (!t || !(w > 0 && w <= 100)) throw E(e.name + ': ຕົວຊີ້ວັດ ຫຼື ນ້ຳໜັກບໍ່ຖືກ');
-      return { t, u: String(it.u || '').trim().slice(0, 20), target: String(it.target || '').trim().slice(0, 300), w };
+      return { n: it.n != null && Number.isFinite(Number(it.n)) ? Number(it.n) : undefined, t, u: String(it.u || '').trim().slice(0, 20), target: String(it.target || '').trim().slice(0, 300), w };
     });
     const ex = cleanEx(e, x.ex, X.cfg.groups[e.group].w[0]), need = X.cfg.groups[e.group].w[0], sum = Math.round(clean.reduce((s, it) => s + it.w, 0) * 100) / 100;
     if (Math.abs(sum - need) > 0.01) throw E(`${e.name}: ນ້ຳໜັກດ້ານ I ລວມ ${sum}% — ກຸ່ມ ${X.cfg.groups[e.group].name} ຕ້ອງ = ${need}%`);
