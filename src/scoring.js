@@ -308,7 +308,8 @@ function score(cfg, code, items, f1, f2, f3list, f4list, kpi) {
   const III = (wavg(f1.iii, weights(g.iii)) || 0) * w[2] / 100;
   const IV = w[3] ? (wavg(f1.iv, weights(g.iv)) || 0) * w[3] / 100 : 0;
   const total = round1(I + II + III + IV);
-  return { complete: true, I, II, III, IV, total, grade: grade(total), parts, n, redistributed };
+  // ລະດັບຕັດຈາກຄະແນນບໍ່ປັດເສດ ຄືສູດ Excel (IF(H>=0.95…)); ຄະແນນທີ່ສະແດງປັດ 1 ຕຳແໜ່ງ
+  return { complete: true, I, II, III, IV, total, grade: grade(I + II + III + IV), parts, n, redistributed };
 }
 
 const FORM_KINDS = { sup: 'ຫົວໜ້າສາຍງານປະເມີນ', peer: 'ເພື່ອນຮ່ວມງານປະເມີນ', team: 'ລູກນ້ອງປະເມີນຫົວໜ້າ' };
