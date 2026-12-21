@@ -733,6 +733,22 @@
     }).join('') || '<p class="muted">ຍັງບໍ່ມີການມອບໝາຍ</p>') + '</div>';
     return h + `<a class="btn block" style="margin-top:10px" href="#hr/work/easy">+ ຜູ້ປະເມີນໃໝ່</a>`;
   }
+  // HR: ເພື່ອນຮ່ວມງານປະເມີນ — ໃຜປະເມີນໃຜ, ຄະແນນຂອງແຕ່ລະຄົນ (ກົດເບິ່ງຟອມລາຍຂໍ້), ແລະຄະແນນສະເລ່ຍຂອງຜູ້ຖືກປະເມີນ
+  function peerCard(R) {
+    const H = A.B.hr, pairs = (H.evals || []).filter(p => p.form === 3), min = A.B.config.peerMin || 3;
+    const by = groupBy(pairs, p => p.emp), rOf = new Map(R.map(r => [r.emp, r]));
+    const rows = by.filter(([emp]) => rOf.has(emp)).map(([emp, L]) => ({ r: rOf.get(emp), L })).sort((a, b) => (b.r.peerAvg == null ? -1 : b.r.peerAvg) - (a.r.peerAvg == null ? -1 : a.r.peerAvg));
+    const fname = fid => (A.B.config.forms.find(f => f.id === fid) || {}).name || '';
+    const detail = (a, fid) => { const F = A.B.config.forms.find(f => f.id === fid), pv = a && a.pv;
+      if (!pv || !F) return '';
+      return `<table class="tbl" style="margin:6px 0"><tbody>${F.items.map((it, i) => `<tr><td>${i + 1}. ${esc(it.t)}</td><td class="n">${pv.w && pv.w[i] != null ? pv.w[i] + '%' : ''}</td><td class="n"><b>${pv.v[i]}%</b></td></tr>`).join('')}</tbody></table>${pv.note ? `<p class="small"><b>ໝາຍເຫດ:</b> ${esc(pv.note)}</p>` : ''}`; };
+    return `<div class="card"><div class="card-h">${ic('users')}<h3>ເພື່ອນຮ່ວມງານປະເມີນ — ໃຜປະເມີນໃຜ</h3></div>
+      <p class="muted small">ກົດຊື່ຜູ້ຖືກປະເມີນເພື່ອເບິ່ງວ່າໃຜປະເມີນ ແລະຄະແນນຂອງແຕ່ລະຄົນ; ກົດຊື່ຜູ້ປະເມີນເພື່ອເບິ່ງຟອມລາຍຂໍ້. ຕ່ຳກວ່າ ${min} ຄົນ = ບໍ່ນັບເຂົ້າຄະແນນລວມ. ຜູ້ຖືກປະເມີນບໍ່ເຫັນຊື່ຜູ້ປະເມີນ — ມີແຕ່ HR.</p>
+      ${rows.map(({ r, L }) => `<details class="wp-r"><summary><b>${esc(r.name)}</b> <span class="muted small">${esc(r.dept)}</span> ${chip((r.n && r.n.peer || 0) + ' / ' + new Set(L.map(p => p.by)).size + ' ຄົນ', r.peerShort ? 'warn' : 'ok')} <b>${r.peerAvg == null ? '—' : f1d(r.peerAvg) + '%'}</b>${r.peerHR != null ? ' <span class="muted small">(HR ກອກ ' + r.peerHR + '%)</span>' : ''}</summary>
+        ${L.map(p => { const a = (H.answers || []).find(q => q.status === 'sub' && q.form === 3 && q.emp === r.emp && q.by === p.by && q.fid === p.fid);
+          return `<details class="wp-e"><summary class="row" style="gap:6px"><span class="grow">${esc(nm(p.by))} <span class="muted small">${esc((S(p.by) || {}).dept || '')}${fname(p.fid) ? ' · ' + esc(fname(p.fid)) : ''}</span></span>${a ? chip(f1d(a.sc) + '%', 'teal') : chip('ຍັງບໍ່ສົ່ງ', 'grey')}</summary>${detail(a, p.fid)}</details>`; }).join('')}
+        <a class="small" href="#hr/who/${esc(r.emp)}">ເປີດໜ້າຂອງຄົນນີ້</a></details>`).join('') || '<p class="muted">ຍັງບໍ່ມີການມອບໝາຍເພື່ອນຮ່ວມງານປະເມີນ</p>'}</div>`;
+  }
   function hrResults() {
     const R = A.B.results.filter(r => !A.hrDept || r.dept === A.hrDept).slice().sort((a, b) => (b.total == null ? -1 : b.total) - (a.total == null ? -1 : a.total));
     const dist = ['A', 'B', 'C', 'D', 'E'].map(g => [g, R.filter(r => r.grade === g).length]);
@@ -744,10 +760,7 @@
       <div class="vbars" role="img" aria-label="${dist.map(([g, n]) => g + ' ' + n + ' ຄົນ').join(', ')}">${dist.map(([g, n]) => `<div class="col"><div class="track">${n ? `<div class="fill${g === top ? ' hi' : ''}" style="height:${n / max * 100}%">${n} ຄົນ</div>` : ''}</div>
         <span class="lbl">ລະດັບ ${g}</span></div>`).join('')}</div></div>`;
     h += deptFilter().replace(/<label class="check">.*<\/label>/, '');
-    const PR = R.slice().sort((a, b) => (b.peerAvg == null ? -1 : b.peerAvg) - (a.peerAvg == null ? -1 : a.peerAvg));
-    h += `<div class="card"><div class="card-h">${ic('users')}<h3>ຄະແນນສະເລ່ຍ ຟອມເພື່ອນຮ່ວມງານ (ລາຍບຸກຄົນ)</h3></div>
-      <p class="muted small">ຕ່ຳກວ່າ ${A.B.config.peerMin || 3} ຄົນ = ບໍ່ນັບເຂົ້າຄະແນນລວມ (ປັບໄດ້ທີ່ ຟອມ ແລະ ນ້ຳໜັກ ›  ນ້ຳໜັກ ແລະ ອື່ນໆ)</p>
-      ${PR.map(r => `<a class="list-row" href="#res/${esc(r.emp)}" style="color:inherit;text-decoration:none"><div class="grow"><b>${esc(r.name)}</b><div class="muted small">${esc(r.dept)}</div></div>${chip((r.n && r.n.peer || 0) + ' ຄົນ', r.peerShort ? 'warn' : 'ok')} <b style="min-width:56px;text-align:right">${r.peerAvg == null ? '—' : f1d(r.peerAvg) + '%'}</b></a>`).join('') || '<p class="muted">ບໍ່ມີ</p>'}</div>`;
+    h += peerCard(R);
     h += `<button class="btn block" data-act="resCsv">${ic('down')} ດາວໂຫຼດ Excel (CSV)</button><div class="card" style="margin-top:12px">${R.map(resRow).join('') || '<p class="muted">ບໍ່ມີ</p>'}</div>`;
     return h;
   }

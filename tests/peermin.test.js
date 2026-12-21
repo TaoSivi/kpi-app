@@ -25,6 +25,11 @@ rate('HD1', 'S01', 100);
 r = ok(HR('boot')).boot.results.find(x => x.emp === 'S01');
 assert.equal(r.peerAvg, 80); assert.equal(r.peerShort, false); assert.equal(r.parts.peer, 80);      // 3rd rater → counted
 assert.deepEqual(mine().pick.got, { n: 3, min: 3 });
+// HR sees who rated whom and each rater's item scores; the rated person never does
+const hrB = ok(HR('boot')).boot, pa = hrB.hr.answers.filter(x => x.form === 3 && x.emp === 'S01');
+assert.equal(pa.length, 3); assert.ok(pa.every(x => x.pv && x.pv.v.length === items));
+assert.deepEqual(hrB.hr.evals.filter(p => p.form === 3 && p.emp === 'S01').map(p => p.by).sort(), ['HD1', 'HS1', 'V01']);
+assert.ok(!ok(as('S01')('boot')).boot.hr);
 
 // HR changes the minimum (only while not evaluating)
 ok(HR('roundStatus', { id: 'R2026', status: 'setup' }));
