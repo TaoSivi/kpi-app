@@ -646,9 +646,23 @@ function setPin(X, u, req) {
 function setOnePin(X, req) {
   const s = X.by(String(req.code || '').toUpperCase());
   if (!s) throw E('ບໍ່ພົບພະນັກງານ');
-  if (!/^\d{4,6}$/.test(String(req.pin || ''))) throw E('PIN ຕ້ອງເປັນຕົວເລກ 4–6 ຕົວ');
-  s.pin = X.store.hash(String(req.pin)); s.fails = 0; s.lockUntil = 0;
+  if (req.clear) {   // ລ້າງ PIN: ພະນັກງານຕັ້ງເອງຕອນເຂົ້າຄັ້ງໜ້າ (ບັນຊີມີບົດບາດ ຕ້ອງມີ PIN ສະເໝີ)
+    if ((s.roles || []).length) throw E('ບັນຊີທີ່ມີບົດບາດ ຕ້ອງມີ PIN — ຕັ້ງ PIN ໃໝ່ແທນ');
+    s.pin = '';
+  } else {
+    if (!/^\d{4,6}$/.test(String(req.pin || ''))) throw E('PIN ຕ້ອງເປັນຕົວເລກ 4–6 ຕົວ');
+    s.pin = X.store.hash(String(req.pin));
+  }
+  s.fails = 0; s.lockUntil = 0;
   X.db.sessions = X.db.sessions.filter(x => x.code !== s.code);
+  X.ch.add('staff'); X.ch.add('sessions');
+}
+// ພະນັກງານຕັ້ງ/ປ່ຽນ PIN ຂອງຕົນເອງ: ຍັງບໍ່ມີ PIN (ເຂົ້າຄັ້ງທຳອິດ) ບໍ່ຕ້ອງໃສ່ PIN ເກົ່າ. ອອກຈາກເຄື່ອງອື່ນ, ເຄື່ອງນີ້ຍັງຢູ່
+function myPin(X, u, req) {
+  if (u.pin && X.store.hash(String(req.old || '')) !== u.pin) throw E('PIN ເກົ່າບໍ່ຖືກ');
+  if (!/^\d{4,6}$/.test(String(req.pin || ''))) throw E('PIN ຕ້ອງເປັນຕົວເລກ 4–6 ຕົວ');
+  u.pin = X.store.hash(String(req.pin)); u.fails = 0; u.lockUntil = 0;
+  X.db.sessions = X.db.sessions.filter(x => x.code !== u.code || x.t === req.t);
   X.ch.add('staff'); X.ch.add('sessions');
 }
 // ມອບໝາຍແບບງ່າຍ: ຕິກ "ໃຜຖືກປະເມີນ" + "ຟອມ (ຫຼາຍອັນ)" + "ຜູ້ປະເມີນ" ແລ້ວເພີ່ມທຸກຄູ່ພ້ອມກັນ (ຫຼື ເອົາອອກ). ບໍ່ແຕະລາຍການອື່ນ.
@@ -940,7 +954,7 @@ function boot(X, u, req) {
 
 const ACTIONS = {
   boot: () => { }, logout, kpiUpload,
-  answerSubmit, answerReopen, staffSave, staffImport, setPin, roundCreate, roundStatus, workHead, evalAdd, evalImport, pickSet, configSave, roleSave, roleDelete
+  answerSubmit, answerReopen, staffSave, staffImport, setPin, myPin, roundCreate, roundStatus, workHead, evalAdd, evalImport, pickSet, configSave, roleSave, roleDelete
 };
 
 if (typeof module !== 'undefined') module.exports = { handle };

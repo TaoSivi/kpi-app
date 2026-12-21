@@ -134,7 +134,7 @@
     const r = B.round;
     top.innerHTML = `<div class="bar-in"><a class="brand" href="#home"><span class="mark">${ic('target')}</span>ປະເມີນ KPI</a><span class="sp"></span>
       ${r ? `<span class="chip teal rchip">${ic('cal')} ${esc(r.name)} · ${ROUND_ST[r.status]}</span>` : ''}
-      <div class="who"><div class="nm"><b>${esc(B.me.name)}</b><span>${esc(B.me.pos || '')}</span></div><div class="avatar" aria-hidden="true">${esc(initial(B.me.name))}</div></div>
+      <a class="who" href="#pin" title="ປ່ຽນ PIN" style="color:inherit;text-decoration:none"><div class="nm"><b>${esc(B.me.name)}</b><span>${esc(B.me.pos || '')} · ປ່ຽນ PIN</span></div><div class="avatar" aria-hidden="true">${esc(initial(B.me.name))}</div></a>
       <button class="icon-btn lab" data-act="logout" title="ອອກຈາກລະບົບ">${ic('logout')}<span>ອອກ</span></button></div>`;
     const hs = location.hash.slice(1) || 'home', cur = hs.startsWith('hr/map') ? 'hr/map' : hs.split('/')[0];
     const tabs = [['home', 'list', 'ວຽກຂອງຂ້ອຍ'], ['res', 'chart', 'ຜົນປະເມີນ']].concat(can('peers') ? [['hr/map', 'users', 'ໃຜປະເມີນໃຜ']] : [], hrTabs().length ? [['hr', 'gear', 'ຈັດການ']] : []);
@@ -171,8 +171,17 @@
       <label class="f"><span>ລະຫັດພະນັກງານ</span><input id="lg-code" class="in" autocomplete="username" autocapitalize="characters" required></label>
       <label class="f" id="lg-pin-box" hidden><span>PIN (ບັນຊີນີ້ຕ້ອງໃສ່ PIN)</span><input id="lg-pin" class="in" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6"></label>
       <button class="btn pri block">ເຂົ້າລະບົບ ${ic('go')}</button>
-      <p class="muted" style="margin-top:8px">ໃສ່ລະຫັດພະນັກງານ ແລ້ວກົດເຂົ້າລະບົບ. ລືມລະຫັດ ຫຼື PIN? ຕິດຕໍ່ HR</p></form>
+      <p class="muted" style="margin-top:8px">ໃສ່ລະຫັດພະນັກງານ ແລ້ວກົດເຂົ້າລະບົບ. ເຂົ້າຄັ້ງທຳອິດ ລະບົບຈະໃຫ້ຕັ້ງ PIN ເອງ. ລືມ PIN? ຕິດຕໍ່ HR</p></form>
     ${demo}${DEFAULT_API ? '' : '<button class="link" data-act="resetMode">ປ່ຽນການເຊື່ອມຕໍ່</button>'}</div>`;
+  }
+
+  // ---------- ຕັ້ງ / ປ່ຽນ PIN ຂອງຕົນເອງ ----------
+  function vPin() {
+    const first = !A.B.me.hasPin, f = (id, t, ac) => `<label class="f"><span>${t}</span><input id="${id}" class="in" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" autocomplete="${ac}" required></label>`;
+    return `${first ? '' : `<a class="back" href="#home">${ic('back')} ກັບຄືນ</a>`}<h2>${first ? 'ຕັ້ງ PIN ຂອງທ່ານ' : 'ປ່ຽນ PIN'}</h2>
+      <form class="card" data-submit="myPin">${first ? '<p class="muted">ເຂົ້າລະບົບຄັ້ງທຳອິດ: ຕັ້ງ PIN 4–6 ຕົວເລກ. ເທື່ອຕໍ່ໄປ ເຂົ້າລະບົບດ້ວຍ ລະຫັດພະນັກງານ + PIN ນີ້. ຢ່າບອກ PIN ໃຫ້ຄົນອື່ນ.</p>' : f('pin-old', 'PIN ເກົ່າ', 'current-password')}
+      ${f('pin-new', 'PIN ໃໝ່ (4–6 ຕົວເລກ)', 'new-password')}${f('pin-new2', 'ໃສ່ PIN ໃໝ່ອີກເທື່ອ', 'new-password')}
+      <button class="btn pri block">${ic('check')} ບັນທຶກ PIN</button></form>`;
   }
 
   // ---------- home ----------
@@ -592,12 +601,12 @@
       h += `<div class="card"><div class="alert bad">ພິມ ຫຼື ບັນທຶກ PIN ເຫຼົ່ານີ້ໄວ້ດຽວນີ້ — ຈະບໍ່ສະແດງອີກ</div><div class="scroll"><table class="tbl"><thead><tr><th>ລະຫັດ</th><th>ຊື່</th><th>PIN</th></tr></thead><tbody>
         ${A.pins.map(p => `<tr><td>${esc(p.code)}</td><td>${esc(nm(p.code))}</td><td><b>${p.pin}</b></td></tr>`).join('')}</tbody></table></div>
         <div class="btns"><button class="btn" data-act="print">${ic('print')} ພິມ</button><button class="btn" data-act="pinsCsv">ດາວໂຫຼດ CSV</button><button class="btn" data-act="pinsDone">ປິດ</button></div></div>`;
-    } else if (noPin.length) h += `<div class="alert">ມີ ${noPin.length} ຄົນ ຍັງບໍ່ມີ PIN — ເຂົ້າດ້ວຍລະຫັດພະນັກງານຢ່າງດຽວ (ຜູ້ມີບົດບາດ HR/ປະທານ ຕ້ອງຕັ້ງ PIN). <button class="link" data-act="pinsGen">ສ້າງ PIN ໃຫ້ທັງໝົດ</button></div>`;
+    } else if (noPin.length) h += `<div class="alert">ມີ ${noPin.length} ຄົນ ຍັງບໍ່ມີ PIN — ຈະຕັ້ງ PIN ເອງ ຕອນເຂົ້າລະບົບຄັ້ງທຳອິດ (ຜູ້ມີບົດບາດ HR/ປະທານ ຕ້ອງໃຫ້ HR ຕັ້ງ PIN). <button class="link" data-act="pinsGen">ສ້າງ PIN ໃຫ້ທັງໝົດ</button></div>`;
     h += `<input class="in" id="hr-q" placeholder="ຄົ້ນຫາ ຊື່ / ລະຫັດ / ພະແນກ" value="${esc(A.hrQ)}" style="margin:12px 0">
       <div class="card">${list.map(s => `<a class="list-row" href="#hr/staff/${esc(s.code)}" style="color:inherit;text-decoration:none">
         <div class="grow"><b>${esc(s.name)}</b> ${s.active === false ? chip('ປິດໃຊ້', 'grey') : ''}${(s.roles || []).map(r => ' ' + chip(roleName(r), r === 'ADMIN' ? 'teal' : '')).join('')}
         <div class="muted small">${esc(s.code)} · ${esc(s.pos)} · ${esc(s.dept)} · ${G(s.group) ? esc(G(s.group).name) : 'ບໍ່ຖືກປະເມີນ'} · ຫົວໜ້າ: ${esc(nm(s.sup))}</div></div>
-        ${s.hasPin ? '' : (s.roles || []).length ? chip('ຕ້ອງຕັ້ງ PIN', 'warn') : chip('ເຂົ້າດ້ວຍລະຫັດ', 'grey')}</a>`).join('') || '<p class="muted">ບໍ່ພົບ</p>'}</div>`;
+        ${s.hasPin ? '' : (s.roles || []).length ? chip('ຕ້ອງຕັ້ງ PIN', 'warn') : chip('ຍັງບໍ່ຕັ້ງ PIN', 'grey')}</a>`).join('') || '<p class="muted">ບໍ່ພົບ</p>'}</div>`;
     return h;
   }
   function staffOpts(sel, exclude, blank) {
@@ -618,9 +627,9 @@
       <div class="f"><span class="muted">ບົດບາດ ${can('roles') ? '' : '(ປ່ຽນໄດ້ສະເພາະຜູ້ມີສິດ "ກຳນົດສິດ")'}</span>${A.B.roles.map(r => `<label class="check"><input type="checkbox" name="role" value="${esc(r.code)}" ${s.roles.includes(r.code) ? 'checked' : ''} ${can('roles') ? '' : 'disabled'}> ${esc(r.name)}</label>`).join('')}
         <label class="check"><input type="checkbox" name="active" ${s.active !== false ? 'checked' : ''}> ໃຊ້ງານຢູ່</label></div>
       <button class="btn pri block">ບັນທຶກ</button></form>
-      ${isNew ? '' : `<form class="card" data-submit="setPin"><h3>ຕັ້ງ PIN ໃໝ່</h3><p class="muted small">${s.hasPin ? 'ມີ PIN ແລ້ວ. ຕັ້ງໃໝ່ຈະອອກຈາກລະບົບທຸກເຄື່ອງຂອງຄົນນີ້.' : 'ຍັງບໍ່ມີ PIN.'}</p>
+      ${isNew ? '' : `<form class="card" data-submit="setPin"><h3>ຕັ້ງ PIN ໃໝ່</h3><p class="muted small">${s.hasPin ? 'ມີ PIN ແລ້ວ. ຕັ້ງໃໝ່ ຫຼື ລ້າງ ຈະອອກຈາກລະບົບທຸກເຄື່ອງຂອງຄົນນີ້.' : 'ຍັງບໍ່ມີ PIN — ຄົນນີ້ຈະຕັ້ງເອງ ຕອນເຂົ້າລະບົບຄັ້ງທຳອິດ.'}</p>
         <div class="row"><input class="in grow" id="newpin" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" placeholder="4–6 ຕົວເລກ" required style="width:auto">
-        <button class="btn">ຕັ້ງ PIN</button></div></form>`}`;
+        <button class="btn">ຕັ້ງ PIN</button></div>${s.hasPin && !(s.roles || []).length ? `<button type="button" class="link" data-act="pinClear" data-code="${esc(s.code)}">ລ້າງ PIN — ໃຫ້ຄົນນີ້ຕັ້ງເອງ ຕອນເຂົ້າຄັ້ງໜ້າ</button>` : ''}</form>`}`;
   }
   const IMP_COLS = ['code', 'name', 'dept', 'div', 'pos', 'group', 'sup', 'roles'];
   function hrImport() {
@@ -1198,7 +1207,8 @@
       if (r !== 'pick') { A.pick = null; A.pq = ''; }
       if (r !== 'hr' || p[1] !== 'io') A.io = null;
       if (r !== 'hr' || p[0] !== 'roles' || !p[1]) { A.rsel = null; A.rq = ''; }
-      html = (R[r] || vHome)(...p);
+      // ຍັງບໍ່ມີ PIN (ເຂົ້າຄັ້ງທຳອິດ ຫຼື HR ລ້າງ PIN) → ຕ້ອງຕັ້ງ PIN ເອງກ່ອນ
+      html = !A.B.me.hasPin ? vPin() : r === 'pin' ? vPin() : (R[r] || vHome)(...p);
     }
     $('#view').innerHTML = `<div class="wrap">${html}<footer class="foot"><span>ກຸ່ມບໍລິສັດ ລາວໃຕ້</span><img src="${LOGO}" alt="LaoTai Group"></footer></div>`;
     if (location.hash !== lastRoute) { window.scrollTo(0, 0); lastRoute = location.hash; }
@@ -1249,6 +1259,12 @@
       if (!confirm(`ສ້າງ PIN 6 ຕົວເລກ ໃຫ້ ${list.length} ຄົນ?`)) return;
       const r = await call('setPin', { list }, { noRender: true });
       if (r.ok) A.pins = list;
+      render();
+    },
+    async pinClear(el) {
+      if (!confirm(`ລ້າງ PIN ຂອງ ${nm(el.dataset.code)}? ຄົນນີ້ຈະອອກຈາກລະບົບ ແລະ ຕັ້ງ PIN ເອງ ຕອນເຂົ້າຄັ້ງໜ້າ.`)) return;
+      const r = await call('setPin', { code: el.dataset.code, clear: true }, { noRender: true });
+      if (r.ok) toast('ລ້າງ PIN ແລ້ວ', 'ok');
       render();
     },
     pinsCsv() { dlCsv('pin.csv', [['ລະຫັດ', 'ຊື່', 'PIN']].concat(A.pins.map(p => [p.code, nm(p.code), p.pin]))); },
@@ -1415,6 +1431,12 @@
       row.roles = can('roles') ? fd.getAll('role') : ((S(row.code) || {}).roles || []); row.active = fd.get('active') === 'on';
       const r = await call('staffSave', { row }, { noRender: true });
       if (r.ok) { toast('ບັນທຶກແລ້ວ', 'ok'); go('#hr/staff'); } else render();
+    },
+    async myPin() {
+      const p = $('#pin-new').value;
+      if (p !== $('#pin-new2').value) return toast('PIN ໃໝ່ ທັງສອງຊ່ອງບໍ່ຄືກັນ', 'bad');
+      const r = await call('myPin', { old: ($('#pin-old') || {}).value || '', pin: p }, { noRender: true });
+      if (r.ok) { toast('ບັນທຶກ PIN ແລ້ວ', 'ok'); go('#home'); } else render();
     },
     async setPin() {
       const code = location.hash.split('/')[2], pin = $('#newpin').value;
