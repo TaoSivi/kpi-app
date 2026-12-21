@@ -52,3 +52,13 @@ assert.equal(ok(HR('boot')).boot.results.find(x => x.emp === 'S01').peerHR, 90);
 ok(HR('peerSet', { emp: 'S01', v: '' }));
 assert.equal(ok(HR('boot')).boot.results.find(x => x.emp === 'S01').peerHR, null);
 console.log('perperson (sup + HR peer): passed');
+// long targets are kept whole; a 0% section IV is kept for display (iv0) without counting in the score
+const longTg = '≥ 70%; ' + 'x'.repeat(100);
+const exZ = Object.assign({}, ex, { iii: [{ t: 'x', u: '%', tg: longTg, w: 5 }, { t: 'y', u: '%', tg: '', w: 10 }], iv: undefined, iv0: [{ n: 1, t: 'z', u: '%', tg: '≥ 80%', w: 0 }], w: undefined });
+ok(HR('answerReopen', { id: ok(HR('boot')).boot.hr.answers.find(a => a.emp === 'S01' && a.form === 1).id }));
+ok(HR('kpiUpload', { list: [{ emp: 'S01', items, ex: exZ }] }));
+const kz = ok(HR('boot')).boot.kpi.find(x => x.emp === 'S01');
+assert.equal(kz.ex.iii[0].tg, longTg);
+assert.deepEqual(kz.ex.iv0.map(o => [o.n, o.w]), [[1, 0]]);
+assert.equal(kz.ex.iv, undefined);
+console.log('perperson (long tg, iv0): passed');

@@ -391,7 +391,9 @@
     const FROM = { sup: 'ຫົວໜ້າສາຍງານ', sub: 'ລູກນ້ອງ', peer: 'HR (ຈາກຄະແນນສະເລ່ຍທີ່ເພື່ອນປະເມີນ)' };
     const iiRows = (its, val) => (g.iiRows || []).map(r => r.k === 'sac' ? prow('sac', 0, its[its.length - 1], val) : r.k === 'sup' ? prow('sup', 0, sp.groups.find(x => x[0] === 'sup')[1][0], sv('sup') && sv('sup')[0]) : `<div class="qrow krow"><div class="qt"><span class="qn">${r.n != null ? r.n : ''}</span><div class="qtx"><b>${esc(r.t)}</b> ${chip(r.w + '%')}
       <div class="muted small">${r.u ? 'ຫົວໜ່ວຍ: ' + esc(r.u) + (r.tg ? ' · ' : '') : ''}${r.tg ? 'ເປົ້າໝາຍ: ' + esc(r.tg) : ''}</div></div></div><div class="kin muted small">ໃຫ້ຄະແນນໂດຍ ${FROM[r.k] || 'ຄົນອື່ນ'} — ທ່ານບໍ່ຕ້ອງກອກ</div></div>`).join('');
+    const roRows = L => L.map((r, i) => `<div class="qrow krow"><div class="qt"><span class="qn">${r.n != null ? r.n : i + 1}</span><div class="qtx"><b>${esc(r.t)}</b> ${chip(r.w + '%')}<div class="muted small">${r.u ? 'ຫົວໜ່ວຍ: ' + esc(r.u) + (r.tg ? ' · ' : '') : ''}${r.tg ? 'ເປົ້າໝາຍ: ' + esc(r.tg) : ''}</div></div></div><div class="kin muted small">ນ້ຳໜັກ 0% — ບໍ່ນັບຄະແນນ, ບໍ່ຕ້ອງກອກ</div></div>`).join('');
     for (const [name, its] of sp.groups) if (its.length && !noKpi && name !== 'sup') h += sec(name, ...SEC[name], name === 'sac' && (g.iiRows || []).length ? iiRows(its, sv(name) && sv(name)[0]) : its.map((it, i) => prow(name, i, it, sv(name) && sv(name)[i])).join(''));
+    if (n === 1 && !noKpi && !g.w[3] && (g.iv0 || []).length) h += sec('iv0', 'IV', 'ເສດຖະກິດ ການເມືອງ-ສັງຄົມ', 'ໄຟລ໌ KPI ໃຫ້ນ້ຳໜັກດ້ານນີ້ 0%', '0%', roRows(g.iv0));
     if (!noForm) h += `<section class="card fsec"><div class="fsec-h"><span class="snum">${ic('file')}</span><div class="grow"><h2>ຄຳເຫັນ</h2></div></div><div class="tgrid">${sp.texts.map(t =>
       `<label class="f${t === 'cmt' || sp.texts.length === 1 ? ' wide' : ''}"><span>${TEXT_T[t]}</span><textarea class="in" data-t="${t}" maxlength="2000" ${done ? 'disabled' : ''}>${esc(st[t])}</textarea></label>`).join('')}</div></section>`;
     h += `</div>`;
@@ -1160,7 +1162,7 @@
     if (['I', 'II', 'III', 'IV'].every(k => hd[k] != null)) ex.w = [hd.I, hd.II, hd.III, hd.IV];
     if (pos(raw.II)) { ex.ii = {}; ex.iiRows = []; for (const i of raw.II) { const k = /ລູກນ້ອງ/.test(i.t) ? 'sub' : /ເພື່ອນ/.test(i.t) ? 'peer' : /ເສຍສະຫຼະ/.test(i.t) ? 'sac' : /ຫົວໜ້າ/.test(i.t) ? 'sup' : null; if (k) { ex.ii[k] = (ex.ii[k] || 0) + i.w; ex.iiRows.push(Object.assign({ k }, i)); } } }
     if (pos(raw.III)) ex.iii = raw.III;
-    if (pos(raw.IV)) ex.iv = raw.IV;
+    if (pos(raw.IV)) ex.iv = raw.IV; else if (raw.IV.length) ex.iv0 = raw.IV;
     return { items, who: who ? who.split(':').pop().trim() : '', ex: Object.keys(ex).length ? ex : undefined };
   }
   const formUsers = id => {

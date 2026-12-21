@@ -282,6 +282,7 @@ function effG(cfg, code, kpi) {
   if (ex.iii) o.iii = ex.iii;
   if (ex.iv) o.iv = ex.iv;
   if (ex.iiRows) o.iiRows = ex.iiRows;
+  if (ex.iv0) o.iv0 = ex.iv0;
   o.iiName = LEAD;   // ທຸກໄຟລ໌ KPI ຂຽນຫົວຂໍ້ດ້ານ II ວ່າ "ພາວະຄວາມເປັນຜູ້ນຳ"
   return o;
 }

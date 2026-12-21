@@ -112,11 +112,11 @@ function login(X, req) {
 // ດ້ານ II/III/IV ຕາມໄຟລ໌ KPI ຂອງແຕ່ລະຄົນ (ຖ້າມີ): ex = {w:[I,II,III,IV], ii:{sup,sub,peer,sac}, iii:[{t,u,tg,w}], iv:[...]}. ບໍ່ມີ/ຜິດ → ໃຊ້ຄ່າຂອງກຸ່ມ
 function cleanEx(e, ex, w0) {
   if (!ex || typeof ex !== 'object') return undefined;
-  const items = (a, n) => {
+  const items = (a, n, zero) => {
     if (!Array.isArray(a) || !a.length) return undefined;
     if (a.length > 30) throw E(e.name + ': ດ້ານ ' + n + ' ເກີນ 30 ຂໍ້');
-    const L = a.map(it => ({ n: it && it.n != null && Number.isFinite(Number(it.n)) ? Number(it.n) : undefined, t: String((it && it.t) || '').trim().slice(0, 300), u: String((it && it.u) || '%').trim().slice(0, 20) || '%', tg: String(it && it.tg != null ? it.tg : '').trim().slice(0, 40), w: Math.round(Number(it && it.w) * 100) / 100 }));
-    if (!L.every(o => o.t && o.w >= 0 && o.w <= 100) || !(L.reduce((s, o) => s + o.w, 0) > 0)) throw E(e.name + ': ຂໍ້ ດ້ານ ' + n + ' ບໍ່ຖືກ');
+    const L = a.map(it => ({ n: it && it.n != null && Number.isFinite(Number(it.n)) ? Number(it.n) : undefined, t: String((it && it.t) || '').trim().slice(0, 300), u: String((it && it.u) || '%').trim().slice(0, 20) || '%', tg: String(it && it.tg != null ? it.tg : '').trim().slice(0, 300), w: Math.round(Number(it && it.w) * 100) / 100 }));
+    if (!L.every(o => o.t && o.w >= 0 && o.w <= 100) || !(zero || L.reduce((s, o) => s + o.w, 0) > 0)) throw E(e.name + ': ຂໍ້ ດ້ານ ' + n + ' ບໍ່ຖືກ');
     return L;
   };
   const out = {};
@@ -130,6 +130,8 @@ function cleanEx(e, ex, w0) {
   const iii = items(ex.iii, 'III'), iv = items(ex.iv, 'IV');
   if (iii) out.iii = iii;
   if (iv) out.iv = iv;
+  const iv0 = items(ex.iv0, 'IV', true);   // ດ້ານ IV ທີ່ໄຟລ໌ໃຫ້ 0% — ສະແດງໃຫ້ເຫັນຄືກັບ Excel ແຕ່ບໍ່ນັບຄະແນນ
+  if (iv0) out.iv0 = iv0.map(o => Object.assign(o, { w: 0 }));
   const rows = items(ex.iiRows, 'II');   // ແຖວດ້ານ II ຕາມ Excel (k = sup/sub/peer/sac) ສຳລັບສະແດງໃນຟອມ
   if (rows) out.iiRows = rows.map((o, i) => Object.assign(o, { k: ['sup', 'sub', 'peer', 'sac'].includes(ex.iiRows[i].k) ? ex.iiRows[i].k : '' }));
   return Object.keys(out).length ? out : undefined;
