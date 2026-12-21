@@ -7,7 +7,8 @@ const st = memStore(), tk = handle({ a: 'login', code: 'H01', pin: '1234' }, st)
 const ok = r => assert.equal(r.ok, true, r.err), raw = () => st.raw();
 const rid = hr('boot').boot.round.id, name = hr('boot').boot.round.name;
 ok(hr('evalAdd', { emps: ['S01'], fids: ['overall:SPEC', 'peer-spec'], raters: ['S03'] }));
-ok(hr('kpiUpload', { list: [{ emp: 'S01', items: [{ t: 'x', w: 75 }] }] }));
+ok(hr('kpiUpload', { list: [{ emp: 'S01', items: [{ t: 'x', w: 75 }], file: 'KPI_my file_2026' }] }));
+assert.equal(raw().kpi[0].hist[0].msg, 'KPI_my file_2026');   // uploaded file name kept → shown in easy-assign list
 { const c = hr('boot').boot.config; c.forms[0].name = 'edited'; ok(hr('configSave', { config: { forms: c.forms } })); assert.equal(hr('boot').boot.config.forms[0].name, 'edited'); }
 raw().answers.push({ id: 'a1', round: rid, form: 1, emp: 'S01', by: 'S03', status: 'sub', at: 1, ans: {} });
 raw().answers.push({ id: 'a2', round: 'old', form: 1, emp: 'S01', by: 'S03', status: 'sub', at: 1, ans: {} });
