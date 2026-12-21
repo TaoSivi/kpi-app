@@ -85,6 +85,17 @@ ok(HD2('answerSubmit', { form: 2, emp: 'HS1', ans: { v: pc(8, 100) } }));
   assert.ok(!ok(HD2('boot')).boot.results.some(r => r.emp === 'HS1'));   // a supervisor sees subordinates only after publishing
 }
 
+// per-form total score: evaluator sees own (answersMine.sc), HR sees every form's (hr.answers.sc + fid), others don't
+{
+  const mine = ok(HS1('boot')).boot.answersMine;
+  assert.equal(mine.find(a => a.form === 2 && a.emp === 'S01').sc, 80);   // 8 items all 80%
+  assert.ok(mine.find(a => a.form === 1 && a.emp === 'S01').sc > 80);      // I+III+IV share, 0..100
+  const hr = ok(HR('boot')).boot.hr.answers;
+  assert.equal(hr.find(a => a.form === 3 && a.emp === 'S01' && a.by === 'V01').sc, 60);
+  assert.equal(hr.find(a => a.form === 3 && a.emp === 'S01' && a.by === 'V01').fid, 'peer-spec');
+  assert.equal(ok(HS1('boot')).boot.hr, null);                              // evaluator never gets other people's scores
+}
+
 // --- supervisor change mid-round: forms come only from HR's assignments, so nobody's duties move ---
 ok(HR('staffSave', { row: Object.assign({}, store.raw().staff.find(s => s.code === 'S02'), { sup: 'HD2' }) }));
 assert.ok(!ok(HD2('boot')).boot.duties.some(d => d.kind === 'f2' && d.emp === 'S02'));

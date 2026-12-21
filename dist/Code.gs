@@ -540,6 +540,18 @@ function answerSubmit(X, u, req) {
   else X.db.answers.push({ id: X.store.uuid(), round: r.id, form, emp: e.code, by: u.code, ans, status: 'sub', at: X.now });
   X.ch.add('answers');
 }
+// ຄະແນນລວມຂອງ 1 ຟອມທີ່ສົ່ງແລ້ວ (%, 1 ຕຳແໜ່ງ): ຟອມ 2–4 = ສະເລ່ຍຖ່ວງນ້ຳໜັກ; ຟອມ 1 = (ດ້ານ I+III+IV ທີ່ໄດ້) ÷ (ເຕັມຂອງ 3 ດ້ານນັ້ນ)
+function ansPct(X, a) {
+  if (!a || a.status !== 'sub' || !a.ans) return null;
+  const wv = (v, w) => { let s = 0, t = 0; (v || []).forEach((x, i) => { const k = Number(w[i]) || 0; s += (Number(x) || 0) * k; t += k; }); return t ? s / t : null; };
+  const r1 = x => (x == null ? null : Math.round((x + 1e-9) * 10) / 10);
+  if (a.form > 1) return r1(wv(a.ans.v, a.ans.w || []));
+  const e = X.by(a.emp), g = e && X.cfg.groups[e.group], k = g && X.kpi(a.round, a.emp);
+  if (!g || !k) return null;
+  const w = g.w, I = (a.ans.i || []).reduce((s, v, i) => s + (Number(v) || 0) * ((k.items[i] || {}).w || 0) / 100, 0);
+  const III = (wv(a.ans.iii, g.iii.map(x => x.w)) || 0) * w[2] / 100, IV = w[3] ? (wv(a.ans.iv, g.iv.map(x => x.w)) || 0) * w[3] / 100 : 0, max = w[0] + w[2] + w[3];
+  return max ? r1((I + III + IV) / max * 100) : null;
+}
 function answerReopen(X, u, req) {
   X.need(X.can(u, 'progress'));
   const a = X.db.answers.find(x => x.id === req.id);
@@ -942,7 +954,7 @@ function boot(X, u, req) {
     rounds: X.db.rounds, round: r,
     kpi: r ? X.db.kpi.filter(k => k.round === r.id && canSeeKpi(X, u, k)) : [],
     duties: duties(X, u, r),
-    answersMine: r ? X.db.answers.filter(a => a.round === r.id && a.by === u.code) : [],
+    answersMine: r ? X.db.answers.filter(a => a.round === r.id && a.by === u.code).map(a => Object.assign({}, a, { sc: ansPct(X, a) })) : [],
     results, hr: null,
     pick: { fid: PICK.fid, max: PICK.max, mine: r ? pickOf(X, r, u).map(p => p.emp) : [] }
   };
@@ -955,7 +967,7 @@ function boot(X, u, req) {
         return { emp: e.code, f, custom };
       }),
       evals: evals.flatMap(e => [1, 2, 3, 4].flatMap(n => pairsOf(X, r, e, n).map(p => ({ emp: e.code, by: p.by, form: n, fid: p.fid })))),
-      answers: !P.has('progress') ? [] : X.db.answers.filter(a => a.round === r.id).map(a => ({ id: a.id, form: a.form, emp: a.emp, by: a.by, status: a.status, at: a.at })),
+      answers: !P.has('progress') ? [] : X.db.answers.filter(a => a.round === r.id).map(a => ({ id: a.id, form: a.form, fid: a.ans && a.ans.f, emp: a.emp, by: a.by, status: a.status, at: a.at, sc: P.has('results') ? ansPct(X, a) : undefined })),
       progress: evals.map(e => {
         const p3 = pairsOf(X, r, e, 3);
         const k = X.kpi(r.id, e.code);
