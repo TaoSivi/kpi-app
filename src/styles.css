@@ -524,3 +524,17 @@ body.app .foot { display: none; }   /* ໂລໂກ້+ຊື່ບໍລິສ�
 .xbtn { border: 0; background: transparent; color: var(--bad); font-size: 18px; line-height: 1; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; flex: none; } .xbtn:hover { background: var(--bad-2); }
 .pf-e{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
 .pf-e details summary{cursor:pointer;padding:4px 0}
+
+/* ກົດໄດ້ — ເຫັນຊັດ: ແຖວທີ່ກົດເຂົ້າໄປໜ້າອື່ນມີລູກສອນ ›, ແຖບທີ່ກາງອອກໄດ້ມີ ▸/▾ ແລະຂອບ */
+.list-row[href], tr[data-go] { cursor: pointer; transition: background .15s; }
+.list-row[href]::after, tr[data-go] td:last-child::after { content: "›"; font-size: 28px; line-height: 1; color: var(--pri); font-weight: 700; margin-left: 8px; }
+tr[data-go] td:last-child { white-space: nowrap; }
+.list-row[href]:hover, .list-row[href]:focus-visible, tr[data-go]:hover { background: rgba(19,111,100,.09); }
+.list-row[href]:hover::after { transform: translateX(3px); }
+summary.tap, .wp-r > summary, .wp-e > summary { cursor: pointer; list-style: none; color: var(--pri); font-weight: 600; border-radius: 10px; padding: 8px 10px; min-height: 44px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+summary.tap::-webkit-details-marker, .wp-r > summary::-webkit-details-marker, .wp-e > summary::-webkit-details-marker { display: none; }
+summary.tap::before, .wp-r > summary::before, .wp-e > summary::before { content: "▸"; font-size: 16px; }
+details[open] > summary.tap::before, details[open].wp-r > summary::before, details[open].wp-e > summary::before { content: "▾"; }
+summary.tap:hover, .wp-r > summary:hover, .wp-e > summary:hover { background: rgba(19,111,100,.09); }
+summary.tap { border: 1.5px solid var(--line-2); background: #fff; }
+.crumb { font-size: 14px; color: var(--muted); margin: 2px 0 6px; } .crumb a { color: var(--pri); font-weight: 600; } .crumb b { color: var(--head); }

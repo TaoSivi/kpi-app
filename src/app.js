@@ -514,7 +514,7 @@
     const r = A.B.results.find(x => x.emp === emp);
     const back = can('results') ? '#hr/results' : '#res';
     if (!r) return `<a class="back" href="${back}">${ic('back')} ກັບຄືນ</a><div class="card"><p>ຍັງບໍ່ມີຜົນ</p></div>`;
-    return `<a class="back" href="${back}">${ic('back')} ກັບຄືນ</a><h1>${esc(r.name)}</h1><p class="muted">${esc(r.dept)} · ກຸ່ມ ${esc(G(r.group).name)} · ${esc(A.B.round.name)}</p>
+    return `<a class="back" href="${back}">${ic('back')} ${can('results') ? 'ກັບໄປ ຜົນຂອງທຸກຄົນ' : 'ກັບໄປ ຜົນປະເມີນ'}</a><h1>${esc(r.name)}</h1><p class="muted">${esc(r.dept)} · ກຸ່ມ ${esc(G(r.group).name)} · ${esc(A.B.round.name)}</p>
       <div class="card">${radar(r)}
       ${r.grade ? '' : '<p class="muted">ຍັງບໍ່ຄົບ:ຫົວໜ້າຍັງບໍ່ໄດ້ສົ່ງ KPI ຫຼື ຟອມປະເມີນລວມ</p>'}</div>
       <div class="card">${resBody(r)}</div>${formScores(emp)}<a class="btn block no-print" href="#print/${esc(emp)}">${ic('print')} ພິມຟອມ (A4)</a>`;
@@ -613,14 +613,15 @@
     const ES = evalStats(), EK = Object.keys(ES).filter(c => (!A.hrDept || (S(c) || {}).dept === A.hrDept) && (!A.hrTodo || ES[c].todo.length)).sort((a, b) => ES[b].todo.length - ES[a].todo.length || nm(a).localeCompare(nm(b)));
     const nPend = Object.values(ES).filter(s => s.todo.length).length;
     h += `<div class="card"><div class="card-h">${ic('users')}<h3>ຜູ້ປະເມີນ — ເຮັດແລ້ວ / ທັງໝົດ</h3>${chip(nPend ? 'ຍັງຄ້າງ ' + nPend + ' ຄົນ' : 'ບໍ່ມີໃຜຄ້າງ', nPend ? 'warn' : 'ok')}</div>
-      ${EK.map(c => { const s = ES[c], ok = !s.todo.length; return `<details style="border-top:1px solid var(--line);padding:6px 0"><summary class="row"><b class="grow">${esc(nm(c))}</b><span class="muted small">${esc((S(c) || {}).dept || '')}</span>${chip(s.done + '/' + s.n, ok ? 'ok' : 'warn')}</summary>
+      ${EK.map(c => { const s = ES[c], ok = !s.todo.length; return `<details style="border-top:1px solid var(--line);padding:6px 0"><summary class="row tap"><b class="grow">${esc(nm(c))}</b><span class="muted small">${esc((S(c) || {}).dept || '')}</span>${chip(s.done + '/' + s.n, ok ? 'ok' : 'warn')}</summary>
         ${ok ? '<div class="muted small">ສົ່ງຄົບແລ້ວ</div>' : `<div class="muted small">ຍັງຄ້າງ: ${s.todo.map(esc).join(' · ')}</div>`}</details>`; }).join('') || '<p class="muted">ຍັງບໍ່ມີການມອບໝາຍ ຫຼື ບໍ່ມີລາຍການ</p>'}</div>`;
     const rows = P.filter(p => (!A.hrDept || S(p.emp).dept === A.hrDept) && (!A.hrTodo || !full(p)));
     const tick = b => (b ? '<span class="chip ok">✓</span>' : '<span class="chip grey">–</span>');
+    const pavg = emp => { const r = A.B.results.find(x => x.emp === emp); return r && r.peerAvg != null ? `<div class="small"><b>${f1d(r.peerAvg)}%</b></div>` : ''; };
     const frac = x => (x ? `<span class="chip ${x.of && x.done >= x.of ? 'ok' : 'grey'}">${x.done}/${x.of}</span>` : '');
-    h += `<div class="card scroll"><table class="tbl"><thead><tr><th>ພະນັກງານ</th><th>KPI</th><th>ປະເມີນລວມ</th><th>ດ້ານ II</th><th>ເພື່ອນ</th><th>ລູກນ້ອງ</th></tr></thead><tbody>
-      ${rows.map(p => `<tr data-go="#hr/who/${esc(p.emp)}" style="cursor:pointer"><td><b>${esc(nm(p.emp))}</b><div class="muted small">${esc(S(p.emp).dept)}</div></td>
-        <td>${kchip(p.kpi)}</td><td>${tick(p.f1)}</td><td>${tick(p.f2)}</td><td>${frac(p.f3)}</td><td>${frac(p.f4)}</td></tr>`).join('')}</tbody></table>
+    h += `<div class="card scroll"><table class="tbl"><thead><tr><th>ພະນັກງານ</th><th>KPI</th><th>ປະເມີນລວມ</th><th>ດ້ານ II</th><th>ເພື່ອນ (ສະເລ່ຍ)</th><th>ລູກນ້ອງ</th></tr></thead><tbody>
+      ${rows.map(p => `<tr data-go="#hr/who/${esc(p.emp)}" style="cursor:pointer"><td><b style="color:var(--pri)">${esc(nm(p.emp))}</b><div class="muted small">${esc(S(p.emp).dept)}</div></td>
+        <td>${kchip(p.kpi)}</td><td>${tick(p.f1)}</td><td>${tick(p.f2)}</td><td>${frac(p.f3)}${pavg(p.emp)}</td><td>${frac(p.f4)}</td></tr>`).join('')}</tbody></table>
       ${rows.length ? '' : '<p class="muted">ບໍ່ມີລາຍການ</p>'}</div>`;
     return h;
   }
@@ -629,11 +630,15 @@
     if (!e || !H) return notFound();
     const ans = H.answers.filter(a => a.emp === emp);
     const k = kpiOf(emp);
-    let h = `<a class="back" href="#hr/progress">${ic('back')} ຄວາມຄືບໜ້າ</a><h2>${esc(e.name)}</h2><p class="muted">${esc(e.pos)} · ຜູ້ປະເມີນລວມ: ${esc(nm(ownerOf(e)))}</p>
+    const rs0 = A.B.results.find(x => x.emp === emp), p3 = (H.evals || []).filter(p => p.emp === emp && p.form === 3);
+    let h = `<nav class="crumb" aria-label="ເສັ້ນທາງ"><a href="#hr">ຈັດການ</a> › <a href="#hr/progress">ຄວາມຄືບໜ້າ</a> › <b>${esc(e.name)}</b></nav><a class="back" href="#hr/progress">${ic('back')} ກັບໄປ ຄວາມຄືບໜ້າ</a><h2>${esc(e.name)}</h2><p class="muted">${esc(e.pos)} · ຜູ້ປະເມີນລວມ: ${esc(nm(ownerOf(e)))}</p>
       <div class="card row between"><span>KPI: ${kchip(k ? k.status : 'none')}</span><a class="btn sm" href="#kpi/${esc(emp)}">ເປີດ KPI</a></div>`;
+    if (rs0 && (p3.length || rs0.n.peer)) h += `<div class="card"><div class="card-h">${ic('users')}<h3>ຄະແນນສະເລ່ຍ ເພື່ອນຮ່ວມງານປະເມີນ</h3></div>
+      <div class="row" style="gap:12px;align-items:center"><b style="font-size:34px;line-height:1">${rs0.peerAvg == null ? '—' : f1d(rs0.peerAvg) + '%'}</b>
+      <span class="muted">ຈາກ <b>${rs0.n.peer}</b> ຄົນທີ່ສົ່ງແລ້ວ (ມອບໝາຍ ${new Set(p3.map(p => p.by)).size} ຄົນ · ຂັ້ນຕ່ຳ ${rs0.peerMin})<br>${rs0.peerShort ? 'ຍັງບໍ່ຄົບຂັ້ນຕ່ຳ — ບໍ່ນັບເຂົ້າຄະແນນລວມ' : 'ຄົບຂັ້ນຕ່ຳ — ນັບເຂົ້າຄະແນນລວມ'}</span></div></div>`;
     h += `<div class="card"><h3>ຟອມທີ່ກ່ຽວຂ້ອງ</h3>${ans.length ? ans.map(a => `<div style="border-top:1px solid var(--line);padding:6px 0"><div class="row">
       <span class="grow">${FORM_NAME[a.form]} · ໂດຍ ${esc(nm(a.by))} <span class="muted small">${fdate(a.at)}</span></span>
-      ${a.status === 'sub' && a.sc != null ? chip(f1d(a.sc) + '%', 'teal') : ''}${a.status === 'sub' ? (A.B.round.status === 'eval' ? `<button class="btn sm" data-act="reopen" data-id="${esc(a.id)}">ເປີດຄືນໃຫ້ແກ້</button>` : chip('ສົ່ງແລ້ວ', 'ok')) : chip('ເປີດຄືນແລ້ວ', 'warn')}</div>${a.pv ? `<details><summary class="small">ເບິ່ງຄຳຕອບລາຍຂໍ້</summary>${ansDetail(a)}</details>` : ''}</div>`).join('') : '<p class="muted">ຍັງບໍ່ມີຟອມສົ່ງເຂົ້າມາ</p>'}</div>`;
+      ${a.status === 'sub' && a.sc != null ? chip(f1d(a.sc) + '%', 'teal') : ''}${a.status === 'sub' ? (A.B.round.status === 'eval' ? `<button class="btn sm" data-act="reopen" data-id="${esc(a.id)}">ເປີດຄືນໃຫ້ແກ້</button>` : chip('ສົ່ງແລ້ວ', 'ok')) : chip('ເປີດຄືນແລ້ວ', 'warn')}</div>${a.pv ? `<details><summary class="tap">ເບິ່ງຄຳຕອບລາຍຂໍ້</summary>${ansDetail(a)}</details>` : ''}</div>`).join('') : '<p class="muted">ຍັງບໍ່ມີຟອມສົ່ງເຂົ້າມາ</p>'}</div>`;
     const rs = A.B.results.find(x => x.emp === emp), ge = effG(A.B.config, e.group, k);
     if (k && k.status === 'ok' && ge.split.peer > 0 && rs) {
       const hv = k.ex && k.ex.peerHR != null ? k.ex.peerHR : '';
@@ -750,9 +755,9 @@
     const detail = (a, fid) => ansDetail(a);
     return `<div class="card"><div class="card-h">${ic('users')}<h3>ເພື່ອນຮ່ວມງານປະເມີນ — ໃຜປະເມີນໃຜ</h3></div>
       <p class="muted small">ກົດຊື່ຜູ້ຖືກປະເມີນເພື່ອເບິ່ງວ່າໃຜປະເມີນ ແລະຄະແນນຂອງແຕ່ລະຄົນ; ກົດຊື່ຜູ້ປະເມີນເພື່ອເບິ່ງຟອມລາຍຂໍ້. ຕ່ຳກວ່າ ${min} ຄົນ = ບໍ່ນັບເຂົ້າຄະແນນລວມ. ຜູ້ຖືກປະເມີນບໍ່ເຫັນຊື່ຜູ້ປະເມີນ — ມີແຕ່ HR.</p>
-      ${rows.map(({ r, L }) => `<details class="wp-r"><summary><b>${esc(r.name)}</b> <span class="muted small">${esc(r.dept)}</span> ${chip((r.n && r.n.peer || 0) + ' / ' + new Set(L.map(p => p.by)).size + ' ຄົນ', r.peerShort ? 'warn' : 'ok')} <b>${r.peerAvg == null ? '—' : f1d(r.peerAvg) + '%'}</b>${r.peerHR != null ? ' <span class="muted small">(HR ກອກ ' + r.peerHR + '%)</span>' : ''}</summary>
+      ${rows.map(({ r, L }) => `<details class="wp-r"><summary class="tap"><b>${esc(r.name)}</b> <span class="muted small">${esc(r.dept)}</span> ${chip((r.n && r.n.peer || 0) + ' / ' + new Set(L.map(p => p.by)).size + ' ຄົນ', r.peerShort ? 'warn' : 'ok')} <b>${r.peerAvg == null ? '—' : f1d(r.peerAvg) + '%'}</b>${r.peerHR != null ? ' <span class="muted small">(HR ກອກ ' + r.peerHR + '%)</span>' : ''}</summary>
         ${L.map(p => { const a = (H.answers || []).find(q => q.status === 'sub' && q.form === 3 && q.emp === r.emp && q.by === p.by && q.fid === p.fid);
-          return `<details class="wp-e"><summary class="row" style="gap:6px"><span class="grow">${esc(nm(p.by))} <span class="muted small">${esc((S(p.by) || {}).dept || '')}${fname(p.fid) ? ' · ' + esc(fname(p.fid)) : ''}</span></span>${a ? chip(f1d(a.sc) + '%', 'teal') : chip('ຍັງບໍ່ສົ່ງ', 'grey')}</summary>${detail(a, p.fid)}</details>`; }).join('')}
+          return `<details class="wp-e"><summary class="row tap" style="gap:6px"><span class="grow">${esc(nm(p.by))} <span class="muted small">${esc((S(p.by) || {}).dept || '')}${fname(p.fid) ? ' · ' + esc(fname(p.fid)) : ''}</span></span>${a ? chip(f1d(a.sc) + '%', 'teal') : chip('ຍັງບໍ່ສົ່ງ', 'grey')}</summary>${detail(a, p.fid)}</details>`; }).join('')}
         <a class="small" href="#hr/who/${esc(r.emp)}">ເປີດໜ້າຂອງຄົນນີ້</a></details>`).join('') || '<p class="muted">ຍັງບໍ່ມີການມອບໝາຍເພື່ອນຮ່ວມງານປະເມີນ</p>'}</div>`;
   }
   function hrResults() {
