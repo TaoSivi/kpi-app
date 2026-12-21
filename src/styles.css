@@ -367,6 +367,10 @@ label.f > span { font-weight: 700; color: var(--head); }
 
 /* clearer top bar logout */
 .who .nm span { font-size: 14px; }
+/* logout: solid red so it is easy to find (top bar + side menu) */
+.icon-btn.lab[data-act=logout], .side-btn[data-act=logout] { background: var(--bad); border-color: var(--bad); color: #fff; box-shadow: 0 6px 14px -6px rgba(179,38,30,.7); }
+.icon-btn.lab[data-act=logout] { font-size: 15px; padding: 0 16px; }
+.icon-btn.lab[data-act=logout]:hover, .side-btn[data-act=logout]:hover { background: #8f1d17; border-color: #8f1d17; color: #fff; }
 
 .asglist { max-height: 340px; overflow-y: auto; border: 2px solid var(--line); border-radius: 14px; padding: 0 10px; }
 
