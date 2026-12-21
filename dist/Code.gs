@@ -589,17 +589,16 @@ function answerSubmit(X, u, req) {
   else X.db.answers.push({ id: X.store.uuid(), round: r.id, form, emp: e.code, by: u.code, ans, status: 'sub', at: X.now });
   X.ch.add('answers');
 }
-// ຄະແນນລວມຂອງ 1 ຟອມທີ່ສົ່ງແລ້ວ (%, 1 ຕຳແໜ່ງ): ຟອມ 2–4 = ສະເລ່ຍຖ່ວງນ້ຳໜັກ; ຟອມ 1 = (ດ້ານ I+III+IV ທີ່ໄດ້) ÷ (ເຕັມຂອງ 3 ດ້ານນັ້ນ)
+// ຄະແນນລວມຂອງ 1 ຟອມທີ່ສົ່ງແລ້ວ (%, 1 ຕຳແໜ່ງ): ຟອມ 2–4 = ສະເລ່ຍຖ່ວງນ້ຳໜັກ; ຟອມ 1 = ຄະແນນລວມຕາມຟອມນີ້ຢ່າງດຽວ (I+II+III+IV, ດ້ານ II ມີແຕ່ຫົວໜ້າ+ເສຍສະຫຼະ ບໍ່ລວມຄະແນນເພື່ອນ — ແບ່ງນ້ຳໜັກຄືກັບຄິດຄະແນນລວມ)
 function ansPct(X, a) {
   if (!a || a.status !== 'sub' || !a.ans) return null;
   const wv = (v, w) => { let s = 0, t = 0; (v || []).forEach((x, i) => { const k = Number(w[i]) || 0; s += (Number(x) || 0) * k; t += k; }); return t ? s / t : null; };
   const r1 = x => (x == null ? null : Math.round((x + 1e-9) * 10) / 10);
   if (a.form > 1) return r1(wv(a.ans.v, a.ans.w || []));
-  const e = X.by(a.emp), k = e && X.kpi(a.round, a.emp), g = k && SC.effG(X.cfg, e.group, k);
-  if (!g || !k) return null;
-  const w = g.w, I = (a.ans.i || []).reduce((s, v, i) => s + (Number(v) || 0) * ((k.items[i] || {}).w || 0) / 100, 0);
-  const III = (wv(a.ans.iii, g.iii.map(x => x.w)) || 0) * w[2] / 100, IV = w[3] ? (wv(a.ans.iv, g.iv.map(x => x.w)) || 0) * w[3] / 100 : 0, max = w[0] + w[2] + w[3];
-  return max ? r1((I + III + IV) / max * 100) : null;
+  const e = X.by(a.emp), k = e && X.kpi(a.round, a.emp);
+  if (!e || !k) return null;
+  const sc = SC.score(X.cfg, e.group, k.items, a.ans, [], [], [], Object.assign({}, k, { ex: Object.assign({}, k.ex, { peerHR: null }) }));
+  return sc.total == null ? null : r1(sc.total);
 }
 // HR ກອກຄະແນນ "ເພື່ອນຮ່ວມງານ" ດ້ານ II ຂອງຄົນໜຶ່ງ (ເອົາຈາກຄະແນນສະເລ່ຍທີ່ເພື່ອນປະເມີນ); ວ່າງ = ລຶບ → ກັບໄປໃຊ້ສະເລ່ຍອັດຕະໂນມັດ
 function peerSet(X, u, req) {

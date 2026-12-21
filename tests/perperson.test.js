@@ -41,6 +41,8 @@ assert.equal(as('HS1')('answerSubmit', { form: 1, emp: 'S01', ans: A1 }).ok, fal
 ok(as('HS1')('answerSubmit', { form: 1, emp: 'S01', ans: Object.assign({ sup: 80 }, A1) }));
 let r2 = ok(HR('boot')).boot.results.find(x => x.emp === 'S01');
 assert.equal(r2.parts.sup, 80);
+const a1sc = () => ok(HR('boot')).boot.hr.answers.find(a => a.emp === 'S01' && a.form === 1).sc;
+assert.equal(a1sc(), r2.total);                                                                      // per-form score = total from this form alone (I+II+III+IV)
 assert.equal(as('S01')('peerSet', { emp: 'S01', v: 90 }).ok, false);                                // only HR
 assert.equal(HR('peerSet', { emp: 'S01', v: 120 }).ok, false);
 ok(HR('peerSet', { emp: 'S01', v: 90 }));

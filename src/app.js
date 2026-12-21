@@ -508,7 +508,7 @@
     const rows = L.map(x => { const a = H.answers.find(q => q.status === 'sub' && q.form === x.form && q.emp === emp && q.by === x.by && (x.form === 1 || q.fid === x.fid)); return { x, a }; }).sort((p, q) => p.x.form - q.x.form);
     const fname = x => (x.form > 1 && (A.B.config.forms.find(f => f.id === x.fid) || {}).name) || FORM_NAME[x.form];
     return `<div class="card"><div class="card-h">${ic('list')}<h3>ຄະແນນແຕ່ລະຟອມ (ແຍກຜູ້ປະເມີນ)</h3></div>${rows.map(({ x, a }) => `<div class="row" style="border-top:1px solid var(--line);padding:6px 0">
-      <span class="grow">${esc(fname(x))}${x.form === 1 ? ' <span class="muted small">(ຄິດສະເພາະດ້ານ I+III+IV ທີ່ຜູ້ນີ້ໃຫ້ — ບໍ່ລວມ II)</span>' : ''}<div class="muted small">ໂດຍ ${esc(nm(x.by))}</div></span>${a ? chip(f1d(a.sc) + '%', 'ok') : chip('ຍັງບໍ່ສົ່ງ', 'grey')}</div>`).join('')}</div>`;
+      <span class="grow">${esc(fname(x))}${x.form === 1 ? ' <span class="muted small">(ຄະແນນລວມຕາມຟອມທີ່ຜູ້ນີ້ກອກ — ບໍ່ມີຄະແນນເພື່ອນ)</span>' : ''}<div class="muted small">ໂດຍ ${esc(nm(x.by))}</div></span>${a ? chip(f1d(a.sc) + '%', 'ok') : chip('ຍັງບໍ່ສົ່ງ', 'grey')}</div>`).join('')}</div>`;
   }
   function vRes(emp) {
     const r = A.B.results.find(x => x.emp === emp);
