@@ -53,6 +53,10 @@ ok(HR('kpiUpload', { list: [{ emp: 'S01', items, ex: exR }] }));                
 assert.equal(ok(HR('boot')).boot.results.find(x => x.emp === 'S01').peerHR, 90);
 ok(HR('peerSet', { emp: 'S01', v: '' }));
 assert.equal(ok(HR('boot')).boot.results.find(x => x.emp === 'S01').peerHR, null);
+ok(HR('peerSet', { list: [{ emp: 'S01', v: 75 }] }));                                              // several people in one call
+assert.equal(ok(HR('boot')).boot.results.find(x => x.emp === 'S01').peerHR, 75);
+assert.equal(HR('peerSet', { list: [{ emp: 'S01', v: 101 }] }).ok, false);
+ok(HR('peerSet', { list: [{ emp: 'S01', v: '' }] }));
 console.log('perperson (sup + HR peer): passed');
 // long targets are kept whole; a 0% section IV is kept for display (iv0) without counting in the score
 const longTg = '≥ 70%; ' + 'x'.repeat(100);

@@ -603,13 +603,17 @@ function ansPct(X, a) {
 // HR ກອກຄະແນນ "ເພື່ອນຮ່ວມງານ" ດ້ານ II ຂອງຄົນໜຶ່ງ (ເອົາຈາກຄະແນນສະເລ່ຍທີ່ເພື່ອນປະເມີນ); ວ່າງ = ລຶບ → ກັບໄປໃຊ້ສະເລ່ຍອັດຕະໂນມັດ
 function peerSet(X, u, req) {
   X.need(X.can(u, 'progress'));
-  const r = X.openRound(), e = X.by(req.emp), k = r && e && X.kpi(r.id, e.code);
-  if (!k || k.status !== 'ok') throw E('ຄົນນີ້ຍັງບໍ່ມີ KPI');
-  if (!SC.effG(X.cfg, e.group, k).split.peer) throw E('ກຸ່ມນີ້ບໍ່ມີຄະແນນເພື່ອນຮ່ວມງານ');
-  const raw = req.v == null ? '' : String(req.v).trim(), v = Math.round(Number(raw) * 10) / 10;
-  if (raw !== '' && !(Number.isFinite(v) && v >= 0 && v <= 100)) throw E('ຄະແນນຕ້ອງຢູ່ລະຫວ່າງ 0–100');
-  k.ex = Object.assign({}, k.ex);
-  if (raw === '') delete k.ex.peerHR; else k.ex.peerHR = v;
+  const r = X.openRound();
+  const one = (emp, val) => {
+    const e = X.by(emp), k = r && e && X.kpi(r.id, e.code);
+    if (!k || k.status !== 'ok') throw E('ຄົນນີ້ຍັງບໍ່ມີ KPI');
+    if (!SC.effG(X.cfg, e.group, k).split.peer) throw E('ກຸ່ມນີ້ບໍ່ມີຄະແນນເພື່ອນຮ່ວມງານ');
+    const raw = val == null ? '' : String(val).trim(), v = Math.round(Number(raw) * 10) / 10;
+    if (raw !== '' && !(Number.isFinite(v) && v >= 0 && v <= 100)) throw E('ຄະແນນຕ້ອງຢູ່ລະຫວ່າງ 0–100');
+    k.ex = Object.assign({}, k.ex);
+    if (raw === '') delete k.ex.peerHR; else k.ex.peerHR = v;
+  };
+  for (const it of Array.isArray(req.list) ? req.list : [{ emp: req.emp, v: req.v }]) one(it.emp, it.v);   // list = ຫຼາຍຄົນພ້ອມກັນ
   X.ch.add('kpi');
 }
 // ລຶບຄຳຕອບຟອມ 2–4 ຂອງຮອບທີ່ເປີດຢູ່ ທີ່ບໍ່ມີຟອມ/ບໍ່ມີການມອບໝາຍແລ້ວ (liveAns = false) — ບໍ່ນັບຄະແນນຢູ່ແລ້ວ, ນີ້ແຕ່ເອົາອອກຈາກຖານຂໍ້ມູນ

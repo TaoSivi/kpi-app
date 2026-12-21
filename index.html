@@ -1202,13 +1202,17 @@ function ansPct(X, a) {
 // HR ກອກຄະແນນ "ເພື່ອນຮ່ວມງານ" ດ້ານ II ຂອງຄົນໜຶ່ງ (ເອົາຈາກຄະແນນສະເລ່ຍທີ່ເພື່ອນປະເມີນ); ວ່າງ = ລຶບ → ກັບໄປໃຊ້ສະເລ່ຍອັດຕະໂນມັດ
 function peerSet(X, u, req) {
   X.need(X.can(u, 'progress'));
-  const r = X.openRound(), e = X.by(req.emp), k = r && e && X.kpi(r.id, e.code);
-  if (!k || k.status !== 'ok') throw E('ຄົນນີ້ຍັງບໍ່ມີ KPI');
-  if (!SC.effG(X.cfg, e.group, k).split.peer) throw E('ກຸ່ມນີ້ບໍ່ມີຄະແນນເພື່ອນຮ່ວມງານ');
-  const raw = req.v == null ? '' : String(req.v).trim(), v = Math.round(Number(raw) * 10) / 10;
-  if (raw !== '' && !(Number.isFinite(v) && v >= 0 && v <= 100)) throw E('ຄະແນນຕ້ອງຢູ່ລະຫວ່າງ 0–100');
-  k.ex = Object.assign({}, k.ex);
-  if (raw === '') delete k.ex.peerHR; else k.ex.peerHR = v;
+  const r = X.openRound();
+  const one = (emp, val) => {
+    const e = X.by(emp), k = r && e && X.kpi(r.id, e.code);
+    if (!k || k.status !== 'ok') throw E('ຄົນນີ້ຍັງບໍ່ມີ KPI');
+    if (!SC.effG(X.cfg, e.group, k).split.peer) throw E('ກຸ່ມນີ້ບໍ່ມີຄະແນນເພື່ອນຮ່ວມງານ');
+    const raw = val == null ? '' : String(val).trim(), v = Math.round(Number(raw) * 10) / 10;
+    if (raw !== '' && !(Number.isFinite(v) && v >= 0 && v <= 100)) throw E('ຄະແນນຕ້ອງຢູ່ລະຫວ່າງ 0–100');
+    k.ex = Object.assign({}, k.ex);
+    if (raw === '') delete k.ex.peerHR; else k.ex.peerHR = v;
+  };
+  for (const it of Array.isArray(req.list) ? req.list : [{ emp: req.emp, v: req.v }]) one(it.emp, it.v);   // list = ຫຼາຍຄົນພ້ອມກັນ
   X.ch.add('kpi');
 }
 // ລຶບຄຳຕອບຟອມ 2–4 ຂອງຮອບທີ່ເປີດຢູ່ ທີ່ບໍ່ມີຟອມ/ບໍ່ມີການມອບໝາຍແລ້ວ (liveAns = false) — ບໍ່ນັບຄະແນນຢູ່ແລ້ວ, ນີ້ແຕ່ເອົາອອກຈາກຖານຂໍ້ມູນ
@@ -2237,7 +2241,7 @@ function makeDemoStore() {
     const note = {
       staff: B.staff.filter(s => s.active !== false).length + ' ຄົນ', forms: B.config.forms.length + ' ຟອມ', work: 'ອັບໂຫລດ KPI · ມອບໝາຍ', map: 'ແກ້ / ລຶບ / ເພີ່ມ ຜູ້ປະເມີນ',
       round: r ? r.name + ' · ' + ROUND_ST[r.status] : 'ຍັງບໍ່ມີຮອບ', progress: !B.hr ? '' : owe ? 'ຄ້າງວຽກ ' + owe + ' ຄົນ' : 'ບໍ່ມີໃຜຄ້າງ',
-      results: 'ລາຍຄົນ · ສະຫຼຸບຝ່າຍ', roles: B.roles.length + ' ບົດບາດ'
+      results: 'ລາຍຄົນ · ໃສ່ຄະແນນເພື່ອນ · ສະຫຼຸບຝ່າຍ', roles: B.roles.length + ' ບົດບາດ'
     };
     let n = 0;
     return `<h1>ຈັດການ</h1><div class="hub">${tabs.map(([k, t]) => `<a class="tile${k === 'progress' && owe ? ' warn' : ''}" href="#hr/${k}">
@@ -2452,6 +2456,22 @@ function makeDemoStore() {
           return `<details class="wp-e"><summary class="row tap" style="gap:6px"><span class="grow">${esc(nm(p.by))} <span class="muted small">${esc((S(p.by) || {}).dept || '')}${fname(p.fid) ? ' · ' + esc(fname(p.fid)) : ''}</span></span>${a ? chip(f1d(a.sc) + '%', 'teal') : chip('ຍັງບໍ່ສົ່ງ', 'grey')}</summary>${detail(a, p.fid)}</details>`; }).join('')}
         <a class="small" href="#hr/who/${esc(r.emp)}">ເປີດໜ້າຂອງຄົນນີ້</a></details>`).join('') || '<p class="muted">ຍັງບໍ່ມີການມອບໝາຍເພື່ອນຮ່ວມງານປະເມີນ</p>'}</div>`;
   }
+  // HR: ກອກຄະແນນເພື່ອນຮ່ວມງານ ທຸກຄົນໃນບ່ອນດຽວ — ຢູ່ເທິງສຸດຂອງ ຜົນ (ສະເພາະຄົນທີ່ມີ KPI ແລະກຸ່ມມີຄະແນນເພື່ອນ)
+  function peerEditCard(R) {
+    const st = A.B.round && A.B.round.status;
+    if (!can('progress') || !st || st === 'published') return '';
+    const L = R.filter(r => (kpiOf(r.emp) || {}).status === 'ok' && gOfR(r).split.peer > 0).sort((a, b) => (a.peerHR != null) - (b.peerHR != null) || nm(a.emp).localeCompare(nm(b.emp)));
+    if (!L.length) return '';
+    const todo = L.filter(r => r.peerHR == null && r.peerAvg != null && !r.peerShort);
+    return `<div class="card"><div class="card-h">${ic('users')}<h3>ໃສ່ຄະແນນເພື່ອນຮ່ວມງານ (HR ກອກ)</h3></div>
+      <p class="muted small">ໃສ່ເລກ 0–100 ແລ້ວກົດ ບັນທຶກ ຕໍ່ແຖວ. ຖ້າບໍ່ກອກ ລະບົບໃຊ້ຄ່າສະເລ່ຍຂອງເພື່ອນເອງ (ເມື່ອຄົບ ${A.B.config.peerMin || 3} ຄົນ).</p>
+      ${todo.length ? `<button class="btn pri block" data-act="peerAll" style="margin-bottom:8px">ໃຊ້ຄ່າສະເລ່ຍໃຫ້ທຸກຄົນທີ່ຍັງບໍ່ກອກ (${todo.length} ຄົນ)</button>` : ''}
+      ${L.map(r => `<div style="border-top:1px solid var(--line);padding:8px 0"><div class="row"><b class="grow">${esc(r.name)}</b>${r.peerHR != null ? chip('HR ກອກແລ້ວ', 'ok') : ''}</div>
+        <div class="muted small">ເພື່ອນປະເມີນ ${(r.n && r.n.peer) || 0} ຄົນ · ສະເລ່ຍ ${r.peerAvg == null ? '—' : f1d(r.peerAvg) + '%'}${r.peerShort ? ' (ຍັງບໍ່ຄົບຂັ້ນຕ່ຳ)' : ''}</div>
+        <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><input id="pv-${esc(r.emp)}" class="in" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="${r.peerHR == null ? '' : r.peerHR}" placeholder="% (0–100)" style="max-width:120px">
+        ${r.peerAvg == null ? '' : `<button class="btn sm" data-act="peerFill" data-emp="${esc(r.emp)}" data-v="${r.peerAvg}">ໃຊ້ສະເລ່ຍ ${f1d(r.peerAvg)}%</button>`}
+        <button class="btn pri sm" data-act="peerRow" data-emp="${esc(r.emp)}">ບັນທຶກ</button></div></div>`).join('')}</div>`;
+  }
   function hrResults() {
     const R = A.B.results.filter(r => !A.hrDept || r.dept === A.hrDept).slice().sort((a, b) => (b.total == null ? -1 : b.total) - (a.total == null ? -1 : a.total));
     const dist = ['A', 'B', 'C', 'D', 'E'].map(g => [g, R.filter(r => r.grade === g).length]);
@@ -2463,7 +2483,7 @@ function makeDemoStore() {
       <div class="vbars" role="img" aria-label="${dist.map(([g, n]) => g + ' ' + n + ' ຄົນ').join(', ')}">${dist.map(([g, n]) => `<div class="col"><div class="track">${n ? `<div class="fill${g === top ? ' hi' : ''}" style="height:${n / max * 100}%">${n} ຄົນ</div>` : ''}</div>
         <span class="lbl">ລະດັບ ${g}</span></div>`).join('')}</div></div>`;
     h += deptFilter().replace(/<label class="check">.*<\/label>/, '');
-    h += peerCard(R);
+    h += peerEditCard(R) + peerCard(R);
     h += `<button class="btn block" data-act="resCsv">${ic('down')} ດາວໂຫຼດ Excel (CSV)</button><div class="card" style="margin-top:12px">${R.map(resRow).join('') || '<p class="muted">ບໍ່ມີ</p>'}</div>`;
     return h;
   }
@@ -3050,6 +3070,12 @@ function makeDemoStore() {
     },
     async answersPurge() { if (!confirm('ລຶບຄຳຕອບເກົ່າທີ່ບໍ່ກ່ຽວຂ້ອງອອກຖາວອນ? (ບໍ່ກະທົບຄະແນນ)')) return; const r = await call('answersPurge', {}, { noRender: true }); if (r.ok) toast('ລ້າງແລ້ວ', 'ok'); render(); },
     peerAvg(el) { $('#peerv').value = el.dataset.v; },
+    peerFill(el) { $('#pv-' + el.dataset.emp).value = el.dataset.v; },
+    async peerRow(el) { const r = await call('peerSet', { emp: el.dataset.emp, v: $('#pv-' + el.dataset.emp).value }, { noRender: true }); if (r.ok) toast('ບັນທຶກແລ້ວ', 'ok'); render(); },
+    async peerAll() {
+      const list = A.B.results.filter(r => (kpiOf(r.emp) || {}).status === 'ok' && gOfR(r).split.peer > 0 && r.peerHR == null && r.peerAvg != null && !r.peerShort).map(r => ({ emp: r.emp, v: r.peerAvg }));
+      if (list.length && confirm('ບັນທຶກຄ່າສະເລ່ຍເປັນຄະແນນເພື່ອນຮ່ວມງານ ໃຫ້ ' + list.length + ' ຄົນ?')) { const r = await call('peerSet', { list }, { noRender: true }); if (r.ok) toast('ບັນທຶກແລ້ວ ' + list.length + ' ຄົນ', 'ok'); render(); }
+    },
     async peerSave(el) { const r = await call('peerSet', { emp: el.dataset.emp, v: $('#peerv').value }, { noRender: true }); if (r.ok) toast('ບັນທຶກແລ້ວ', 'ok'); render(); },
     print() { window.print(); },
     async reopen(el) { if (confirm('ເປີດຟອມນີ້ຄືນ ໃຫ້ຜູ້ປະເມີນແກ້ໄຂ ແລະ ສົ່ງໃໝ່?')) await call('answerReopen', { id: el.dataset.id }); },
