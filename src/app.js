@@ -806,9 +806,9 @@
     const fidsOf = c => (W.per ? pf[c] || [] : W.fids), kfOf = c => fidsOf(c).filter(i => i.startsWith('overall:')).map(i => i.slice(8));
     const folders = foldersOf(C), selG = new Set(W.emps.map(c => (S(c) || {}).group).filter(Boolean));
     // ຍັງບໍ່ມີຜັງອົງກອນ: ເລືອກໄດ້ເລີຍ. ຕິກໄຟລ໌ KPI 1 ອັນ = ທຸກຄົນທີ່ເລືອກໃຊ້ໄຟລ໌ນັ້ນ (ຍ້າຍກຸ່ມຕາມ); ຫຼາຍອັນ = ແຕ່ລະຄົນໃຊ້ໄຟລ໌ຂອງກຸ່ມຕົນເອງ
-    const ppl = W.emps.map(S).filter(Boolean), moveTo = e => (!W.remove && kfOf(e.code).length === 1 ? kfOf(e.code)[0] : e.group);
+    const ppl = W.emps.map(S).filter(Boolean), hasK = e => !!kpiOf(e.code), moveTo = e => (!W.remove && !hasK(e) && kfOf(e.code).length === 1 ? kfOf(e.code)[0] : e.group);   // ມີ KPI ແລ້ວ = ບໍ່ຍ້າຍກຸ່ມ
     const moves = ppl.filter(e => moveTo(e) !== e.group);
-    const bad = ppl.filter(e => kfOf(e.code).length > 1 && !kfOf(e.code).includes(e.group));
+    const bad = ppl.filter(e => !hasK(e) && kfOf(e.code).length > 1 && !kfOf(e.code).includes(e.group));
     const noSub = [...new Set(ppl.filter(e => fidsOf(e.code).some(i => (C.forms.find(x => x.id === i) || {}).kind === 'team')).map(moveTo))].filter(g => !((G(g) || {}).split || {}).sub);
     const names = L => L.slice(0, 5).map(e => esc(e.name)).join(', ') + (L.length > 5 ? ` ແລະ ອີກ ${L.length - 5} ຄົນ` : '');
     const frow = id => {

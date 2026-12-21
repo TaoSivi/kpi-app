@@ -1317,7 +1317,9 @@ function evalAdd(X, u, req) {
     for (const eCode of emps) {
       const e = X.by(eCode);
       let grp = e.group;
-      if (!remove && kpiFiles.length === 1) grp = kpiFiles[0];
+      const hasK = !!X.kpi(r.id, e.code);   // ມີ KPI ລາຍຄົນແລ້ວ = ໃຊ້ໄຟລ໌ຂອງຕົນເອງ ສະເໝີ, ບໍ່ຍ້າຍກຸ່ມ
+      if (hasK) { /* keep own group */ }
+      else if (!remove && kpiFiles.length === 1) grp = kpiFiles[0];
       else if (kpiFiles.length > 1 && !kpiFiles.includes(e.group))
         throw E(`${e.name} ຢູ່ກຸ່ມ ${X.cfg.groups[e.group].name} — ບໍ່ມີໄຟລ໌ KPI ຂອງກຸ່ມນີ້ໃນທີ່ຕິກ. ຕິກໄຟລ໌ KPI ດຽວ ຫຼື ມອບໝາຍຄົນນີ້ແຍກ`);
       if (grp !== e.group) {
@@ -1329,7 +1331,7 @@ function evalAdd(X, u, req) {
         let list = pairsOf(X, r, e, num), hit = false;
         for (const F of forms.filter(f => f.num === num)) {
           const fidE = num === 1 ? ovE : F.id;
-          if (num === 1 && F.id !== 'overall' && F.id !== fidE) continue;                  // ຫຼາຍໄຟລ໌ KPI: ໄຟລ໌ຂອງກຸ່ມອື່ນ ບໍ່ແມ່ນຂອງຄົນນີ້
+          if (num === 1 && F.id !== 'overall' && F.id !== fidE && !hasK) continue;                  // ຫຼາຍໄຟລ໌ KPI: ໄຟລ໌ຂອງກຸ່ມອື່ນ ບໍ່ແມ່ນຂອງຄົນນີ້
           hit = true;
           const mine = raters.filter(c => c !== e.code);                                   // ຕົນເອງບໍ່ປະເມີນຕົນເອງ — ຂ້າມ
           if (remove) list = list.filter(p => !(p.fid === fidE && mine.includes(p.by)));
@@ -2387,9 +2389,9 @@ function makeDemoStore() {
     const fidsOf = c => (W.per ? pf[c] || [] : W.fids), kfOf = c => fidsOf(c).filter(i => i.startsWith('overall:')).map(i => i.slice(8));
     const folders = foldersOf(C), selG = new Set(W.emps.map(c => (S(c) || {}).group).filter(Boolean));
     // ຍັງບໍ່ມີຜັງອົງກອນ: ເລືອກໄດ້ເລີຍ. ຕິກໄຟລ໌ KPI 1 ອັນ = ທຸກຄົນທີ່ເລືອກໃຊ້ໄຟລ໌ນັ້ນ (ຍ້າຍກຸ່ມຕາມ); ຫຼາຍອັນ = ແຕ່ລະຄົນໃຊ້ໄຟລ໌ຂອງກຸ່ມຕົນເອງ
-    const ppl = W.emps.map(S).filter(Boolean), moveTo = e => (!W.remove && kfOf(e.code).length === 1 ? kfOf(e.code)[0] : e.group);
+    const ppl = W.emps.map(S).filter(Boolean), hasK = e => !!kpiOf(e.code), moveTo = e => (!W.remove && !hasK(e) && kfOf(e.code).length === 1 ? kfOf(e.code)[0] : e.group);   // ມີ KPI ແລ້ວ = ບໍ່ຍ້າຍກຸ່ມ
     const moves = ppl.filter(e => moveTo(e) !== e.group);
-    const bad = ppl.filter(e => kfOf(e.code).length > 1 && !kfOf(e.code).includes(e.group));
+    const bad = ppl.filter(e => !hasK(e) && kfOf(e.code).length > 1 && !kfOf(e.code).includes(e.group));
     const noSub = [...new Set(ppl.filter(e => fidsOf(e.code).some(i => (C.forms.find(x => x.id === i) || {}).kind === 'team')).map(moveTo))].filter(g => !((G(g) || {}).split || {}).sub);
     const names = L => L.slice(0, 5).map(e => esc(e.name)).join(', ') + (L.length > 5 ? ` ແລະ ອີກ ${L.length - 5} ຄົນ` : '');
     const frow = id => {

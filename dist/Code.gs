@@ -736,7 +736,9 @@ function evalAdd(X, u, req) {
     for (const eCode of emps) {
       const e = X.by(eCode);
       let grp = e.group;
-      if (!remove && kpiFiles.length === 1) grp = kpiFiles[0];
+      const hasK = !!X.kpi(r.id, e.code);   // ມີ KPI ລາຍຄົນແລ້ວ = ໃຊ້ໄຟລ໌ຂອງຕົນເອງ ສະເໝີ, ບໍ່ຍ້າຍກຸ່ມ
+      if (hasK) { /* keep own group */ }
+      else if (!remove && kpiFiles.length === 1) grp = kpiFiles[0];
       else if (kpiFiles.length > 1 && !kpiFiles.includes(e.group))
         throw E(`${e.name} ຢູ່ກຸ່ມ ${X.cfg.groups[e.group].name} — ບໍ່ມີໄຟລ໌ KPI ຂອງກຸ່ມນີ້ໃນທີ່ຕິກ. ຕິກໄຟລ໌ KPI ດຽວ ຫຼື ມອບໝາຍຄົນນີ້ແຍກ`);
       if (grp !== e.group) {
@@ -748,7 +750,7 @@ function evalAdd(X, u, req) {
         let list = pairsOf(X, r, e, num), hit = false;
         for (const F of forms.filter(f => f.num === num)) {
           const fidE = num === 1 ? ovE : F.id;
-          if (num === 1 && F.id !== 'overall' && F.id !== fidE) continue;                  // ຫຼາຍໄຟລ໌ KPI: ໄຟລ໌ຂອງກຸ່ມອື່ນ ບໍ່ແມ່ນຂອງຄົນນີ້
+          if (num === 1 && F.id !== 'overall' && F.id !== fidE && !hasK) continue;                  // ຫຼາຍໄຟລ໌ KPI: ໄຟລ໌ຂອງກຸ່ມອື່ນ ບໍ່ແມ່ນຂອງຄົນນີ້
           hit = true;
           const mine = raters.filter(c => c !== e.code);                                   // ຕົນເອງບໍ່ປະເມີນຕົນເອງ — ຂ້າມ
           if (remove) list = list.filter(p => !(p.fid === fidE && mine.includes(p.by)));

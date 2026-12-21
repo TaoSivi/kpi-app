@@ -43,9 +43,9 @@ assert.ok(!rows('S02', 3).includes('V01:peer-spec') && rows('S02', 3).includes('
   ok(hr('evalAdd', { emps: ['S02'], fids: ['overall:HEAD_SEC'], raters: ['HD1'] }));
   assert.equal(grp('S02'), 'HEAD_SEC'); assert.deepEqual(pr('S02', 1), ['HD1:overall:HEAD_SEC']);
   ok(hr('evalAdd', { emps: ['S02'], fids: ['overall:SPEC'], raters: ['HD1'] })); assert.equal(grp('S02'), 'SPEC');
-  // a person whose KPI already exists this round keeps their group (no silent re-weighting)
+  // a person whose KPI already exists this round keeps their group + own KPI file (no silent re-weighting, no refusal)
   st.raw().kpi.push({ round: 'R2026', emp: 'S02', status: 'draft', items: [] });
-  bad(hr('evalAdd', { emps: ['S02'], fids: ['overall:HEAD_SEC'], raters: ['HD1'] }), /ມີ KPI/); assert.equal(grp('S02'), 'SPEC');
+  ok(hr('evalAdd', { emps: ['S02'], fids: ['overall:HEAD_SEC'], raters: ['HD1'] })); assert.equal(grp('S02'), 'SPEC'); assert.deepEqual(pr('S02', 1), ['HD1:overall:SPEC']);
   st.raw().kpi.pop();
   const lib = ok(hr('boot')).boot.config;
   assert.equal(lib.forms.length, 14); assert.equal(lib.groups.HEAD_SEC.file, 'KPI_ຫົວໜ້າຂະແໜງ_2026');
@@ -138,3 +138,15 @@ assert.ok(!rows('S02', 3).includes('V01:peer-spec') && rows('S02', 3).includes('
   assert.deepEqual(by('S01', 2), []); assert.deepEqual(by('S02', 3), []); assert.deepEqual(by('S01', 1), ['overall:SPEC']);
 }
 console.log('easy: all passed');
+
+// Person with an uploaded KPI keeps own group + own KPI file even when another group's KPI file is ticked (owner 2026-12-21)
+{
+  const st2 = memStore(), t2 = handle({ a: 'login', code: 'H01', pin: '1234' }, st2).token, H = (a, x) => handle(Object.assign({ a, t: t2 }, x || {}), st2);
+  ok(H('kpiUpload', { list: [{ emp: 'S02', items: [{ t: 'x', w: 75 }] }] }));
+  ok(H('evalAdd', { emps: ['S02', 'S03'], fids: ['overall:HEAD_SEC', 'peer-spec'], raters: ['HS1'] }));
+  const s2 = st2.raw().staff.find(s => s.code === 'S02');
+  assert.equal(s2.group, 'SPEC');   // not moved
+  assert.ok(st2.raw().peers.some(p => p.emp === 'S02' && p.by === 'HS1' && p.fid === 'overall:SPEC'));
+  assert.equal(st2.raw().staff.find(s => s.code === 'S03').group, 'HEAD_SEC');   // no KPI → old rule: moved to ticked file's group
+}
+console.log('easy ok');
