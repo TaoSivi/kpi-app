@@ -28,6 +28,7 @@ assert.deepEqual(mine().pick.got, { n: 3, min: 3 });
 // HR sees who rated whom and each rater's item scores; the rated person never does
 const hrB = ok(HR('boot')).boot, pa = hrB.hr.answers.filter(x => x.form === 3 && x.emp === 'S01');
 assert.equal(pa.length, 3); assert.ok(pa.every(x => x.pv && x.pv.v.length === items));
+assert.ok(!hrB.hr.answers.some(x => x.form === 1 && x.pv));
 assert.deepEqual(hrB.hr.evals.filter(p => p.form === 3 && p.emp === 'S01').map(p => p.by).sort(), ['HD1', 'HS1', 'V01']);
 assert.ok(!ok(as('S01')('boot')).boot.hr);
 

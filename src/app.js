@@ -629,9 +629,9 @@
     const k = kpiOf(emp);
     let h = `<a class="back" href="#hr/progress">${ic('back')} ຄວາມຄືບໜ້າ</a><h2>${esc(e.name)}</h2><p class="muted">${esc(e.pos)} · ຜູ້ປະເມີນລວມ: ${esc(nm(ownerOf(e)))}</p>
       <div class="card row between"><span>KPI: ${kchip(k ? k.status : 'none')}</span><a class="btn sm" href="#kpi/${esc(emp)}">ເປີດ KPI</a></div>`;
-    h += `<div class="card"><h3>ຟອມທີ່ກ່ຽວຂ້ອງ</h3>${ans.length ? ans.map(a => `<div class="row" style="border-top:1px solid var(--line);padding:6px 0">
+    h += `<div class="card"><h3>ຟອມທີ່ກ່ຽວຂ້ອງ</h3>${ans.length ? ans.map(a => `<div style="border-top:1px solid var(--line);padding:6px 0"><div class="row">
       <span class="grow">${FORM_NAME[a.form]} · ໂດຍ ${esc(nm(a.by))} <span class="muted small">${fdate(a.at)}</span></span>
-      ${a.status === 'sub' && a.sc != null ? chip(f1d(a.sc) + '%', 'teal') : ''}${a.status === 'sub' ? (A.B.round.status === 'eval' ? `<button class="btn sm" data-act="reopen" data-id="${esc(a.id)}">ເປີດຄືນໃຫ້ແກ້</button>` : chip('ສົ່ງແລ້ວ', 'ok')) : chip('ເປີດຄືນແລ້ວ', 'warn')}</div>`).join('') : '<p class="muted">ຍັງບໍ່ມີຟອມສົ່ງເຂົ້າມາ</p>'}</div>`;
+      ${a.status === 'sub' && a.sc != null ? chip(f1d(a.sc) + '%', 'teal') : ''}${a.status === 'sub' ? (A.B.round.status === 'eval' ? `<button class="btn sm" data-act="reopen" data-id="${esc(a.id)}">ເປີດຄືນໃຫ້ແກ້</button>` : chip('ສົ່ງແລ້ວ', 'ok')) : chip('ເປີດຄືນແລ້ວ', 'warn')}</div>${a.pv ? `<details><summary class="small">ເບິ່ງຄຳຕອບລາຍຂໍ້</summary>${ansDetail(a)}</details>` : ''}</div>`).join('') : '<p class="muted">ຍັງບໍ່ມີຟອມສົ່ງເຂົ້າມາ</p>'}</div>`;
     const rs = A.B.results.find(x => x.emp === emp), ge = effG(A.B.config, e.group, k);
     if (k && k.status === 'ok' && ge.split.peer > 0 && rs) {
       const hv = k.ex && k.ex.peerHR != null ? k.ex.peerHR : '';
@@ -734,14 +734,18 @@
     return h + `<a class="btn block" style="margin-top:10px" href="#hr/work/easy">+ ຜູ້ປະເມີນໃໝ່</a>`;
   }
   // HR: ເພື່ອນຮ່ວມງານປະເມີນ — ໃຜປະເມີນໃຜ, ຄະແນນຂອງແຕ່ລະຄົນ (ກົດເບິ່ງຟອມລາຍຂໍ້), ແລະຄະແນນສະເລ່ຍຂອງຜູ້ຖືກປະເມີນ
+  // ລາຍຂໍ້ທີ່ຜູ້ປະເມີນໃຫ້ (ຟອມ 2–4) — ສະເພາະຜູ້ມີສິດເບິ່ງຜົນ
+  function ansDetail(a) {
+    const pv = a && a.pv, F = pv && A.B.config.forms.find(f => f.id === a.fid);
+    if (!pv || !F) return '';
+    return `<table class="tbl" style="margin:6px 0"><tbody>${F.items.map((it, i) => `<tr><td>${i + 1}. ${esc(it.t)}</td><td class="n">${pv.w && pv.w[i] != null ? pv.w[i] + '%' : ''}</td><td class="n"><b>${pv.v[i]}%</b></td></tr>`).join('')}</tbody></table>${pv.note ? `<p class="small"><b>ໝາຍເຫດ:</b> ${esc(pv.note)}</p>` : ''}`;
+  }
   function peerCard(R) {
     const H = A.B.hr, pairs = (H.evals || []).filter(p => p.form === 3), min = A.B.config.peerMin || 3;
     const by = groupBy(pairs, p => p.emp), rOf = new Map(R.map(r => [r.emp, r]));
     const rows = by.filter(([emp]) => rOf.has(emp)).map(([emp, L]) => ({ r: rOf.get(emp), L })).sort((a, b) => (b.r.peerAvg == null ? -1 : b.r.peerAvg) - (a.r.peerAvg == null ? -1 : a.r.peerAvg));
     const fname = fid => (A.B.config.forms.find(f => f.id === fid) || {}).name || '';
-    const detail = (a, fid) => { const F = A.B.config.forms.find(f => f.id === fid), pv = a && a.pv;
-      if (!pv || !F) return '';
-      return `<table class="tbl" style="margin:6px 0"><tbody>${F.items.map((it, i) => `<tr><td>${i + 1}. ${esc(it.t)}</td><td class="n">${pv.w && pv.w[i] != null ? pv.w[i] + '%' : ''}</td><td class="n"><b>${pv.v[i]}%</b></td></tr>`).join('')}</tbody></table>${pv.note ? `<p class="small"><b>ໝາຍເຫດ:</b> ${esc(pv.note)}</p>` : ''}`; };
+    const detail = (a, fid) => ansDetail(a);
     return `<div class="card"><div class="card-h">${ic('users')}<h3>ເພື່ອນຮ່ວມງານປະເມີນ — ໃຜປະເມີນໃຜ</h3></div>
       <p class="muted small">ກົດຊື່ຜູ້ຖືກປະເມີນເພື່ອເບິ່ງວ່າໃຜປະເມີນ ແລະຄະແນນຂອງແຕ່ລະຄົນ; ກົດຊື່ຜູ້ປະເມີນເພື່ອເບິ່ງຟອມລາຍຂໍ້. ຕ່ຳກວ່າ ${min} ຄົນ = ບໍ່ນັບເຂົ້າຄະແນນລວມ. ຜູ້ຖືກປະເມີນບໍ່ເຫັນຊື່ຜູ້ປະເມີນ — ມີແຕ່ HR.</p>
       ${rows.map(({ r, L }) => `<details class="wp-r"><summary><b>${esc(r.name)}</b> <span class="muted small">${esc(r.dept)}</span> ${chip((r.n && r.n.peer || 0) + ' / ' + new Set(L.map(p => p.by)).size + ' ຄົນ', r.peerShort ? 'warn' : 'ok')} <b>${r.peerAvg == null ? '—' : f1d(r.peerAvg) + '%'}</b>${r.peerHR != null ? ' <span class="muted small">(HR ກອກ ' + r.peerHR + '%)</span>' : ''}</summary>
