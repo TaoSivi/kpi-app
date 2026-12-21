@@ -270,36 +270,43 @@
     if (ev.length || openRound()) h += `<div class="hero${all || !ev.length ? ' done' : ''}"><div class="hero-ic">${ic(all ? 'check' : 'users')}</div><div class="grow">
       <div class="hero-t">${all ? 'ປະເມີນຄົບແລ້ວ ຂອບໃຈ!' : ev.length ? `ທ່ານຕ້ອງປະເມີນ ${people.length} ຄົນ` : 'ບໍ່ມີຄົນຕ້ອງປະເມີນ'}</div><div class="hero-s">${sub}</div>
       ${ev.length ? `<div class="hbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>` : ''}</div></div>`;
-    h += pickCard();
+    h += gotCard() + pickCard();
     // ຄົນທີ່ຂ້ອຍຕ້ອງປະເມີນ
     if (people.length) h += `<h2 class="sec-t">ຄົນທີ່ຂ້ອຍຕ້ອງປະເມີນ</h2><div class="pc-grid">${people.map(personCard).join('')}</div>`;
     return h + myScore();
   }
 
-  // ---------- ເລືອກຄົນທີ່ຈະປະເມີນເອງ (ຟອມດຽວ, ບໍ່ເກີນ pick.max ຄົນ; ຜູ້ຖືກປະເມີນບໍ່ເຫັນວ່າໃຜເລືອກ) ----------
+  // ---------- ເລືອກຄົນທີ່ຈະປະເມີນເອງ (ຟອມດຽວ, ບໍ່ຈຳກັດຈຳນວນ; ຜູ້ຖືກປະເມີນບໍ່ເຫັນວ່າໃຜເລືອກ) ----------
   const pickForm = () => { const P = A.B.pick; return P && openRound() ? A.B.config.forms.find(f => f.id === P.fid) : null; };
+  function gotCard() {
+    const g = (A.B.pick || {}).got;
+    if (!g || !pickForm()) return '';
+    const left = Math.max(0, g.min - g.n);
+    return `<div class="card"><div class="card-h">${ic('users')}<h3>ເພື່ອນຮ່ວມງານປະເມີນທ່ານ</h3>${chip(g.n + ' ຄົນ', g.n >= g.min ? 'ok' : 'warn')}</div>
+      <p class="muted small">${left ? `ຍັງຂາດອີກ ${left} ຄົນ (ຂັ້ນຕ່ຳ ${g.min} ຄົນ ຈຶ່ງຈະນັບຄະແນນ)` : `ຄົບຂັ້ນຕ່ຳ ${g.min} ຄົນແລ້ວ`} · ບໍ່ເຫັນວ່າໃຜເປັນຄົນປະເມີນ</p></div>`;
+  }
   function pickCard() {
     const P = A.B.pick, F = pickForm();
     if (!F) return '';
-    return `<a class="card go" href="#pick"><div class="card-h">${ic('users')}<h3>ເລືອກຄົນທີ່ຈະປະເມີນ</h3>${chip(P.mine.length + ' / ' + P.max, P.mine.length ? 'teal' : 'grey')}</div>
+    return `<a class="card go" href="#pick"><div class="card-h">${ic('users')}<h3>ເລືອກຄົນທີ່ຈະປະເມີນ</h3>${chip(P.mine.length + ' ຄົນ', P.mine.length ? 'teal' : 'grey')}</div>
       <p class="muted small">${esc(F.name)}</p></a>`;
   }
   function vPick() {
     const P = A.B.pick, F = pickForm();
     if (!F) return notFound();
-    const L = A.pick || (A.pick = P.mine.slice()), full = L.length >= P.max, q = (A.pq || '').trim().toLowerCase();
+    const L = A.pick || (A.pick = P.mine.slice()), q = (A.pq || '').trim().toLowerCase();
     const sent = new Set(A.B.duties.filter(d => d.kind === 'f3' && d.fid === P.fid && d.done).map(d => d.emp));
     const people = A.B.staff.filter(s => s.code !== me().code && s.active !== false && G(s.group) && (!q || (s.name + ' ' + (s.dept || '') + ' ' + (s.pos || '')).toLowerCase().includes(q)))
       .sort((x, y) => x.name.localeCompare(y.name));   // ບໍ່ຍ້າຍແຖວຕອນຕິກ: ຄົນທີ່ເລືອກ ຂຶ້ນຢູ່ແຖບດ້ານເທິງແລ້ວ
     return `<a class="back" href="#home">${ic('back')} ກັບຄືນ</a><h1>ເລືອກຄົນທີ່ຈະປະເມີນ</h1>
-      <p class="muted">${esc(F.name)}<br>ເລືອກໄດ້ບໍ່ເກີນ ${P.max} ຄົນ · ຄົນທີ່ຖືກປະເມີນ ບໍ່ເຫັນວ່າໃຜປະເມີນ</p>
+      <p class="muted">${esc(F.name)}<br>ເລືອກໄດ້ບໍ່ຈຳກັດ · ຄົນທີ່ຖືກປະເມີນ ບໍ່ເຫັນວ່າໃຜປະເມີນ</p>
       <div class="card">${selBar(L, 'pick')}<input class="in" id="pq" placeholder="ຄົ້ນຫາຊື່ / ພະແນກ" value="${esc(A.pq || '')}" style="margin-bottom:8px">
       <div class="asglist">${people.map(s => {
         const on = L.includes(s.code), lock = sent.has(s.code);
-        return `<label class="check" style="border-bottom:1px solid var(--line)"><input type="checkbox" class="pk" value="${esc(s.code)}" ${on ? 'checked' : ''} ${lock || (full && !on) ? 'disabled' : ''}>
+        return `<label class="check" style="border-bottom:1px solid var(--line)"><input type="checkbox" class="pk" value="${esc(s.code)}" ${on ? 'checked' : ''} ${lock ? 'disabled' : ''}>
           <span class="grow">${esc(s.name)} <span class="muted small">${esc([s.pos, s.dept].filter(Boolean).join(' · '))}</span></span>${lock ? chip('ສົ່ງແລ້ວ', 'ok') : ''}</label>`;
       }).join('') || '<p class="muted">ບໍ່ພົບ</p>'}</div></div>
-      <div class="fbar no-print"><div class="fb-prog"><div class="t">ເລືອກແລ້ວ ${L.length} / ${P.max} ຄົນ</div></div><button class="btn pri" data-act="pickSave">${ic('check')} ບັນທຶກ</button></div>`;
+      <div class="fbar no-print"><div class="fb-prog"><div class="t">ເລືອກແລ້ວ ${L.length} ຄົນ</div></div><button class="btn pri" data-act="pickSave">${ic('check')} ບັນທຶກ</button></div>`;
   }
 
   // ---------- KPI ----------
@@ -712,6 +719,10 @@
       <div class="vbars" role="img" aria-label="${dist.map(([g, n]) => g + ' ' + n + ' ຄົນ').join(', ')}">${dist.map(([g, n]) => `<div class="col"><div class="track">${n ? `<div class="fill${g === top ? ' hi' : ''}" style="height:${n / max * 100}%">${n} ຄົນ</div>` : ''}</div>
         <span class="lbl">ລະດັບ ${g}</span></div>`).join('')}</div></div>`;
     h += deptFilter().replace(/<label class="check">.*<\/label>/, '');
+    const PR = R.slice().sort((a, b) => (b.peerAvg == null ? -1 : b.peerAvg) - (a.peerAvg == null ? -1 : a.peerAvg));
+    h += `<div class="card"><div class="card-h">${ic('users')}<h3>ຄະແນນສະເລ່ຍ ຟອມເພື່ອນຮ່ວມງານ (ລາຍບຸກຄົນ)</h3></div>
+      <p class="muted small">ຕ່ຳກວ່າ ${A.B.config.peerMin || 3} ຄົນ = ບໍ່ນັບເຂົ້າຄະແນນລວມ (ປັບໄດ້ທີ່ ຟອມ ແລະ ນ້ຳໜັກ ›  ນ້ຳໜັກ ແລະ ອື່ນໆ)</p>
+      ${PR.map(r => `<a class="list-row" href="#res/${esc(r.emp)}" style="color:inherit;text-decoration:none"><div class="grow"><b>${esc(r.name)}</b><div class="muted small">${esc(r.dept)}</div></div>${chip((r.n && r.n.peer || 0) + ' ຄົນ', r.peerShort ? 'warn' : 'ok')} <b style="min-width:56px;text-align:right">${r.peerAvg == null ? '—' : f1d(r.peerAvg) + '%'}</b></a>`).join('') || '<p class="muted">ບໍ່ມີ</p>'}</div>`;
     h += `<button class="btn block" data-act="resCsv">${ic('down')} ດາວໂຫຼດ Excel (CSV)</button><div class="card" style="margin-top:12px">${R.map(resRow).join('') || '<p class="muted">ບໍ່ມີ</p>'}</div>`;
     return h;
   }
@@ -1166,7 +1177,8 @@
     let h = locked ? `<div class="alert">ກຳລັງປະເມີນຢູ່ — ແກ້ການຕັ້ງຄ່າບໍ່ໄດ້ຈົນກວ່າຈະປິດຮອບ</div>` : `<p class="muted small">ນ້ຳໜັກ 4 ດ້ານ ແລະ ສັດສ່ວນດ້ານ II ຕ້ອງລວມ = 100</p>`;
     h += `
     <fieldset id="cfg\" ${locked ? 'disabled' : ''} style="border:0;padding:0;margin:0">
-      <div class="card"><label class="f"><span>ຊື່ບໍລິສັດ (ສະແດງໃນໃບພິມ)</span><input class="in" id="c-org" value="${esc(C.orgName || '')}"></label></div>`;
+      <div class="card"><label class="f"><span>ຊື່ບໍລິສັດ (ສະແດງໃນໃບພິມ)</span><input class="in" id="c-org" value="${esc(C.orgName || '')}"></label>
+        <label class="f"><span>ຜູ້ປະເມີນເພື່ອນຮ່ວມງານ ຂັ້ນຕ່ຳຕໍ່ຄົນ (ຕ່ຳກວ່ານີ້ ບໍ່ນັບຄະແນນເພື່ອນ)</span><input class="in" id="c-pmin" type="number" min="1" max="50" value="${C.peerMin || 3}"></label></div>`;
     for (const [k, g] of Object.entries(C.groups)) {
       h += `<details class="card" data-g="${k}"><summary><b>${esc(g.name)}</b> — ${g.w.join(' / ')}</summary>
         <div class="scroll"><table class="tbl"><tr><th>ດ້ານ I</th><th>II</th><th>III</th><th>IV</th></tr><tr>${g.w.map((v, i) => `<td>${num('w', i, v)}</td>`).join('')}</tr>
@@ -1434,7 +1446,7 @@
     },
     async cfgSave() {
       const C = JSON.parse(JSON.stringify(A.B.config)), lines = v => v.split('\n').map(x => x.trim()).filter(Boolean);
-      C.orgName = $('#c-org').value;
+      C.orgName = $('#c-org').value; C.peerMin = Number($('#c-pmin').value) || 3;
       for (const d of $$('#cfg details[data-g]')) {
         const g = C.groups[d.dataset.g];
         $$('[data-c="w"]', d).forEach(i => { g.w[Number(i.dataset.ci)] = Number(i.value); });

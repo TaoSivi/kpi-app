@@ -1,4 +1,4 @@
-// Self-pick: anyone picks up to 5 people to rate with the one leadership form; the rated person never sees who picked them.
+// Self-pick: anyone picks any number of people to rate with the one leadership form; the rated person never sees who picked them.
 const assert = require('node:assert/strict');
 const { handle } = require('../src/server.js');
 const { memStore } = require('./helpers.js');
@@ -10,7 +10,7 @@ const bad = (r, re) => { assert.equal(r.ok, false, 'expected error'); if (re) as
 const V = as('V01'), fid = ok(V('boot')).boot.pick.fid;
 
 bad(V('pickSet', { emps: ['V01'] }), /ຕົນເອງ/);
-bad(V('pickSet', { emps: ['S01', 'S02', 'S03', 'HS1', 'HD1', 'HD2'] }), /ບໍ່ເກີນ 5/);
+ok(V('pickSet', { emps: ['S01', 'S02', 'S03', 'HS1', 'HD1', 'HD2'] }));   // no cap
 let b = ok(V('pickSet', { emps: ['S01', 'S02'] })).boot;
 assert.deepEqual(b.pick.mine.sort(), ['S01', 'S02']);
 assert.ok(b.duties.some(d => d.kind === 'f3' && d.emp === 'S01' && d.fid === fid));          // shows up as a person to rate

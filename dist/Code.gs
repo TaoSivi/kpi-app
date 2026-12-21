@@ -569,8 +569,11 @@ function result(X, r, e) {
   const a2 = X.subAns(r.id, 2, e.code), a3 = X.subAns(r.id, 3, e.code).filter(a => p3.some(p => p.by === a.by && p.fid === a.ans.f));
   const a4 = SC.hasSub(X.cfg, e.group) ? X.subAns(r.id, 4, e.code) : [];
   const f1 = k && k.status === 'ok' ? latest(1) : null;
-  const sc = SC.score(X.cfg, e.group, k ? k.items : [], f1, a2.map(a => a.ans), a3.map(a => a.ans), a4.map(a => a.ans));
-  sc.n = { peer: new Set(a3.map(a => a.by)).size, sub: new Set(a4.map(a => a.by)).size };       // ນັບເປັນຈຳນວນຄົນ (ບໍ່ແມ່ນຈຳນວນຟອມ) ເພື່ອປົກປິດຊື່
+  const peerN = new Set(a3.map(a => a.by)).size, short = peerN < peerMin(X);   // ເພື່ອນປະເມີນຕ່ຳກວ່າຂັ້ນຕ່ຳ → ຄະແນນເພື່ອນບໍ່ຖືກນັບ (ຄິດ II ຈາກສ່ວນອື່ນ)
+  const sc = SC.score(X.cfg, e.group, k ? k.items : [], f1, a2.map(a => a.ans), short ? [] : a3.map(a => a.ans), a4.map(a => a.ans));
+  const pv = a3.map(a => SC.wavg(a.ans.v, a.ans.w)).filter(x => x != null);
+  Object.assign(sc, { peerAvg: pv.length ? SC.round1(pv.reduce((s, x) => s + x, 0) / pv.length) : null, peerMin: peerMin(X), peerShort: short });
+  sc.n = { peer: peerN, sub: new Set(a4.map(a => a.by)).size };       // ນັບເປັນຈຳນວນຄົນ (ບໍ່ແມ່ນຈຳນວນຟອມ) ເພື່ອປົກປິດຊື່
   return Object.assign({ emp: e.code, name: e.name, dept: e.dept, group: e.group, round: r.id, items: k ? k.items : [], f1, few: {} }, sc);
 }
 
@@ -698,9 +701,11 @@ function myPin(X, u, req) {
 // ມອບໝາຍແບບງ່າຍ: ຕິກ "ໃຜຖືກປະເມີນ" + "ຟອມ (ຫຼາຍອັນ)" + "ຜູ້ປະເມີນ" ແລ້ວເພີ່ມທຸກຄູ່ພ້ອມກັນ (ຫຼື ເອົາອອກ). ບໍ່ແຕະລາຍການອື່ນ.
 // req = {emps:[ລະຫັດ], fids:[ລະຫັດຟອມ | 'overall'], raters:[ລະຫັດ], remove?:true}
 // ---------- ເລືອກຄົນປະເມີນເອງ (ຟອມດຽວ) ----------
-// ທຸກຄົນເລືອກໄດ້ເອງວ່າຈະປະເມີນໃຜ ດ້ວຍຟອມ PICK.fid ບໍ່ເກີນ PICK.max ຄົນ. ຜູ້ຖືກປະເມີນບໍ່ເຫັນວ່າໃຜເລືອກ (ເຫັນແຕ່ HR).
+// ທຸກຄົນເລືອກໄດ້ເອງວ່າຈະປະເມີນໃຜ ດ້ວຍຟອມເພື່ອນ (pickFid) ບໍ່ຈຳກັດຈຳນວນ. ຜູ້ຖືກປະເມີນບໍ່ເຫັນວ່າໃຜເລືອກ (ເຫັນແຕ່ HR).
 // shortcut: ຟອມ ແລະ ຈຳນວນ ຂຽນຕາຍໄວ້ນີ້, ຖ້າ HR ຢາກປ່ຽນເອງ ຍ້າຍໄປໄວ້ໃນ config
-const PICK = { fid: 'peer-head_sec', max: 5 };
+// ຟອມ = ຟອມເພື່ອນຂອງກຸ່ມທຳອິດທີ່ໃຊ້ (ທຸກກຸ່ມໃຊ້ຟອມດຽວ); ບໍ່ຈຳກັດຈຳນວນຄົນທີ່ເລືອກ
+const pickFid = X => { for (const g of Object.values(X.cfg.groups)) if (g.split.peer > 0 && X.cfg.forms.some(f => f.id === (g.fs || {}).peer)) return g.fs.peer; return ''; };
+const peerMin = X => Number(X.cfg.peerMin) || 3;
 const pickOf = (X, r, u) => X.db.peers.filter(p => p.round === r.id && p.self && p.by === u.code);
 // ແຖວທີ່ HR ສ້າງໃໝ່ (evalAdd/evalImport) ຮັກສາເຄື່ອງໝາຍ self ຂອງແຖວເກົ່າທີ່ຄືກັນ ບໍ່ໃຫ້ການເລືອກຂອງພະນັກງານຫາຍ
 function keepSelf(X, rows) {
@@ -710,10 +715,9 @@ function keepSelf(X, rows) {
 function pickSet(X, u, req) {
   const r = X.openRound();
   if (!r) throw E('ບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່');
-  const F = X.cfg.forms.find(f => f.id === PICK.fid);
+  const F = X.cfg.forms.find(f => f.id === pickFid(X));
   if (!F) throw E('ບໍ່ພົບຟອມ');
   const want = [...new Set((req.emps || []).map(String))];
-  if (want.length > PICK.max) throw E(`ເລືອກໄດ້ບໍ່ເກີນ ${PICK.max} ຄົນ`);
   for (const c of want) {
     if (c === u.code) throw E('ປະເມີນຕົນເອງບໍ່ໄດ້');
     const e = X.by(c);
@@ -884,6 +888,7 @@ function configSave(X, u, req) {
     for (const f of gone) if (r && X.db.peers.some(p => p.round === r.id && p.fid === f.id)) throw E(`ຟອມ "${f.name}" ຖືກມອບໝາຍໃຫ້ຄົນໃນຮອບນີ້ຢູ່ — ລຶບບໍ່ໄດ້`);
   }
   if (n.iTemplate) cfg.iTemplate = strs(n.iTemplate);
+  if (n.peerMin != null) { const v = Math.floor(Number(n.peerMin)); if (!(v >= 1 && v <= 50)) throw E('ຜູ້ປະເມີນເພື່ອນຂັ້ນຕ່ຳ ຕ້ອງ 1–50 ຄົນ'); cfg.peerMin = v; }
   if (n.orgName != null) cfg.orgName = String(n.orgName).trim().slice(0, 120);
   const errs = SC.validateConfig(cfg);
   if (errs.length) throw E(errs.join('\n'));
@@ -956,7 +961,7 @@ function boot(X, u, req) {
     duties: duties(X, u, r),
     answersMine: r ? X.db.answers.filter(a => a.round === r.id && a.by === u.code).map(a => Object.assign({}, a, { sc: ansPct(X, a) })) : [],
     results, hr: null,
-    pick: { fid: PICK.fid, max: PICK.max, mine: r ? pickOf(X, r, u).map(p => p.emp) : [] }
+    pick: { fid: pickFid(X), mine: r ? pickOf(X, r, u).map(p => p.emp) : [], got: r && X.evaluated(u) ? { n: result(X, r, u).n.peer, min: peerMin(X) } : null }
   };
   if (hr && r) {
     out.hr = {
