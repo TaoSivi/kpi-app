@@ -240,6 +240,24 @@ function roundCreate(X, u, req) {
     X.ch.add('kpi');
   }
 }
+// ເລີ່ມຮອບທີ່ເປີດຢູ່ໃໝ່: ລຶບການມອບໝາຍ, ຄຳຕອບ/ຄະແນນ ແລະ KPI ລາຍຄົນ ຂອງຮອບນີ້ທັງໝົດ (ກູ້ຄືນບໍ່ໄດ້).
+// forms: ຄັງຟອມ + ຟອມຂອງແຕ່ລະກຸ່ມ ກັບເປັນຟອມ KPI 2026 ມາດຕະຖານ. ພະນັກງານ, ສິດ, ນ້ຳໜັກກຸ່ມ ບໍ່ແຕະ.
+function roundReset(X, u, req) {
+  X.need(X.can(u, 'round') && X.can(u, 'peers'));
+  const r = X.openRound();
+  if (!r) throw E('ບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່');
+  if (String(req.confirm || '').trim() !== r.name) throw E('ພິມຊື່ຮອບໃຫ້ຖືກ ເພື່ອຢືນຢັນການລຶບ');
+  if (req.forms) {
+    X.need(X.can(u, 'config'));
+    const D = SC.DEFAULT_CONFIG, cfg = clone(X.cfg);
+    cfg.forms = clone(D.forms);
+    for (const [k, g] of Object.entries(cfg.groups)) if (D.groups[k]) g.fs = clone(D.groups[k].fs);
+    const errs = SC.validateConfig(cfg);
+    if (errs.length) throw E(errs.join('\n'));
+    X.db.config = cfg; X.cfg = cfg; X.ch.add('config');
+  }
+  for (const t of ['peers', 'answers', 'kpi']) { X.db[t] = X.db[t].filter(x => x.round !== r.id); X.ch.add(t); }
+}
 function roundStatus(X, u, req) {
   X.need(X.can(u, 'round'));
   const r = X.db.rounds.find(x => x.id === req.id);
@@ -617,7 +635,7 @@ function boot(X, u, req) {
 
 const ACTIONS = {
   boot: () => { }, logout, kpiUpload,
-  answerSubmit, answerReopen, staffSave, staffImport, setPin, myPin, roundCreate, roundStatus, workHead, evalAdd, evalImport, pickSet, configSave, roleSave, roleDelete
+  answerSubmit, answerReopen, staffSave, staffImport, setPin, myPin, roundCreate, roundStatus, roundReset, workHead, evalAdd, evalImport, pickSet, configSave, roleSave, roleDelete
 };
 
 if (typeof module !== 'undefined') module.exports = { handle };

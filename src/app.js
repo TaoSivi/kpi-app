@@ -740,6 +740,11 @@
     let h = '';
     if (r) h += `<div class="card"><div class="row between"><h2>${esc(r.name)}</h2>${chip(ROUND_ST[r.status])}</div>
       ${(MOVES[r.status] || []).map(([s, t, c, d]) => `<button class="btn ${c} block" style="margin-top:10px" data-act="roundMove" data-id="${esc(r.id)}" data-s="${s}" data-t="${esc(t)}">${t}</button>${d ? `<p class="muted small">${d}</p>` : ''}`).join('')}</div>`;
+    if (open && can('peers') && can('config')) h += `<details class="card"><summary><b>ເລີ່ມຮອບນີ້ໃໝ່ (ລຶບຂໍ້ມູນຮອບນີ້)</b></summary>
+      <div class="alert bad" style="margin-top:8px">ລຶບ <b>ການມອບໝາຍທັງໝົດ</b>, <b>ຟອມທີ່ກອກ/ສົ່ງແລ້ວ</b> ແລະ <b>KPI ລາຍຄົນທີ່ອັບໂຫລດ</b> ຂອງຮອບ "${esc(open.name)}" — ກູ້ຄືນບໍ່ໄດ້. ພະນັກງານ ແລະ ສິດ ບໍ່ຖືກລຶບ.</div>
+      <label class="check"><input type="checkbox" id="rr-forms" checked> ຄັງຟອມ ກັບເປັນຟອມ KPI 2026 ມາດຕະຖານ (ຟອມຫົວໜ້າ/ເພື່ອນ/ທີມ ຂອງແຕ່ລະກຸ່ມ)</label>
+      <label class="f"><span>ພິມຊື່ຮອບ "${esc(open.name)}" ເພື່ອຢືນຢັນ</span><input class="in" id="rr-name" autocomplete="off"></label>
+      <button class="btn bad block" data-act="roundReset">ລຶບ ແລະ ເລີ່ມໃໝ່</button></details>`;
     if (!open) h += `<form class="card" data-submit="roundCreate"><h3>ສ້າງຮອບປະເມີນໃໝ່</h3>
       <label class="f"><span>ຊື່ຮອບ</span><input class="in" id="rn" required placeholder="ເຊັ່ນ ປີ ${new Date().getFullYear() + 1}"></label>
       <label class="check"><input type="checkbox" id="rcopy" checked> ສຳເນົາ KPI ຈາກຮອບກ່ອນ ເປັນຮ່າງ</label><button class="btn pri block">ສ້າງຮອບ</button></form>`;
@@ -1261,6 +1266,12 @@
       if (!confirm(`ສ້າງ PIN 6 ຕົວເລກ ໃຫ້ ${list.length} ຄົນ?`)) return;
       const r = await call('setPin', { list }, { noRender: true });
       if (r.ok) A.pins = list;
+      render();
+    },
+    async roundReset() {
+      if (!confirm('ລຶບການມອບໝາຍ, ຄະແນນ ແລະ KPI ລາຍຄົນ ຂອງຮອບນີ້ທັງໝົດ? ກູ້ຄືນບໍ່ໄດ້.')) return;
+      const r = await call('roundReset', { confirm: $('#rr-name').value, forms: $('#rr-forms').checked }, { noRender: true });
+      if (r.ok) toast('ລຶບແລ້ວ — ເລີ່ມອັບໂຫລດ KPI ແລະ ມອບໝາຍໃໝ່ໄດ້', 'ok');
       render();
     },
     async pinClear(el) {
