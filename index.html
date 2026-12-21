@@ -2166,13 +2166,16 @@ function makeDemoStore() {
   }
   const resRow = r => `<a class="list-row" href="#res/${esc(r.emp)}" style="color:inherit;text-decoration:none">${gradeBox(r).replace('grade ', 'grade sm ')}
     <div class="grow"><b>${esc(r.name)}</b><div class="muted">${esc(r.dept)} · ${esc((G(r.group) || {}).name)}</div></div><b>${r.total == null ? '—' : f1d(r.total) + '%'}</b></a>`;
-  function resBody(r) {
+  function resBody(r, edit) {
     const g = gOfR(r), sp = g.split, P = r.parts;
-    const part = (k, t) => sp[k] ? `<tr><td style="padding-left:20px">${t} (${sp[k]}%)</td><td></td><td class="n">${P[k] != null ? f1d(P[k]) + '%' : (r.few[k] ? '<span class="muted">ຂໍ້ມູນໜ້ອຍເກີນໄປ</span>' : '<span class="muted">ບໍ່ມີຂໍ້ມູນ</span>')}</td></tr>` : '';
+    // HR ກອກຄະແນນເພື່ອນຮ່ວມງານ ໄດ້ເລີຍໃນແຖວນີ້ (ບໍ່ຕ້ອງໄປໜ້າອື່ນ) — ສະເພາະໜ້າຜົນ, ບໍ່ອອກໃນໜ້າພິມ
+    const peerEdit = edit && can('progress') && A.B.round && A.B.round.status !== 'published' && (kpiOf(r.emp) || {}).status === 'ok';
+    const peerCell = () => (peerEdit ? `<div class="no-print" style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;align-items:center"><input id="peerv" class="in" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="${r.peerHR == null ? '' : r.peerHR}" placeholder="HR ກອກ %" style="max-width:110px">${r.peerAvg == null ? '' : `<button class="btn sm" data-act="peerAvg" data-v="${r.peerAvg}">ໃຊ້ສະເລ່ຍ ${f1d(r.peerAvg)}%</button>`}<button class="btn pri sm" data-act="peerSave" data-emp="${esc(r.emp)}">ບັນທຶກ</button></div>` : '');
+    const part = (k, t) => sp[k] ? `<tr><td style="padding-left:20px">${t} (${sp[k]}%)</td><td></td><td class="n">${k === 'peer' && peerCell() ? peerCell() : P[k] != null ? f1d(P[k]) + '%' : (r.few[k] ? '<span class="muted">ຂໍ້ມູນໜ້ອຍເກີນໄປ</span>' : '<span class="muted">ບໍ່ມີຂໍ້ມູນ</span>')}</td></tr>` : '';
     const listRows = (key, its) => its.map((it, i) => `<tr><td style="padding-left:20px">${it.n != null ? it.n + '. ' : ''}${esc(it.t)}</td><td class="n">${it.w}%</td><td class="n">${r.f1 && r.f1[key] && r.f1[key][i] != null ? r.f1[key][i] + '%' : '—'}</td></tr>`).join('');
     // ດ້ານ II: ຖ້າໄຟລ໌ KPI ມີແຖວ → ສະແດງຕາມແຖວ Excel (ເລກຂໍ້ + ຊື່ + ນ້ຳໜັກ); ບໍ່ດັ່ງນັ້ນສະແດງຕາມແຫຼ່ງຄະແນນ
     const rowSc = k => (P[k] != null ? f1d(P[k]) + '%' : '<span class="muted">ບໍ່ມີຂໍ້ມູນ</span>');
-    const iiPart = () => g.iiRows ? g.iiRows.map(x => `<tr><td style="padding-left:20px">${x.n}. ${esc(x.t)}${x.k === 'peer' && r.peerHR != null ? ' <span class="muted small">(HR ກອກ)</span>' : ''}</td><td class="n">${x.w}%</td><td class="n">${x.k ? rowSc(x.k) : '—'}</td></tr>`).join('') : part('sup', 'ຫົວໜ້າສາຍງານ') + part('sub', 'ລູກນ້ອງ') + part('peer', 'ເພື່ອນຮ່ວມງານ') + part('sac', 'ຄວາມເສຍສະຫຼະ');
+    const iiPart = () => g.iiRows ? g.iiRows.map(x => `<tr><td style="padding-left:20px">${x.n}. ${esc(x.t)}${x.k === 'peer' && r.peerHR != null ? ' <span class="muted small">(HR ກອກ)</span>' : ''}</td><td class="n">${x.w}%</td><td class="n">${x.k === 'peer' && peerCell() ? peerCell() : x.k ? rowSc(x.k) : '—'}</td></tr>`).join('') : part('sup', 'ຫົວໜ້າສາຍງານ') + part('sub', 'ລູກນ້ອງ') + part('peer', 'ເພື່ອນຮ່ວມງານ') + part('sac', 'ຄວາມເສຍສະຫຼະ');
     // ແຖວຫົວດ້ານ: ຄະແນນທີ່ໄດ້ / ນ້ຳໜັກ (ແລະ % ຂອງດ້ານ — ເທົ່າກັບກຣາຟ); ແຖວຂໍ້: % ຂອງຂໍ້
     const sec = (pts, w) => (pts == null || !w ? '—' : `<b>${f1d(pts)}</b> / ${w} <span class="muted small">(${f1d(pts / w * 100)}%)</span>`);
     let h = `<div class="scroll"><table class="tbl"><thead><tr><th>ດ້ານ</th><th class="n">ນ້ຳໜັກ</th><th class="n">ຄະແນນ</th></tr></thead><tbody>
@@ -2206,7 +2209,7 @@ function makeDemoStore() {
     return `<a class="back" href="${back}">${ic('back')} ${can('results') ? 'ກັບໄປ ຜົນຂອງທຸກຄົນ' : 'ກັບໄປ ຜົນປະເມີນ'}</a><h1>${esc(r.name)}</h1><p class="muted">${esc(r.dept)} · ກຸ່ມ ${esc(G(r.group).name)} · ${esc(A.B.round.name)}</p>
       <div class="card">${radar(r)}
       ${r.grade ? '' : '<p class="muted">ຍັງບໍ່ຄົບ:ຫົວໜ້າຍັງບໍ່ໄດ້ສົ່ງ KPI ຫຼື ຟອມປະເມີນລວມ</p>'}</div>
-      <div class="card">${resBody(r)}</div>${formScores(emp)}<a class="btn block no-print" href="#print/${esc(emp)}">${ic('print')} ພິມຟອມ (A4)</a>`;
+      <div class="card">${resBody(r, true)}</div>${formScores(emp)}<a class="btn block no-print" href="#print/${esc(emp)}">${ic('print')} ພິມຟອມ (A4)</a>`;
   }
   function vPrint(emp) {
     const r = A.B.results.find(x => x.emp === emp), e = S(emp);
