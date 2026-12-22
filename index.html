@@ -546,6 +546,21 @@ details[open] > summary.tap::before, details[open].wp-r > summary::before, detai
 summary.tap:hover, .wp-r > summary:hover, .wp-e > summary:hover { background: rgba(19,111,100,.09); }
 summary.tap { border: 1.5px solid var(--line-2); background: #fff; }
 .crumb { font-size: 14px; color: var(--muted); margin: 2px 0 6px; } .crumb a { color: var(--pri); font-weight: 600; } .crumb b { color: var(--head); }
+
+/* ເມນູຊ້າຍ (ຈໍກວ້າງ, ສະເພາະ HR): ຈັດກຸ່ມ ມອບໝາຍ ແລະ ຕິດຕາມ → ຜົນ → ຕັ້ງຄ່າ */
+#nav .dsk, #nav .ng { display: none; }
+.hub-g { font-size: 15px; color: var(--muted); font-weight: 700; margin: 18px 0 8px; }
+.hub-g:first-of-type { margin-top: 4px; }
+@media (min-width: 1024px) {
+  body.hr-rail { --rail: 236px; }
+  body.hr-rail #nav { align-items: stretch; overflow-y: auto; padding: 14px 10px 16px; gap: 2px; scrollbar-width: thin; }
+  body.hr-rail #nav .mob, body.hr-rail .hr-tabs { display: none; }
+  body.hr-rail #nav a { width: auto; flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 46px; padding: 8px 14px; text-align: left; border-radius: 14px; font-size: 15px; }
+  body.hr-rail #nav .brand { justify-content: center; margin-bottom: 6px; }
+  body.hr-rail #nav a.on::before { left: -10px; top: 12px; bottom: 12px; }
+  body.hr-rail #nav .dsk { display: flex; }
+  body.hr-rail #nav .ng { display: block; margin: 14px 8px 4px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 700; color: var(--muted); }
+}
 </style>
 </head>
 <body>
@@ -1831,8 +1846,11 @@ function makeDemoStore() {
       <button class="icon-btn lab" data-act="logout" title="ອອກຈາກລະບົບ">${ic('logout')}<span>ອອກ</span></button></div>`;
     const hs = location.hash.slice(1) || 'home', cur = hs.startsWith('hr/map') ? 'hr/map' : hs.split('/')[0];
     const tabs = [['home', 'list', 'ວຽກຂອງຂ້ອຍ'], ['res', 'chart', 'ຜົນປະເມີນ']].concat(can('peers') ? [['hr/map', 'users', 'ໃຜປະເມີນໃຜ']] : [], hrTabs().length ? [['hr', 'gear', 'ຈັດການ']] : []);
+    const ht = hrTabs(), hcur = cur === 'hr' && hs.split('/')[1] ? (TAB_OF[hs.split('/')[1]] || hs.split('/')[1]) : '';   // ແຖບ HR ທີ່ເປີດຢູ່ (ໃຫ້ເມນູຊ້າຍໄຮໄລ້)
+    document.body.classList.toggle('hr-rail', ht.length > 0);
     nav.innerHTML = `<a class="brand side-only" href="#home" aria-label="ປະເມີນ KPI" title="ປະເມີນ KPI"><span class="mark">${ic('target')}</span></a>` +
-      tabs.map(([h, i, t]) => `<a href="#${h}" class="${cur === h || (h === 'home' && ['kpi', 'form', 'pick'].includes(cur)) ? 'on' : ''}" ${cur === h ? 'aria-current="page"' : ''}>${ic(i)}<span>${t}</span></a>`).join('');
+      tabs.map(([h, i, t]) => `<a href="#${h}" class="${ht.length && (h === 'hr' || h === 'hr/map') ? 'mob ' : ''}${cur === h || (h === 'home' && ['kpi', 'form', 'pick'].includes(cur)) ? 'on' : ''}" ${cur === h ? 'aria-current="page"' : ''}>${ic(i)}<span>${t}</span></a>`).join('') +
+      hrGroups(ht).map(([g, L]) => `<div class="ng">${g}</div>` + L.map(([k, t]) => `<a class="dsk${hcur === k ? ' on' : ''}" href="#hr/${k}" ${hcur === k ? 'aria-current="page"' : ''}>${ic(TAB_IC[k])}<span>${t}</span></a>`).join('')).join('');
     side.innerHTML = sideHtml(B);
     bar.hidden = A.mode !== 'demo';
     if (A.mode === 'demo') {
@@ -2230,22 +2248,24 @@ function makeDemoStore() {
   // ---------- HR ----------
   // [tab, ຊື່, ສິດທີ່ຕ້ອງມີ]
   // ລຳດັບຕາມຂັ້ນຕອນວຽກ (ເລກ 1–6 ໃນເມນູ); ສິດ ຢູ່ທ້າຍ ບໍ່ມີເລກ. ຜົນ+ສະຫຼຸບຝ່າຍ ແລະ ຟອມ+ຕັ້ງຄ່າ ລວມເປັນອັນດຽວ (ສະຫຼັບດ້ວຍ seg)
-  const HR_TABS = [['staff', 'ພະນັກງານ', 'staff'], ['forms', 'ຟອມ ແລະ ນ້ຳໜັກ', 'config'], ['work', 'ມອບໝາຍ', 'peers'], ['map', 'ໃຜປະເມີນໃຜ', 'peers'],
-    ['round', 'ຮອບປະເມີນ', 'round'], ['progress', 'ຄວາມຄືບໜ້າ', 'progress'], ['results', 'ຜົນ', 'results'], ['roles', 'ສິດ ແລະ ໜ້າທີ່', 'roles']];
-  const TAB_IC = { progress: 'pulse', staff: 'users', roles: 'shield', work: 'target', map: 'users', results: 'chart', round: 'cal', forms: 'file' };
+  const HR_TABS = [['work', 'ມອບໝາຍ', 'peers'], ['map', 'ໃຜປະເມີນໃຜ', 'peers'], ['progress', 'ຕິດຕາມງານຄ້າງ', 'progress'], ['peerv', 'ໃສ່ຄະແນນເພື່ອນ', 'progress'],
+    ['results', 'ຜົນ', 'results'], ['round', 'ຮອບປະເມີນ', 'round'], ['staff', 'ພະນັກງານ', 'staff'], ['forms', 'ຟອມ ແລະ ນ້ຳໜັກ', 'config'], ['roles', 'ສິດ ແລະ ໜ້າທີ່', 'roles']];
+  // ຈັດກຸ່ມເມນູ (ຊ້າຍ + ໜ້າ ຈັດການ): ວຽກຫຼັກກ່ອນ → ຜົນ → ຕັ້ງຄ່າ
+  const HR_GROUPS = [['ມອບໝາຍ ແລະ ຕິດຕາມ', ['work', 'map', 'progress', 'peerv']], ['ຜົນ', ['results']], ['ຕັ້ງຄ່າ', ['round', 'staff', 'forms', 'roles']]];
+  const TAB_IC = { progress: 'pulse', staff: 'users', roles: 'shield', work: 'target', map: 'users', results: 'chart', round: 'cal', forms: 'file', peerv: 'check' };
   const TAB_OF = { who: 'progress', import: 'staff', heads: 'staff', sum: 'results', config: 'forms' };   // ໜ້າຍ່ອຍ → ເມນູທີ່ມັນຢູ່
   const hrTabs = () => HR_TABS.filter(t => can(t[2]));
+  const hrGroups = tabs => HR_GROUPS.map(([g, ks]) => [g, ks.map(k => tabs.find(t => t[0] === k)).filter(Boolean)]).filter(([, L]) => L.length);
   const seg = (L, cur) => `<div class="seg no-print" role="tablist">${L.map(([k, t]) => `<a role="tab" href="#hr/${k}" class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-selected="true"' : ''}>${t}</a>`).join('')}</div>`;
   function hrHub(tabs) {
     const B = A.B, r = B.round, owe = Object.keys(owing()).length;
     const note = {
       staff: B.staff.filter(s => s.active !== false).length + ' ຄົນ', forms: B.config.forms.length + ' ຟອມ', work: 'ອັບໂຫລດ KPI · ມອບໝາຍ', map: 'ແກ້ / ລຶບ / ເພີ່ມ ຜູ້ປະເມີນ',
       round: r ? r.name + ' · ' + ROUND_ST[r.status] : 'ຍັງບໍ່ມີຮອບ', progress: !B.hr ? '' : owe ? 'ຄ້າງວຽກ ' + owe + ' ຄົນ' : 'ບໍ່ມີໃຜຄ້າງ',
-      results: 'ລາຍຄົນ · ໃສ່ຄະແນນເພື່ອນ · ສະຫຼຸບຝ່າຍ', roles: B.roles.length + ' ບົດບາດ'
+      peerv: B.results ? ((n) => (n ? 'ຍັງບໍ່ກອກ ' + n + ' ຄົນ' : ''))(peerRows(B.results).filter(r => r.peerHR == null).length) : '', results: 'ລາຍຄົນ · ສະຫຼຸບຝ່າຍ', roles: B.roles.length + ' ບົດບາດ'
     };
-    let n = 0;
-    return `<h1>ຈັດການ</h1><div class="hub">${tabs.map(([k, t]) => `<a class="tile${k === 'progress' && owe ? ' warn' : ''}" href="#hr/${k}">
-      ${k === 'roles' ? '' : `<span class="tnum">${++n}</span>`}<span class="tic">${ic(TAB_IC[k])}</span><b>${t}</b><span class="muted small">${esc(note[k] || '')}</span></a>`).join('')}</div>`;
+    const tile = ([k, t]) => `<a class="tile${(k === 'progress' && owe) || (k === 'peerv' && note.peerv) ? ' warn' : ''}" href="#hr/${k}"><span class="tic">${ic(TAB_IC[k])}</span><b>${t}</b><span class="muted small">${esc(note[k] || '')}</span></a>`;
+    return `<h1>ຈັດການ</h1>` + hrGroups(tabs).map(([g, L]) => `<h2 class="hub-g">${g}</h2><div class="hub">${L.map(tile).join('')}</div>`).join('');
   }
   function vHr(tab, arg) {
     const tabs = hrTabs();
@@ -2260,7 +2280,7 @@ function makeDemoStore() {
     if (!sub) h += `<a class="back hr-back no-print" href="#hr">${ic('back')} ຈັດການ</a><h1 class="no-print">${T[1]}</h1>`;
     if (cur === 'results' && !sub) h += seg([['results', 'ລາຍຄົນ'], ['sum', 'ສະຫຼຸບຝ່າຍ']], tab);
     if (cur === 'forms' && !sub) h += seg([['forms', 'ຟອມ'], ['config', 'ນ້ຳໜັກ ແລະ ອື່ນໆ']], tab);
-    const V = { progress: hrProgress, who: hrWho, staff: arg ? hrStaffEdit : hrStaff, import: hrImport, heads: hrHead, results: hrResults, sum: hrSum, round: hrRound, work: hrWork, map: () => `<div class="card wmap">${wPanel() || '<p class="muted">ຍັງບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່</p>'}</div>`, forms: hrForms, config: hrConfig, roles: arg ? hrRoleEdit : hrRoles }[tab];
+    const V = { progress: hrProgress, who: hrWho, staff: arg ? hrStaffEdit : hrStaff, import: hrImport, heads: hrHead, results: hrResults, sum: hrSum, round: hrRound, work: hrWork, map: () => `<div class="card wmap">${wPanel() || '<p class="muted">ຍັງບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່</p>'}</div>`, peerv: hrPeerv, forms: hrForms, config: hrConfig, roles: arg ? hrRoleEdit : hrRoles }[tab];
     return h + (V ? V(arg) : '');
   }
   const evaluated = () => A.B.staff.filter(s => s.active !== false && G(s.group));
@@ -2457,10 +2477,13 @@ function makeDemoStore() {
         <a class="small" href="#hr/who/${esc(r.emp)}">ເປີດໜ້າຂອງຄົນນີ້</a></details>`).join('') || '<p class="muted">ຍັງບໍ່ມີການມອບໝາຍເພື່ອນຮ່ວມງານປະເມີນ</p>'}</div>`;
   }
   // HR: ກອກຄະແນນເພື່ອນຮ່ວມງານ ທຸກຄົນໃນບ່ອນດຽວ — ຢູ່ເທິງສຸດຂອງ ຜົນ (ສະເພາະຄົນທີ່ມີ KPI ແລະກຸ່ມມີຄະແນນເພື່ອນ)
-  function peerEditCard(R) {
+  function peerRows(R) {
     const st = A.B.round && A.B.round.status;
-    if (!can('progress') || !st || st === 'published') return '';
-    const L = R.filter(r => (kpiOf(r.emp) || {}).status === 'ok' && gOfR(r).split.peer > 0).sort((a, b) => (a.peerHR != null) - (b.peerHR != null) || nm(a.emp).localeCompare(nm(b.emp)));
+    if (!can('progress') || !st || st === 'published') return [];
+    return R.filter(r => (kpiOf(r.emp) || {}).status === 'ok' && gOfR(r).split.peer > 0).sort((a, b) => (a.peerHR != null) - (b.peerHR != null) || nm(a.emp).localeCompare(nm(b.emp)));
+  }
+  function peerEditCard(R) {
+    const L = peerRows(R);
     if (!L.length) return '';
     const todo = L.filter(r => r.peerHR == null && r.peerAvg != null && !r.peerShort);
     return `<div class="card"><div class="card-h">${ic('users')}<h3>ໃສ່ຄະແນນເພື່ອນຮ່ວມງານ (HR ກອກ)</h3></div>
@@ -2472,6 +2495,7 @@ function makeDemoStore() {
         ${r.peerAvg == null ? '' : `<button class="btn sm" data-act="peerFill" data-emp="${esc(r.emp)}" data-v="${r.peerAvg}">ໃຊ້ສະເລ່ຍ ${f1d(r.peerAvg)}%</button>`}
         <button class="btn pri sm" data-act="peerRow" data-emp="${esc(r.emp)}">ບັນທຶກ</button></div></div>`).join('')}</div>`;
   }
+  const hrPeerv = () => (peerEditCard(A.B.results) || '<div class="card"><p class="muted">ບໍ່ມີໃຜທີ່ຕ້ອງໃສ່ຄະແນນເພື່ອນ — ຕ້ອງມີ KPI ແລະຮອບຍັງບໍ່ປະກາດຜົນ</p></div>') + peerCard(A.B.results);
   function hrResults() {
     const R = A.B.results.filter(r => !A.hrDept || r.dept === A.hrDept).slice().sort((a, b) => (b.total == null ? -1 : b.total) - (a.total == null ? -1 : a.total));
     const dist = ['A', 'B', 'C', 'D', 'E'].map(g => [g, R.filter(r => r.grade === g).length]);
@@ -2483,7 +2507,6 @@ function makeDemoStore() {
       <div class="vbars" role="img" aria-label="${dist.map(([g, n]) => g + ' ' + n + ' ຄົນ').join(', ')}">${dist.map(([g, n]) => `<div class="col"><div class="track">${n ? `<div class="fill${g === top ? ' hi' : ''}" style="height:${n / max * 100}%">${n} ຄົນ</div>` : ''}</div>
         <span class="lbl">ລະດັບ ${g}</span></div>`).join('')}</div></div>`;
     h += deptFilter().replace(/<label class="check">.*<\/label>/, '');
-    h += peerEditCard(R) + peerCard(R);
     h += `<button class="btn block" data-act="resCsv">${ic('down')} ດາວໂຫຼດ Excel (CSV)</button><div class="card" style="margin-top:12px">${R.map(resRow).join('') || '<p class="muted">ບໍ່ມີ</p>'}</div>`;
     return h;
   }
