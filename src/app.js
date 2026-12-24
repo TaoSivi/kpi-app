@@ -563,12 +563,15 @@
     const F = A.B.config.forms.find(f => f.kind === 'year');
     return !F ? '' : (r.year || []).map(y => {
       const cats = [...new Set(F.items.map(x => x.g))], T = yTot(r, y), num = x => (Number.isInteger(x) ? x : x.toFixed(2));
+      const n0 = y.v.length, S0 = yearPlus(y.v, null), sumRow = (t, how, v) => `<tr><td><b>${t}</b>${how ? ` <span class="muted small">(${how})</span>` : ''}</td><td class="n"><b>${v}</b></td></tr>`;
       return `<div class="card"><div class="card-h">${ic('file')}<h3>${esc(F.name)}</h3>${chip(yearLv(T.avg), 'teal')}</div>
         <p class="muted small">${can('results') ? `ຜູ້ປະເມີນ: ${esc(nm(y.by))} · ${fdate(y.at)} · ` : y.n > 1 ? `ສະເລ່ຍຈາກຜູ້ປະເມີນ ${y.n} ຄົນ · ` : ''}ບໍ່ນັບເຂົ້າຄະແນນ KPI</p>
         <table class="tbl"><tbody>${cats.map((c, ci) => { const L = F.items.map((it, i) => [it.t, y.v[i], it.g, i]).filter(x => x[2] === c);
           return `<tr><td><b>${ci + 1}. ${esc(c)}</b></td><td class="n"><b>${(L.reduce((a, x) => a + x[1], 0) / L.length).toFixed(2)}</b></td></tr>` + L.map(([t, v, , i], k) => `<tr><td style="padding-left:20px">${k + 1}. ${esc(t)}${cmLine(y.cm, 'v.' + i)}</td><td class="n">${num(v)}</td></tr>`).join(''); }).join('')}
-        ${T.pt == null ? '' : `<tr><td><b>ຂໍ້ທີ ${y.v.length + 1}. ຄະແນນເພື່ອນຮ່ວມງານ</b> <span class="muted small">(${r.peerHR != null ? 'HR ກອກ' : 'ສະເລ່ຍຟອມເພື່ອນຮ່ວມງານ ' + r.n.peer + ' ຄົນ'})</span></td><td class="n"><b>${T.pt.toFixed(2)}</b></td></tr>`}
-        <tr><td><b>ຄະແນນລວມ</b></td><td class="n"><b>${num(T.sum)}/${T.max}</b></td></tr><tr><td><b>ຄະແນນສະເລ່ຍ</b></td><td class="n"><b>${T.avg.toFixed(2)}</b></td></tr></tbody></table>
+        ${sumRow(`ລວມ ${n0} ຂໍ້`, '', `${num(S0.sum)}/${S0.max}`)}
+        ${!r.yearOnly ? '' : sumRow(`ຂໍ້ທີ ${n0 + 1}. ຄະແນນເພື່ອນຮ່ວມງານ`, T.pt == null ? 'ຍັງບໍ່ມີ — ຍັງບໍ່ບວກ' : r.peerHR != null ? 'HR ກອກ' : 'ສະເລ່ຍຟອມເພື່ອນຮ່ວມງານ ' + r.n.peer + ' ຄົນ', T.pt == null ? '—' : T.pt.toFixed(2) + '/5')}
+        ${T.pt == null ? '' : sumRow(`ລວມ ${n0 + 1} ຂໍ້`, `${num(S0.sum)} + ${T.pt.toFixed(2)}`, `${num(T.sum)}/${T.max}`)}
+        ${sumRow('ຄະແນນສະເລ່ຍ', `${num(T.sum)} ÷ ${T.max / 5}`, T.avg.toFixed(2))}</tbody></table>
         ${y.note ? `<p><b>ຄຳເຫັນ:</b> ${esc(y.note)}</p>` : ''}</div>`;
     }).join('');
   }
