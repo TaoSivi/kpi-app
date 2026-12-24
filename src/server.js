@@ -472,6 +472,14 @@ function capPeers(X, r, e, bys) {
   const n = new Set(bys).size;
   if (n > PEER_MAX && n > evaluators(X, r, e, 3).length) throw E(`${e.name}: ມີເພື່ອນຮ່ວມງານປະເມີນຄົບ ${PEER_MAX} ຄົນແລ້ວ — ເພີ່ມອີກບໍ່ໄດ້`);
 }
+// ຟອມປະເມີນລວມ (1) ແລະ ຟອມ KPI ລວມ (5): ຄົນໜຶ່ງມີຜູ້ປະເມີນໄດ້ 1 ຄົນ. ຄົນໃໝ່ແທນຄົນເກົ່າທີ່ຍັງບໍ່ສົ່ງ;
+// ຄົນເກົ່າສົ່ງແລ້ວ (ຄະແນນຍັງຖືກນັບ) = ແທນບໍ່ໄດ້ ຈົນກວ່າ HR ຈະເປີດຄືນ ຫຼື ລຶບອອກ
+const ONE_NAME = { 1: 'ຟອມປະເມີນລວມ', 5: 'ຟອມ KPI ລວມ' };
+function oneRater(X, r, e, num, old, bys) {
+  if (new Set(bys).size > 1) throw E(`${e.name}: ${ONE_NAME[num]} ມີຜູ້ປະເມີນໄດ້ 1 ຄົນ`);
+  const gone = bys.length ? old.find(p => !bys.includes(p.by) && X.subAns(r.id, num, e.code).some(a => a.by === p.by)) : null;
+  if (gone) throw E(`${e.name}: ${(X.by(gone.by) || { name: gone.by }).name} ສົ່ງ${ONE_NAME[num]}ແລ້ວ — ເປີດຄືນຟອມນັ້ນ (ຄວາມຄືບໜ້າ) ຫຼື ລຶບຜູ້ປະເມີນຄົນນີ້ອອກກ່ອນ ຈຶ່ງປ່ຽນຜູ້ປະເມີນໄດ້`);
+}
 const pickOf = (X, r, u) => X.db.peers.filter(p => p.round === r.id && p.self && p.by === u.code);
 // ແຖວທີ່ HR ສ້າງໃໝ່ (evalAdd/evalImport) ຮັກສາເຄື່ອງໝາຍ self ຂອງແຖວເກົ່າທີ່ຄືກັນ ບໍ່ໃຫ້ການເລືອກຂອງພະນັກງານຫາຍ
 function keepSelf(X, rows) {
@@ -538,11 +546,8 @@ function evalAdd(X, u, req) {
           const mine = raters.filter(c => c !== e.code);                                   // ຕົນເອງບໍ່ປະເມີນຕົນເອງ — ຂ້າມ
           if (remove) list = list.filter(p => !(p.fid === fidE && mine.includes(p.by)));
           else {
-            if (num === 1) {
-              if (mine.length > 1) throw E('ປະເມີນລວມ ມີຜູ້ປະເມີນໄດ້ 1 ຄົນ');
-              // ແທນຜູ້ປະເມີນລວມເກົ່າ — ບໍ່ໄດ້ຖ້າຄົນເກົ່າສົ່ງແລ້ວ (ຄະແນນເກົ່າຍັງຖືກນັບ) ຈົນກວ່າຈະເປີດຄືນຟອມນັ້ນ
-              const gone = mine.length ? list.find(p => !mine.includes(p.by) && X.subAns(r.id, 1, e.code).some(a => a.by === p.by)) : null;
-              if (gone) throw E(`${e.name}: ${(X.by(gone.by) || { name: gone.by }).name} ສົ່ງຟອມປະເມີນລວມແລ້ວ — ເປີດຄືນຟອມນັ້ນກ່ອນ (ຄວາມຄືບໜ້າ) ຈຶ່ງປ່ຽນຜູ້ປະເມີນໄດ້`);
+            if (ONE_NAME[num]) {
+              oneRater(X, r, e, num, list, mine);
               if (mine.length) list = mine.map(by => ({ by, fid: fidE }));
             }
             else for (const by of mine) if (!list.some(p => p.by === by && p.fid === fidE)) list.push({ by, fid: fidE });
@@ -606,9 +611,8 @@ function evalImport(X, u, req) {
   for (const g of groups.values()) {
     const list = req.replace ? [] : pairsOf(X, r, g.e, g.num);
     for (const p of g.add) if (!list.some(q => q.by === p.by && q.fid === p.fid)) list.push(p);
-    if (g.num === 1 && new Set(list.map(p => p.by)).size > 1 && (req.replace || g.add.length)) {
-      const only = new Set(g.add.map(p => p.by));
-      if (only.size > 1) throw E(`${g.e.name}: ປະເມີນລວມ ມີຜູ້ປະເມີນໄດ້ 1 ຄົນ`);
+    if (ONE_NAME[g.num]) {
+      oneRater(X, r, g.e, g.num, pairsOf(X, r, g.e, g.num), g.add.map(p => p.by));
       list.splice(0, list.length, ...g.add.slice(0, 1));                                        // 1 ຄົນ: ອັນໃໝ່ແທນອັນເກົ່າ
     }
     if (list.length > 40) throw E(`${g.e.name}: ເກີນ 40 ລາຍການ`);

@@ -66,4 +66,14 @@ assert.equal(ok(as('HS1', 'boot')).answersMine.find(a => a.form === 5).ans.v.len
 ok(sub('HS1', v4));
 ok(as('H01', 'evalAdd', { emps: ['S01'], fids: [F], raters: ['HS1'], remove: true }));
 assert.equal(ok(as('H01', 'boot')).results.find(x => x.emp === 'S01').year.length, 0);
+// ຄົນໜຶ່ງມີຜູ້ປະເມີນໄດ້ 1 ຄົນ: ເລືອກ 2 ບໍ່ໄດ້; ຄົນໃໝ່ແທນຄົນທີ່ຍັງບໍ່ສົ່ງ; ສົ່ງແລ້ວ ແທນບໍ່ໄດ້ (ມອບໝາຍ ແລະ ນຳເຂົ້າ)
+const add = (raters, q) => as('H01', 'evalAdd', { emps: ['S01'], fids: [F], raters, ...q }), imp = (bys, replace) => as('H01', 'evalImport', { rows: bys.map(by => ({ emp: 'S01', by, fid: F })), replace });
+const by5 = () => ok(as('H01', 'boot')).hr.evals.filter(p => p.emp === 'S01' && p.form === 5).map(p => p.by);
+assert.match(add(['HS1', 'S02']).err, /1 ຄົນ/); assert.match(imp(['HS1', 'S02']).err, /1 ຄົນ/); assert.deepEqual(by5(), []);
+ok(add(['S02'])); ok(add(['V01'])); assert.deepEqual(by5(), ['V01']);
+ok(imp(['S02'])); assert.deepEqual(by5(), ['S02']);
+ok(add(['HS1', 'S01'])); assert.deepEqual(by5(), ['HS1']);                                    // ຕົນເອງຖືກຂ້າມ; ຄຳຕອບເກົ່າຂອງ HS1 (ສົ່ງແລ້ວ) ນັບຄືນ
+for (const r of [add(['S02']), imp(['S02']), imp(['S02'], true)]) assert.match(r.err, /ສົ່ງ/);
+store.raw().peers.push({ round: 'R2026', emp: 'S01', by: 'S02', form: 5, fid: F });            // ຂໍ້ມູນເກົ່າມີ 2 ຄົນ: ລຶບອອກ 1 ໄດ້
+ok(add(['HS1'], { remove: true })); assert.deepEqual(by5(), ['S02']);
 console.log('year form: all passed');

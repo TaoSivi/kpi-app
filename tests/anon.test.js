@@ -6,7 +6,8 @@ for (const c of ['H01', 'S01', 'S02', 'V01', 'HS1']) tok[c] = handle({ a: 'login
 const as = (c, a, q) => { const r = handle({ a, t: tok[c], ...q }, st); assert.ok(r.ok, r.err); return r.boot; };
 const F = YEAR_FORM.id, P = 'peer-spec', n = as('H01', 'boot').config.forms.find(f => f.id === P).items.length;
 as('H01', 'evalAdd', { emps: ['S01'], fids: [P], raters: ['S02', 'V01'] });
-as('H01', 'evalAdd', { emps: ['S01'], fids: [F], raters: ['HS1', 'S02'] });
+as('H01', 'evalAdd', { emps: ['S01'], fids: [F], raters: ['HS1'] });
+st.raw().peers.push({ round: 'R2026', emp: 'S01', by: 'S02', form: 5, fid: F });   // ຂໍ້ມູນເກົ່າ ກ່ອນຈຳກັດ 1 ຄົນ
 as('H01', 'roundStatus', { id: 'R2026', status: 'eval' });
 as('S02', 'answerSubmit', { form: 3, emp: 'S01', fid: P, ans: { v: Array(n).fill(60), note: 'ZQNOTE', cm: { 'v.0': 'ZQCM' } } });
 as('V01', 'answerSubmit', { form: 3, emp: 'S01', fid: P, ans: { v: [100].concat(Array(n - 1).fill(90)) } });

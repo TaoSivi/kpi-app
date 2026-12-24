@@ -812,6 +812,8 @@
     let h = `<div class="card-h">${ic('users')}<h3>ຜູ້ປະເມີນ</h3>${chip(byR.length + ' ຄົນ', 'teal')}</div>
       <input class="in" id="wp-q" placeholder="ຄົ້ນຫາ ຜູ້ປະເມີນ / ຜູ້ຖືກປະເມີນ" value="${esc(A.wpq || '')}" style="margin:0 0 8px">`;
     if (noOv.length) h += `<details class="alert small"><summary>ຍັງບໍ່ມີຜູ້ປະເມີນລວມ: <b>${noOv.length}</b> ຄົນ</summary>${noOv.map(nm).map(esc).join(', ')}</details>`;
+    const dup = groupBy(H.evals.filter(p => p.form === 5), p => p.emp).filter(([, L]) => L.length > 1);
+    if (dup.length) h += `<div class="alert bad small"><b>ຟອມ KPI ລວມ ມີຜູ້ປະເມີນໄດ້ 1 ຄົນ — ໃຫ້ລຶບຄົນເກີນອອກ (${dup.length}):</b>${dup.map(([emp, L]) => `<div style="margin-top:6px">${esc(nm(emp))}: ${L.map(p => `<span class="fchip">${sent.has(emp + '|' + p.by + '|5') ? '✅ ' : ''}${esc(nm(p.by))}<button class="xbtn" data-act="evalDel" ${d(emp, p.by)} data-form="5" data-fid="${esc(p.fid)}" aria-label="ລຶບ ${esc(nm(p.by))}">×</button></span>`).join(' ')}</div>`).join('')}</div>`;
     h += '<div class="wp-list">' + (byR.map(([by, L]) => {
       const r = S(by) || { name: by }, E = groupBy(L, p => p.emp);
       return `<details class="wp-r" data-by="${esc(by)}" ${q || O.has(by) ? 'open' : ''}><summary><b>${esc(r.name)}</b> <span class="muted small">${esc(r.pos || '')}</span> ${chip(E.length + ' ຄົນ · ' + L.length + ' ຟອມ', 'grey')}</summary>
@@ -1013,9 +1015,11 @@
     // ໄຟລ໌ KPI ຫຼັກ ມີຜູ້ປະເມີນ 1 ຄົນ → ນັບວ່າມີແລ້ວ ບໍ່ວ່າໃຜ; ຟອມອື່ນ → ນັບສະເພາະຜູ້ປະເມີນທີ່ເລືອກ (ຖ້າເລືອກແລ້ວ)
     const EV = (A.B.hr || {}).evals || [];
     // ປະເມີນລວມ: ຜູ້ປະເມີນເກົ່າທີ່ຍັງບໍ່ສົ່ງ ແທນໄດ້ເລີຍ (ຕິກຜູ້ປະເມີນໃໝ່); ສົ່ງແລ້ວ = ລັອກ ຈົນກວ່າຈະເປີດຄືນຟອມ
-    const sent1 = (emp, by) => ((A.B.hr || {}).answers || []).some(a => a.emp === emp && a.by === by && a.form === 1 && a.status === 'sub');
-    const has = (emp, id) => EV.filter(p => p.emp === emp && p.fid === id && (!W.raters.length || W.raters.includes(p.by) || (id.startsWith('overall:') && sent1(emp, p.by))));
-    const old1 = (emps, id) => W.remove || !id.startsWith('overall:') ? [] : EV.filter(p => emps.includes(p.emp) && p.fid === id && !has(p.emp, id).length);
+    const one = id => id.startsWith('overall:') || (C.forms.find(f => f.id === id) || {}).kind === 'year';   // ຟອມທີ່ມີຜູ້ປະເມີນໄດ້ 1 ຄົນ
+    const sent1 = (emp, by, id) => ((A.B.hr || {}).answers || []).some(a => a.emp === emp && a.by === by && a.form === (id.startsWith('overall:') ? 1 : 5) && a.status === 'sub');
+    const has = (emp, id) => EV.filter(p => p.emp === emp && p.fid === id && (!W.raters.length || W.raters.includes(p.by) || (one(id) && sent1(emp, p.by, id))));
+    const old1 = (emps, id) => W.remove || !one(id) ? [] : EV.filter(p => emps.includes(p.emp) && p.fid === id && !has(p.emp, id).length);
+    const who = (emps, id) => one(id) && emps.length === 1 ? ' · ' + has(emps[0], id).map(p => nm(p.by)).join(', ') : '';
     const doneN = id => W.remove ? 0 : W.emps.filter(c => has(c, id).length).length;
     const done = id => W.emps.length > 0 && doneN(id) === W.emps.length;
     W.fids = W.fids.filter(i => !done(i));
@@ -1028,13 +1032,14 @@
     const moves = ppl.filter(e => moveTo(e) !== e.group);
     const bad = ppl.filter(e => !hasK(e) && kfOf(e.code).length > 1 && !kfOf(e.code).includes(e.group));
     const noSub = [...new Set(ppl.filter(e => fidsOf(e.code).some(i => (C.forms.find(x => x.id === i) || {}).kind === 'team')).map(moveTo))].filter(g => !((G(g) || {}).split || {}).sub);
+    const many = W.remove ? [] : ppl.filter(e => W.raters.filter(c => c !== e.code).length > 1 && fidsOf(e.code).some(one));
     const names = L => L.slice(0, 5).map(e => esc(e.name)).join(', ') + (L.length > 5 ? ` ແລະ ອີກ ${L.length - 5} ຄົນ` : '');
     const frow = id => {
       const f = id.startsWith('overall:') ? { name: (C.groups[id.slice(8)] || {}).folder || id, kind: 'overall', items: [] } : C.forms.find(x => x.id === id);   // ຫົວຂໍ້ຫຼັກ = ຊື່ໂຟເດີ
       if (!f) return '';
       const d = done(id), n = doneN(id);
       return `<label class="check frm"><input type="checkbox" class="e-fid" value="${esc(id)}" ${W.fids.includes(id) || d ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="grow">${esc(f.name)}</span>
-        ${d ? chip('ມອບໝາຍແລ້ວ', 'ok') : n ? chip(`ມອບໝາຍແລ້ວ ${n}/${W.emps.length} ຄົນ`, 'grey') : ''}${!d && old1(W.emps, id).length ? chip('ຈະແທນ ' + [...new Set(old1(W.emps, id).map(p => nm(p.by)))].join(', '), 'warn') : ''}${f.kind === 'overall' ? chip('KPI ລວມ', 'ok') : chip(KS[f.kind], 'teal') + chip(f.items.length + ' ຂໍ້', 'grey')}</label>`;
+        ${d ? chip('ມອບໝາຍແລ້ວ' + who(W.emps, id), 'ok') : n ? chip(`ມອບໝາຍແລ້ວ ${n}/${W.emps.length} ຄົນ`, 'grey') : ''}${!d && old1(W.emps, id).length ? chip('ຈະແທນ ' + [...new Set(old1(W.emps, id).map(p => nm(p.by)))].join(', '), 'warn') : ''}${f.kind === 'overall' ? chip('KPI ລວມ', 'ok') : chip(KS[f.kind], 'teal') + chip(f.items.length + ' ຂໍ້', 'grey')}</label>`;
     };
     // ໄຟລ໌ KPI ຂອງແຕ່ລະຄົນ (KPI_<ຊື່>_2026) ຕາມໂຟເດີ: ຕິກ = ເລືອກຄົນນັ້ນ + ໄຟລ໌ KPI ຂອງກຸ່ມ. ຊື່ມາຈາກຂໍ້ມູນພະນັກງານ, ບໍ່ຢູ່ໃນໂຄດ
     // ຊື່ KPI_<ຊື່>_2026 ເປັນແຕ່ຊື່: ບອກສະຖານະແທ້ວ່າອັບໂຫລດ KPI ແລ້ວບໍ (ບໍ່ມີ = ຜູ້ປະເມີນຍັງກອກບໍ່ໄດ້)
@@ -1052,7 +1057,7 @@
       if (!f) return '';
       const d = !W.remove && has(c, id).length > 0, o = d ? [] : old1([c], id);
       return `<label class="check frm"><input type="checkbox" class="e-pf" data-emp="${esc(c)}" value="${esc(id)}" ${d || (pf[c] || []).includes(id) ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="grow">${esc(f.name)}</span>
-        ${d ? chip('ມອບໝາຍແລ້ວ', 'ok') : o.length ? chip('ຈະແທນ ' + o.map(p => nm(p.by)).join(', '), 'warn') : ''}${ov ? (id === 'overall:' + e.group ? kst(c) : chip('KPI ລວມ', 'ok')) : chip(KS[f.kind], 'teal') + chip(f.items.length + ' ຂໍ້', 'grey')}</label>`;
+        ${d ? chip('ມອບໝາຍແລ້ວ' + who([c], id), 'ok') : o.length ? chip('ຈະແທນ ' + o.map(p => nm(p.by)).join(', '), 'warn') : ''}${ov ? (id === 'overall:' + e.group ? kst(c) : chip('KPI ລວມ', 'ok')) : chip(KS[f.kind], 'teal') + chip(f.items.length + ' ຂໍ້', 'grey')}</label>`;
     };
     const perList = () => ppl.map(e => {
       const own = (folders.find(f => f.ids.includes('overall:' + e.group)) || { ids: [] }).ids.concat(C.forms.filter(f => f.kind === 'year').map(f => f.id)), rest = folders.flatMap(f => f.ids).filter(i => !own.includes(i));
@@ -1070,8 +1075,9 @@
       ${moves.length ? `<div class="alert info">ຈະຖືກຍ້າຍກຸ່ມ ຕາມໄຟລ໌ KPI ທີ່ຕິກ (ນ້ຳໜັກຄະແນນ ແລະ ຂໍ້ III–IV ຕາມໄຟລ໌ນັ້ນ): ${moves.slice(0, 5).map(e => `${esc(e.name)} → <b>ກຸ່ມ ${esc(C.groups[moveTo(e)].name)}</b>`).join(', ')}${moves.length > 5 ? ` ແລະ ອີກ ${moves.length - 5} ຄົນ` : ''}</div>` : ''}
       ${noSub.length ? `<div class="alert info">ໝາຍເຫດ: ກຸ່ມ ${noSub.map(g => esc(G(g).name)).join(', ')} ບໍ່ນັບຄະແນນຈາກລູກນ້ອງ (ຕາມຄູ່ມື) — ຟອມທີມ ກອກໄດ້ ແຕ່ບໍ່ເຂົ້າຄະແນນລວມ.</div>` : ''}
       ${bad.length ? `<div class="alert bad"><b>ຍັງບັນທຶກບໍ່ໄດ້:</b> ຕິກໄຟລ໌ KPI ຫຼາຍອັນ = ແຕ່ລະຄົນໃຊ້ໄຟລ໌ຂອງກຸ່ມຕົນເອງ, ແຕ່ ${names(bad)} ບໍ່ມີໄຟລ໌ຂອງກຸ່ມຕົນເອງໃນທີ່ຕິກ. ຕິກໄຟລ໌ KPI ອັນດຽວ ຫຼື ມອບໝາຍຄົນເຫຼົ່ານີ້ແຍກ.</div>` : ''}
+      ${many.length ? `<div class="alert bad"><b>ຍັງບັນທຶກບໍ່ໄດ້:</b> ໄຟລ໌ KPI ແລະ ຟອມ KPI ລວມ ມີຜູ້ປະເມີນໄດ້ <b>1 ຄົນ</b> ຕໍ່ຜູ້ຖືກປະເມີນ — ເລືອກຜູ້ປະເມີນ (ຂັ້ນ 1) ໃຫ້ເຫຼືອ 1 ຄົນ.</div>` : ''}
       <div class="fbar no-print"><div class="fb-prog"><div class="t">${W.per ? `${W.raters.length} ຜູ້ປະເມີນ × ຟອມແຍກຕາມຄົນ` : `${W.raters.length} ຜູ້ປະເມີນ × ${W.emps.length} ຄົນ × ${W.fids.length} ຟອມ`} = <b>${n}</b> ລາຍການ</div></div>
-      <button class="btn pri ${n && !bad.length ? 'ready' : ''}" data-act="easySave" ${n && !bad.length ? '' : 'disabled'}>${ic('check')} ${W.remove ? 'ເອົາອອກ' : 'ບັນທຶກ'}</button></div>`;
+      <button class="btn pri ${n && !bad.length && !many.length ? 'ready' : ''}" data-act="easySave" ${n && !bad.length && !many.length ? '' : 'disabled'}>${ic('check')} ${W.remove ? 'ເອົາອອກ' : 'ບັນທຶກ'}</button></div>`;
     return h;
   }
 
@@ -1571,8 +1577,8 @@
     async easySave() {
       const W = A.work;
       const fidsOf = c => (W.per ? (W.pf || {})[c] || [] : W.fids);
-      const repl = W.remove ? [] : (A.B.hr.evals || []).filter(p => p.form === 1 && W.emps.includes(p.emp) && fidsOf(p.emp).some(i => i.startsWith('overall')) && !W.raters.includes(p.by));
-      if (repl.length && !confirm('ປ່ຽນຜູ້ປະເມີນລວມ (ຟອມທີ 1):\n' + repl.map(p => `${nm(p.emp)}: ${nm(p.by)} → ${W.raters.map(nm).join(', ')}`).join('\n'))) return;
+      const repl = W.remove ? [] : (A.B.hr.evals || []).filter(p => (p.form === 1 || p.form === 5) && W.emps.includes(p.emp) && fidsOf(p.emp).some(i => (p.form === 1 ? i.startsWith('overall') : i === p.fid)) && !W.raters.includes(p.by));
+      if (repl.length && !confirm('ປ່ຽນຜູ້ປະເມີນ:\n' + repl.map(p => `${nm(p.emp)} (${fidName(p.fid)}): ${nm(p.by)} → ${W.raters.map(nm).join(', ')}`).join('\n'))) return;
       const r = await call('evalAdd', W.per ? { raters: W.raters, remove: W.remove, plan: W.emps.map(emp => ({ emp, fids: fidsOf(emp) })).filter(x => x.fids.length) }
         : { emps: W.emps, fids: W.fids, raters: W.raters, remove: W.remove }, { noRender: true });
       if (r.ok) { toast(W.remove ? 'ເອົາອອກແລ້ວ' : 'ບັນທຶກແລ້ວ', 'ok'); A.work = null; go(W.back || '#hr/work'); } else render();
