@@ -316,6 +316,14 @@ function result(X, r, e) {
   return Object.assign({ emp: e.code, name: e.name, dept: e.dept, group: e.group, round: r.id, items: k ? k.items : [], f1, few: {} }, sc);
 }
 
+// ຜົນສຳລັບຜູ້ທີ່ບໍ່ມີສິດ "ຜົນ": ຄະແນນທຸກຟອມ ແຕ່ບໍ່ສົ່ງຊື່ຜູ້ປະເມີນ ແລະ ເວລາສົ່ງ; ລຽງຕາມຄະແນນ ບໍ່ໃຫ້ລຳດັບບອກວ່າແມ່ນໃຜ
+function anonResult(X, r, e) {
+  const x = result(X, r, e);
+  x.year = x.year.map(({ by, at, ...y }) => y).sort((a, b) => b.sc - a.sc);
+  x.forms = [1, 2, 3, 4].flatMap(n => X.subAns(r.id, n, e.code).filter(a => liveAns(X, a)).map(a => ({ form: n, fid: n > 1 ? a.ans.f : '', sc: ansPct(X, a) })).sort((a, b) => b.sc - a.sc));
+  return x;
+}
+
 // ---------- round / staff / peers / config (HR) ----------
 function roundCreate(X, u, req) {
   X.need(X.can(u, 'round'));
@@ -691,7 +699,7 @@ function boot(X, u, req) {
   if (r && P.has('results')) results = evals.map(e => result(X, r, e));
   // ຄະແນນຂອງຕົນເອງ ເຫັນໄດ້ທັນທີ (ຊົ່ວຄາວ); ຂອງລູກນ້ອງ ເຫັນເມື່ອ HR ປະກາດຜົນແລ້ວ
   else if (r)
-    results = evals.filter(e => e.code === u.code || (r.status === 'published' && (e.sup === u.code || X.owner(e) === u.code))).map(e => result(X, r, e));   // owner 2026-12-15: show peer/sub average from the 1st answer (no 1-rater hiding)
+    results = evals.filter(e => e.code === u.code || (r.status === 'published' && (e.sup === u.code || X.owner(e) === u.code))).map(e => anonResult(X, r, e));   // owner 2026-12-15: show peer/sub average from the 1st answer (no 1-rater hiding)
   const out = {
     me: Object.assign(pub(u, true), { perms: [...P], own: X.owner(u) }), staff: (full ? X.db.staff : X.active()).map(s => Object.assign(pub(s, full), { own: X.owner(s) })), config: X.cfg,
     roles: X.db.roles,

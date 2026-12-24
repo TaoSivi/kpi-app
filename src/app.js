@@ -546,7 +546,7 @@
     return !F ? '' : (r.year || []).map(y => {
       const cats = [...new Set(F.items.map(x => x.g))], sum = y.v.reduce((a, b) => a + b, 0);
       return `<div class="card"><div class="card-h">${ic('file')}<h3>${esc(F.name)}</h3>${chip(yearLv(y.sc), 'teal')}</div>
-        <p class="muted small">ຜູ້ປະເມີນ: ${esc(nm(y.by))} · ${fdate(y.at)} · ບໍ່ນັບເຂົ້າຄະແນນ KPI</p>
+        <p class="muted small">${can('results') ? `ຜູ້ປະເມີນ: ${esc(nm(y.by))} · ${fdate(y.at)} · ` : ''}ບໍ່ນັບເຂົ້າຄະແນນ KPI</p>
         <table class="tbl"><tbody>${cats.map((c, ci) => { const L = F.items.map((it, i) => [it.t, y.v[i], it.g, i]).filter(x => x[2] === c);
           return `<tr><td><b>${ci + 1}. ${esc(c)}</b></td><td class="n"><b>${(L.reduce((a, x) => a + x[1], 0) / L.length).toFixed(2)}</b></td></tr>` + L.map(([t, v, , i], k) => `<tr><td style="padding-left:20px">${k + 1}. ${esc(t)}${cmLine(y.cm, 'v.' + i)}</td><td class="n">${v}</td></tr>`).join(''); }).join('')}
         <tr><td><b>ຄະແນນລວມ</b></td><td class="n"><b>${sum}/${y.v.length * 5}</b></td></tr><tr><td><b>ຄະແນນສະເລ່ຍ</b></td><td class="n"><b>${y.sc.toFixed(2)}</b></td></tr></tbody></table>
@@ -560,6 +560,15 @@
     return `<div class="card"><div class="card-h">${ic('users')}<h3>ຄະແນນເພື່ອນຮ່ວມງານ</h3><b>${v == null ? '—' : f1d(v) + '%'}</b></div>
       <p class="muted small">${r.peerHR != null ? 'HR ກອກ' : v != null ? 'ອັດຕະໂນມັດ — ສະເລ່ຍຈາກເພື່ອນ ' + r.n.peer + ' ຄົນ' : 'HR ຍັງບໍ່ໄດ້ໃສ່'} · ບໍ່ນັບເຂົ້າຄະແນນສະເລ່ຍ 1–5</p>
       ${edit && peerRows([r]).length ? `<div class="row no-print" style="gap:6px;flex-wrap:wrap"><input id="peerv" class="in" type="number" min="0" max="100" step="0.1" inputmode="decimal" aria-label="ຄະແນນເພື່ອນຮ່ວມງານ %" value="${v == null ? '' : v}" placeholder="% (0–100)" style="max-width:120px"><button class="btn pri sm" data-act="peerSave" data-emp="${esc(r.emp)}">ບັນທຶກ</button></div>` : ''}</div>`;
+  }
+  // ຜູ້ໃຊ້ທົ່ວໄປ: ຄະແນນທຸກຟອມ ບໍ່ມີຊື່ຜູ້ປະເມີນ (server ບໍ່ສົ່ງຊື່ມາ). ຟອມ KPI ລວມ ມີບັດຂອງມັນເອງແລ້ວ
+  function anonScores(r) {
+    const L = r.forms || [], name = x => (x.form > 1 && (A.B.config.forms.find(f => f.id === x.fid) || {}).name) || FORM_NAME[x.form];
+    if (!L.length) return '';
+    return `<div class="card"><div class="card-h">${ic('list')}<h3>ຄະແນນແຕ່ລະຟອມ</h3></div><p class="muted small">ບໍ່ສະແດງຊື່ຜູ້ປະເມີນ</p>${L.map((x, i) => {
+      const same = L.filter(y => name(y) === name(x)).length, k = L.slice(0, i + 1).filter(y => name(y) === name(x)).length;
+      return `<div class="row" style="border-top:1px solid var(--line);padding:6px 0"><span class="grow">${esc(name(x))}${same > 1 ? ` <span class="muted small">(ໃບທີ ${k})</span>` : ''}${x.form === 1 ? '<div class="muted small">ຍັງບໍ່ລວມຄະແນນເພື່ອນ</div>' : ''}</span>${chip(scT(x.form, x.sc), 'ok')}</div>`;
+    }).join('')}</div>`;
   }
   // HR: ຄະແນນແຕ່ລະຟອມ ແຍກຜູ້ປະເມີນ (ສະເພາະຄົນທີ່ມີສິດເບິ່ງຜົນ)
   function formScores(emp) {
@@ -579,11 +588,11 @@
     return `<a class="back" href="${back}">${ic('back')} ${can('results') ? 'ກັບໄປ ຜົນຂອງທຸກຄົນ' : 'ກັບໄປ ຜົນປະເມີນ'}</a><h1>${esc(r.name)}</h1><p class="muted">${esc(r.dept)} · ກຸ່ມ ${esc(G(r.group).name)} · ${esc(A.B.round.name)}</p>
       <div class="card">${radar(r)}
       ${r.grade || r.yearOnly ? '' : '<p class="muted">ຍັງບໍ່ຄົບ: ຍັງບໍ່ມີໄຟລ໌ KPI ຫຼື ຜູ້ປະເມີນຍັງບໍ່ໄດ້ສົ່ງຟອມປະເມີນລວມ</p>'}</div>
-      ${r.yearOnly ? '' : `<div class="card">${resBody(r, true)}</div>`}${yearCard(r)}${yearPeer(r, true)}${formScores(emp)}<a class="btn block no-print" href="#print/${esc(emp)}">${ic('print')} ພິມຟອມ (A4)</a>`;
+      ${r.yearOnly ? '' : `<div class="card">${resBody(r, true)}</div>`}${yearCard(r)}${yearPeer(r, true)}${can('results') ? formScores(emp) + `<a class="btn block no-print" href="#print/${esc(emp)}">${ic('print')} ພິມຟອມ (A4)</a>` : anonScores(r)}`;
   }
   function vPrint(emp) {
     const r = A.B.results.find(x => x.emp === emp), e = S(emp);
-    if (!r || !e) return notFound();
+    if (!r || !e || !can('results')) return notFound();   // ພິມໄດ້ສະເພາະຜູ້ມີສິດ "ຜົນ" (HR)
     return `<div class="no-print row" style="margin-bottom:12px"><a class="back grow" href="#res/${esc(emp)}">← ກັບຄືນ</a><button class="btn pri" data-act="print">${ic('print')} ພິມ</button></div>
       <div class="card"><img class="lh top" src="${LETTERHEAD.top}" alt="LaoTai Group"><div style="text-align:center"><h2 style="margin-top:10px">${r.yearOnly ? 'ແບບຟອມປະເມີນພະນັກງານປະຈຳປີ' : 'ແບບຟອມປະເມີນຜົນການປະຕິບັດວຽກ (KPI)'}</h2>
       <p>${esc(A.B.round.name)}</p></div>
@@ -1431,6 +1440,7 @@
     else {
       chrome();
       const [r, ...p] = (location.hash.slice(1) || 'home').split('/').map(decodeURIComponent);
+      document.body.classList.toggle('no-print', !can('results') && r !== 'hr');   // Ctrl+P ຂອງຜູ້ໃຊ້ທົ່ວໄປ ໄດ້ໃບເປົ່າ
       const R = { home: vHome, pick: vPick, p: vPerson, kpi: vKpi, form: vForm, res: p.length ? vRes : vResList, print: vPrint, hr: vHr };
       if (r !== 'hr' || p[1] !== 'kpi') A.kup = null;
       if (r !== 'hr' || p[0] !== 'forms') A.fdraft = null;
