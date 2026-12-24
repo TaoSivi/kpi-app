@@ -568,3 +568,16 @@ textarea.qcm { min-height: 48px; max-height: 180px; margin: 0; padding: 10px 14p
   #fm .qrow { grid-template-columns: minmax(0, 1fr) 400px minmax(0, 300px); }
   .qcm { grid-column: 3; }
 }
+/* HR ໃສ່ຄະແນນເພື່ອນ: ຈໍກວ້າງ = 1 ຄົນ 1 ແຖວ */
+.pv-f { margin: 12px 0 6px; } .pv-f .chips-row { margin: 10px 0 4px; }
+.pv-row { display: grid; gap: 6px 16px; padding: 12px 0; border-top: 1px solid var(--line); align-items: center; }
+.pv-n { min-width: 0; } .pv-n b, .pv-n .small { margin-right: 8px; }
+.pv-s { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.pv-i { display: flex; align-items: center; gap: 8px; }
+.pv-i .in { width: 104px; min-height: 46px; text-align: right; } .pv-i .btn { min-height: 44px; }
+@media (max-width: 759px) { .pv-i .in { flex: 1; } }
+@media (min-width: 760px) {
+  .pv-row { grid-template-columns: minmax(0, 1fr) 210px auto; }
+  .pv-f { display: flex; align-items: center; gap: 12px; } .pv-f .in { flex: 1; min-width: 0; } .pv-f .chips-row { margin: 0; flex-wrap: nowrap; } .pv-f .chip-btn { white-space: nowrap; }
+  .pv-row:hover { background: #f6faf8; }
+}
