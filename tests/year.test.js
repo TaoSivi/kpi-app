@@ -28,6 +28,8 @@ const before = ok(as('H01', 'boot')).results.find(r => r.emp === 'S01');
 ok(sub('HS1', v4.map((x, i) => (i < 11 ? 5 : x))));                                           // 11×5 + 10×4 = 95 → 4.52
 b = ok(as('H01', 'boot'));
 const r = b.results.find(x => x.emp === 'S01');
+assert.equal(r.yearOnly, true);                                                                // ບໍ່ມີຟອມລວມ → ເຊື່ອງຕາຕະລາງ KPI
+assert.equal(b.results.find(x => x.emp === 'S02').yearOnly, false);
 assert.equal(r.year.length, 1); assert.equal(r.year[0].sc, 4.52); assert.equal(yearLv(r.year[0].sc), '5 - ດີເລີດ');
 assert.deepEqual([r.total, r.II, r.parts], [before.total, before.II, before.parts]);           // KPI ບໍ່ປ່ຽນ
 assert.deepEqual(b.hr.progress.find(p => p.emp === 'S01').f5, { done: 1, of: 1 });

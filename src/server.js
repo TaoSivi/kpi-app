@@ -307,6 +307,7 @@ function result(X, r, e) {
   Object.assign(sc, { peerAvg: pv.length ? SC.round1(pv.reduce((s, x) => s + x, 0) / pv.length) : null, peerMin: peerMin(X), peerShort: short });
   sc.n = { peer: peerN, sub: new Set(a4.map(a => a.by)).size };       // ນັບເປັນຈຳນວນຄົນ (ບໍ່ແມ່ນຈຳນວນຟອມ) ເພື່ອປົກປິດຊື່
   sc.year = X.subAns(r.id, 5, e.code).filter(a => liveAns(X, a)).map(a => ({ by: a.by, at: a.at, v: a.ans.v, note: a.ans.note, cm: a.ans.cm, sc: ansPct(X, a) }));   // ຟອມປະຈຳປີ: ສະແດງແຍກ, ບໍ່ນັບໃນ total
+  sc.yearOnly = !f1 && pairsOf(X, r, e, 5).length > 0;   // ປະເມີນດ້ວຍຟອມປະຈຳປີ ແລະ ຍັງບໍ່ມີຟອມລວມ → ໜ້າຜົນບໍ່ສະແດງຕາຕະລາງ KPI I–IV
   return Object.assign({ emp: e.code, name: e.name, dept: e.dept, group: e.group, round: r.id, items: k ? k.items : [], f1, few: {} }, sc);
 }
 

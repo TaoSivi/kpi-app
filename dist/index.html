@@ -1320,6 +1320,7 @@ function result(X, r, e) {
   Object.assign(sc, { peerAvg: pv.length ? SC.round1(pv.reduce((s, x) => s + x, 0) / pv.length) : null, peerMin: peerMin(X), peerShort: short });
   sc.n = { peer: peerN, sub: new Set(a4.map(a => a.by)).size };       // ນັບເປັນຈຳນວນຄົນ (ບໍ່ແມ່ນຈຳນວນຟອມ) ເພື່ອປົກປິດຊື່
   sc.year = X.subAns(r.id, 5, e.code).filter(a => liveAns(X, a)).map(a => ({ by: a.by, at: a.at, v: a.ans.v, note: a.ans.note, cm: a.ans.cm, sc: ansPct(X, a) }));   // ຟອມປະຈຳປີ: ສະແດງແຍກ, ບໍ່ນັບໃນ total
+  sc.yearOnly = !f1 && pairsOf(X, r, e, 5).length > 0;   // ປະເມີນດ້ວຍຟອມປະຈຳປີ ແລະ ຍັງບໍ່ມີຟອມລວມ → ໜ້າຜົນບໍ່ສະແດງຕາຕະລາງ KPI I–IV
   return Object.assign({ emp: e.code, name: e.name, dept: e.dept, group: e.group, round: r.id, items: k ? k.items : [], f1, few: {} }, sc);
 }
 
@@ -2239,10 +2240,16 @@ function makeDemoStore() {
     if (subs.length) h += `<h2 style="margin-top:16px">ລູກນ້ອງໂດຍກົງ</h2><div class="card">${subs.map(resRow).join('')}</div>`;
     return h;
   }
-  const gradeBox = r => `<div class="grade ${r.grade || 'none'}">${r.grade || 'ບໍ່ຄົບ'}</div>`;
+  const yAvg = r => (r.year.length ? r.year.reduce((a, y) => a + y.sc, 0) / r.year.length : null);   // ຄະແນນສະເລ່ຍຟອມປະຈຳປີ (ທຸກຜູ້ປະເມີນ)
+  const gradeBox = r => r.yearOnly ? `<div class="grade none">${yAvg(r) == null ? '—' : yearLv(yAvg(r))[0]}</div>` : `<div class="grade ${r.grade || 'none'}">${r.grade || 'ບໍ່ຄົບ'}</div>`;
   // ກຣາຟແມງມຸມ: ແຕ່ລະແກນ = % ທີ່ໄດ້ຂອງແຕ່ລະສ່ວນ (ສະເພາະສ່ວນທີ່ກຸ່ມນີ້ມີນ້ຳໜັກ)
   const gOfR = r => (r.eg ? Object.assign({}, G(r.group), r.eg) : G(r.group));   // ດ້ານ II/III/IV ຕາມໄຟລ໌ KPI ຂອງຄົນນັ້ນ
   function radar(r) {
+    if (r.yearOnly) {
+      const v = yAvg(r);
+      return `<div class="radar" style="padding-bottom:14px"><div class="rad-h"><span class="rad-g">${v == null ? '—' : yearLv(v)[0]}</span><div><div class="rad-t">${v == null ? '—' : v.toFixed(2) + ' / 5'}</div>
+        <div class="small">${v == null ? 'ລໍຖ້າຜູ້ປະເມີນສົ່ງຟອມ' : 'ລະດັບ ' + yearLv(v)}</div></div></div></div>`;
+    }
     const g = gOfR(r), sp = g.split, P = r.parts || {}, pc = (v, w) => (v == null ? null : v / w * 100);
     const ax = [['ວຽກງານ (KPI)', pc(r.I, g.w[0]), g.w[0]], ['ຫົວໜ້າປະເມີນ', P.sup, sp.sup], ['ລູກນ້ອງປະເມີນ', P.sub, sp.sub], ['ເພື່ອນປະເມີນ', P.peer, sp.peer],
       ['ເສຍສະຫຼະ', P.sac, sp.sac], ['ລະບຽບວິໄນ', pc(r.III, g.w[2]), g.w[2]], ['ການເມືອງ-ສັງຄົມ', pc(r.IV, g.w[3]), g.w[3]]].filter(a => a[2]);
@@ -2263,7 +2270,7 @@ function makeDemoStore() {
       <svg viewBox="-24 0 448 320" role="img" aria-label="${esc(label)}">${grid}${spokes}<polygon points="${poly(val)}" class="rd"/>${dots}${labels}</svg></div>`;
   }
   const resRow = r => `<a class="list-row" href="#res/${esc(r.emp)}" style="color:inherit;text-decoration:none">${gradeBox(r).replace('grade ', 'grade sm ')}
-    <div class="grow"><b>${esc(r.name)}</b><div class="muted">${esc(r.dept)} · ${esc((G(r.group) || {}).name)}</div></div><b>${r.total == null ? '—' : f1d(r.total) + '%'}</b></a>`;
+    <div class="grow"><b>${esc(r.name)}</b><div class="muted">${esc(r.dept)} · ${esc((G(r.group) || {}).name)}</div></div><b>${r.yearOnly ? (yAvg(r) == null ? '—' : yAvg(r).toFixed(2) + ' / 5') : r.total == null ? '—' : f1d(r.total) + '%'}</b></a>`;
   function resBody(r, edit) {
     const g = gOfR(r), sp = g.split, P = r.parts, cm = key => cmLine(r.f1 && r.f1.cm, key);
     // HR ກອກຄະແນນເພື່ອນຮ່ວມງານ ໄດ້ເລີຍໃນແຖວນີ້ (ບໍ່ຕ້ອງໄປໜ້າອື່ນ) — ສະເພາະໜ້າຜົນ, ບໍ່ອອກໃນໜ້າພິມ
@@ -2319,19 +2326,19 @@ function makeDemoStore() {
     if (!r) return `<a class="back" href="${back}">${ic('back')} ກັບຄືນ</a><div class="card"><p>ຍັງບໍ່ມີຜົນ</p></div>`;
     return `<a class="back" href="${back}">${ic('back')} ${can('results') ? 'ກັບໄປ ຜົນຂອງທຸກຄົນ' : 'ກັບໄປ ຜົນປະເມີນ'}</a><h1>${esc(r.name)}</h1><p class="muted">${esc(r.dept)} · ກຸ່ມ ${esc(G(r.group).name)} · ${esc(A.B.round.name)}</p>
       <div class="card">${radar(r)}
-      ${r.grade ? '' : '<p class="muted">ຍັງບໍ່ຄົບ:ຫົວໜ້າຍັງບໍ່ໄດ້ສົ່ງ KPI ຫຼື ຟອມປະເມີນລວມ</p>'}</div>
-      <div class="card">${resBody(r, true)}</div>${yearCard(r)}${formScores(emp)}<a class="btn block no-print" href="#print/${esc(emp)}">${ic('print')} ພິມຟອມ (A4)</a>`;
+      ${r.grade || r.yearOnly ? '' : '<p class="muted">ຍັງບໍ່ຄົບ:ຫົວໜ້າຍັງບໍ່ໄດ້ສົ່ງ KPI ຫຼື ຟອມປະເມີນລວມ</p>'}</div>
+      ${r.yearOnly ? '' : `<div class="card">${resBody(r, true)}</div>`}${yearCard(r)}${formScores(emp)}<a class="btn block no-print" href="#print/${esc(emp)}">${ic('print')} ພິມຟອມ (A4)</a>`;
   }
   function vPrint(emp) {
     const r = A.B.results.find(x => x.emp === emp), e = S(emp);
     if (!r || !e) return notFound();
     return `<div class="no-print row" style="margin-bottom:12px"><a class="back grow" href="#res/${esc(emp)}">← ກັບຄືນ</a><button class="btn pri" data-act="print">${ic('print')} ພິມ</button></div>
-      <div class="card"><img class="lh top" src="${LETTERHEAD.top}" alt="LaoTai Group"><div style="text-align:center"><h2 style="margin-top:10px">ແບບຟອມປະເມີນຜົນການປະຕິບັດວຽກ (KPI)</h2>
+      <div class="card"><img class="lh top" src="${LETTERHEAD.top}" alt="LaoTai Group"><div style="text-align:center"><h2 style="margin-top:10px">${r.yearOnly ? 'ແບບຟອມປະເມີນພະນັກງານປະຈຳປີ' : 'ແບບຟອມປະເມີນຜົນການປະຕິບັດວຽກ (KPI)'}</h2>
       <p>${esc(A.B.round.name)}</p></div>
       <p>ຊື່ ແລະ ນາມສະກຸນ: <b>${esc(e.name)}</b> &nbsp; ລະຫັດ: ${esc(e.code)}<br>ຕຳແໜ່ງ: ${esc(e.pos)} &nbsp; ພະແນກ: ${esc(e.dept)} &nbsp; ກຸ່ມ: ${esc(G(e.group).name)}</p>
-      ${resBody(r)}
-      <p><b>ຜົນການປະເມີນ:</b> ${r.total == null ? '—' : f1d(r.total) + '%'} ${r.grade ? '— ລະດັບ ' + r.grade + ' (' + esc(gradeText(r.grade)) + ')' : ''}</p>
-      <div class="sign"><div>ຫົວໜ້າສາຍງານ<br>(ຜູ້ປະເມີນ)<br><br>${esc(nm(ownerOf(e)))}</div><div>ຫົວໜ້າ HR</div><div>ພະນັກງານ<br>(ຜູ້ຮັບການປະເມີນ)<br><br>${esc(e.name)}</div></div><img class="lh bot" src="${LETTERHEAD.bot}" alt=""></div>`;
+      ${r.yearOnly ? yearCard(r) : resBody(r)}
+      <p><b>ຜົນການປະເມີນ:</b> ${r.yearOnly ? (yAvg(r) == null ? '—' : scT(5, yAvg(r))) : r.total == null ? '—' : f1d(r.total) + '%'} ${r.grade ? '— ລະດັບ ' + r.grade + ' (' + esc(gradeText(r.grade)) + ')' : ''}</p>
+      <div class="sign"><div>ຫົວໜ້າສາຍງານ<br>(ຜູ້ປະເມີນ)<br><br>${esc(r.yearOnly && r.year.length ? r.year.map(y => nm(y.by)).join(', ') : nm(ownerOf(e)))}</div><div>ຫົວໜ້າ HR</div><div>ພະນັກງານ<br>(ຜູ້ຮັບການປະເມີນ)<br><br>${esc(e.name)}</div></div><img class="lh bot" src="${LETTERHEAD.bot}" alt=""></div>`;
   }
 
   // ---------- HR ----------
@@ -3253,7 +3260,7 @@ function makeDemoStore() {
     resCsv() {
       const g = c => (G(c) || {}).name || c, f1d = x => (x == null ? '' : (Math.round(x * 10) / 10).toFixed(1));
       dlCsv(`kpi_${A.B.round.name}.csv`, [['ລະຫັດ', 'ຊື່', 'ພະແນກ', 'ກຸ່ມ', 'ດ້ານ I', 'ດ້ານ II', 'ດ້ານ III', 'ດ້ານ IV', 'ລວມ %', 'ລະດັບ', 'ປະຈຳປີ (1–5)', 'ຜົນປະຈຳປີ']]
-        .concat(A.B.results.map(r => [r.emp, r.name, r.dept, g(r.group), f1d(r.I), f1d(r.II), f1d(r.III), f1d(r.IV), f1d(r.total), r.grade || 'ບໍ່ຄົບ', (r.year || []).map(y => y.sc.toFixed(2)).join(' / '), (r.year || []).map(y => yearLv(y.sc)).join(' / ')])));
+        .concat(A.B.results.map(r => [r.emp, r.name, r.dept, g(r.group), f1d(r.I), f1d(r.II), f1d(r.III), f1d(r.IV), f1d(r.total), r.grade || (r.yearOnly ? '—' : 'ບໍ່ຄົບ'), (r.year || []).map(y => y.sc.toFixed(2)).join(' / '), (r.year || []).map(y => yearLv(y.sc)).join(' / ')])));
     },
     async roundMove(el) { if (confirm(el.dataset.t + '?')) await call('roundStatus', { id: el.dataset.id, status: el.dataset.s }); },
     async roundSel(el) { A.roundSel = el.dataset.id || null; await call('boot'); },

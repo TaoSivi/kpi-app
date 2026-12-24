@@ -31,6 +31,7 @@ for (const [form, F, val] of [[2, sup, 90], [3, peer, 90], [5, YEAR_FORM, 4]])
 b = ok(as('H01', 'boot'));
 for (const f of [2, 3, 5]) assert.deepEqual(b.hr.answers.find(a => a.form === f).pv.cm, { 'v.0': 'SECRET' + f });
 assert.deepEqual(b.results.find(x => x.emp === 'S01').year[0].cm, { 'v.0': 'SECRET5' });
+assert.equal(b.results.find(x => x.emp === 'S01').yearOnly, false);                               // ມີຟອມລວມແລ້ວ → ຕາຕະລາງ KPI ຍັງສະແດງ
 const mine = JSON.stringify(ok(as('S01', 'boot')));
 assert.ok(mine.includes('SECRET5') && !mine.includes('SECRET3') && !mine.includes('SECRET2'));      // ເຈົ້າຕົວ: ບໍ່ເຫັນຄຳເຫັນຂອງເພື່ອນ/ຫົວໜ້າລາຍຟອມ
 console.log('item comments: all passed');
