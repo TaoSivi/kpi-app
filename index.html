@@ -2062,7 +2062,8 @@ function makeDemoStore() {
   // ໜ້າຫຼັກ: 1) ຂ້ອຍຕ້ອງປະເມີນໃຜ (ແຕ່ລະຄົນ + ຟອມ) 2) ວຽກ KPI (ຖ້າມີ) 3) ຄະແນນຂອງຂ້ອຍ
   const FORM_K = ['f1', 'f2', 'f3', 'f4', 'f5'];
   // ໄຟລ໌ KPI ຂອງແຕ່ລະຄົນ ຕາມ KPI_TO_Audit: KPI_<ຊື່>_2026 (ປີ ເອົາຈາກຊື່ໄຟລ໌ຂອງກຸ່ມ)
-  const kpiFile = e => { const g = G(e.group); return g && g.file ? 'KPI_' + e.name + (g.file.match(/_\d{4}$/) || [''])[0] : ''; };
+  // ຊື່ໄຟລ໌ທີ່ HR ອັບໂຫລດແທ້ ກ່ອນ; ບໍ່ມີ → ປະກອບຈາກຊື່ພະນັກງານ
+  const kpiFile = e => { const g = G(e.group), h = ((kpiOf(e.code) || {}).hist || []).filter(x => x.act === 'HR ອັບໂຫລດ' && x.msg).pop(); return h ? h.msg : g && g.file ? 'KPI_' + e.name + (g.file.match(/_\d{4}$/) || [''])[0] : ''; };
   const dutyForm = d => {
     if (d.kind === 'f1') { const e = S(d.emp); return (e && !d.blocked && kpiFile(e)) || 'ປະເມີນລວມ (ຟອມ KPI ຫຼັກ)'; }   // ຊື່ໄຟລ໌ ສະແດງເມື່ອອັບໂຫລດແລ້ວເທົ່ານັ້ນ
     const f = A.B.config.forms.find(x => x.id === d.fid);
@@ -2671,7 +2672,7 @@ function makeDemoStore() {
       return `<details class="wp-r" data-by="${esc(by)}" ${q || O.has(by) ? 'open' : ''}><summary><b>${esc(r.name)}</b> <span class="muted small">${esc(r.pos || '')}</span> ${chip(E.length + ' ຄົນ · ' + L.length + ' ຟອມ', 'grey')}</summary>
         ${E.map(([emp, M]) => `<div class="wp-e"><div class="row" style="gap:6px"><b class="grow">${esc(nm(emp))}</b>
             <button class="link" data-act="wpAdd" ${d(emp, by)}>+ ຟອມ</button><button class="link wp-del" data-act="evalDelEmp" ${d(emp, by)}>ລຶບຄົນນີ້</button></div>
-          <div class="wp-f">${M.map(p => `<span class="fchip">${sent.has(emp + '|' + by + '|' + p.form) ? '✅ ' : ''}${esc(fidName(p.fid))}<button class="xbtn" data-act="evalDel" ${d(emp, by)} data-form="${p.form}" data-fid="${esc(p.fid)}" aria-label="ລຶບຟອມ ${esc(fidName(p.fid))}">×</button></span>`).join('')}</div></div>`).join('')}
+          <div class="wp-f">${M.map(p => `<span class="fchip">${sent.has(emp + '|' + by + '|' + p.form) ? '✅ ' : ''}${esc(pairFile(emp, p.fid))}<button class="xbtn" data-act="evalDel" ${d(emp, by)} data-form="${p.form}" data-fid="${esc(p.fid)}" aria-label="ລຶບຟອມ ${esc(pairFile(emp, p.fid))}">×</button></span>`).join('')}</div></div>`).join('')}
         <button class="btn sm block" style="margin-top:6px" data-act="wpAdd" data-by="${esc(by)}">+ ເພີ່ມຄົນ / ຟອມ ໃຫ້ ${esc(r.name)}</button></details>`;
     }).join('') || '<p class="muted">ຍັງບໍ່ມີການມອບໝາຍ</p>') + '</div>';
     return h + `<a class="btn block" style="margin-top:10px" href="#hr/work/easy">+ ຜູ້ປະເມີນໃໝ່</a>`;
@@ -2902,7 +2903,7 @@ function makeDemoStore() {
     // ໄຟລ໌ KPI ຂອງແຕ່ລະຄົນ (KPI_<ຊື່>_2026) ຕາມໂຟເດີ: ຕິກ = ເລືອກຄົນນັ້ນ + ໄຟລ໌ KPI ຂອງກຸ່ມ. ຊື່ມາຈາກຂໍ້ມູນພະນັກງານ, ບໍ່ຢູ່ໃນໂຄດ
     // ຊື່ KPI_<ຊື່>_2026 ເປັນແຕ່ຊື່: ບອກສະຖານະແທ້ວ່າອັບໂຫລດ KPI ແລ້ວບໍ (ບໍ່ມີ = ຜູ້ປະເມີນຍັງກອກບໍ່ໄດ້)
     const kpiOk = c => { const k = kpiOf(c); return !!(k && k.status === 'ok'); };
-    const kname = e => { const k = kpiOf(e.code), h = k && (k.hist || []).filter(x => x.act === 'HR ອັບໂຫລດ' && x.msg).pop(); return h ? h.msg : kpiOk(e.code) ? kpiFile(e) : e.name; };   // ຊື່ໄຟລ໌ທີ່ HR ອັບໂຫລດແທ້
+    const kname = e => (kpiOk(e.code) ? kpiFile(e) : e.name);
     const kst = c => { const k = kpiOf(c); return k && k.status === 'ok' ? chip('ມີ KPI ແລ້ວ', 'ok') : `<a class="chip warn" href="#hr/work/kpi" title="ອັບໂຫລດ KPI ລາຍຄົນ">ຍັງບໍ່ອັບໂຫລດ KPI ›</a>`; };
     const prows = k => evaluatedPeople.filter(e => e.group === k && (kpiOk(e.code) || has(e.code, 'overall:' + k).length)).map(e => {   // ສະແດງແຕ່ຄົນທີ່ອັບໂຫລດ KPI ແລ້ວ
       const by = W.remove ? [] : has(e.code, 'overall:' + k).map(p => nm(p.by)), old = by.length ? [] : old1([e.code], 'overall:' + k).map(p => nm(p.by));
@@ -2976,6 +2977,8 @@ function makeDemoStore() {
 
   // ---------- ນຳເຂົ້າ / ສົ່ງອອກ ການມອບໝາຍ (Excel / CSV) ----------
   const IO_HEAD = ['ລະຫັດຜູ້ຖືກປະເມີນ', 'ຊື່ຜູ້ຖືກປະເມີນ', 'ລະຫັດຜູ້ປະເມີນ', 'ຊື່ຜູ້ປະເມີນ', 'ຟອມ'];
+  // ຊື່ຟອມຂອງຄູ່ນີ້: KPI ລວມ = ຊື່ໄຟລ໌ຂອງຄົນນັ້ນ (ອັບໂຫລດແລ້ວ). ສົ່ງອອກ/ນຳເຂົ້າ Excel ໃຊ້ fidName (ຊື່ກຸ່ມ) ຄືເກົ່າ
+  const pairFile = (emp, id) => { const e = S(emp); return (e && id === 'overall:' + e.group && (kpiOf(emp) || {}).status === 'ok' && kpiFile(e)) || fidName(id); };
   const fidName = id => {
     if (!id) return '';
     if (id.startsWith('overall:')) { const g = A.B.config.groups[id.slice(8)] || {}; return g.file || (g.name ? 'ປະເມີນລວມ (' + g.name + ')' : id); }
@@ -3436,7 +3439,7 @@ function makeDemoStore() {
       const W = A.work;
       const fidsOf = c => (W.per ? (W.pf || {})[c] || [] : W.fids);
       const repl = W.remove ? [] : (A.B.hr.evals || []).filter(p => (p.form === 1 || p.form === 5) && W.emps.includes(p.emp) && fidsOf(p.emp).some(i => (p.form === 1 ? i.startsWith('overall') : i === p.fid)) && !W.raters.includes(p.by));
-      if (repl.length && !confirm('ປ່ຽນຜູ້ປະເມີນ:\n' + repl.map(p => `${nm(p.emp)} (${fidName(p.fid)}): ${nm(p.by)} → ${W.raters.map(nm).join(', ')}`).join('\n'))) return;
+      if (repl.length && !confirm('ປ່ຽນຜູ້ປະເມີນ:\n' + repl.map(p => `${nm(p.emp)} (${pairFile(p.emp, p.fid)}): ${nm(p.by)} → ${W.raters.map(nm).join(', ')}`).join('\n'))) return;
       const r = await call('evalAdd', W.per ? { raters: W.raters, remove: W.remove, plan: W.emps.map(emp => ({ emp, fids: fidsOf(emp) })).filter(x => x.fids.length) }
         : { emps: W.emps, fids: W.fids, raters: W.raters, remove: W.remove }, { noRender: true });
       if (r.ok) { toast(W.remove ? 'ເອົາອອກແລ້ວ' : 'ບັນທຶກແລ້ວ', 'ok'); A.work = null; go(W.back || '#hr/work'); } else render();
@@ -3495,7 +3498,7 @@ function makeDemoStore() {
       const { emp, by, fid } = el.dataset, form = Number(el.dataset.form);
       // shortcut: answers ບໍ່ມີລະຫັດຟອມ → ກວດແຕ່ປະເພດຟອມ, ອາດເຕືອນເກີນ ຖ້າຜູ້ປະເມີນຄົນນີ້ມີຫຼາຍຟອມປະເພດດຽວກັນ
       const sent = ((A.B.hr || {}).answers || []).some(a => a.emp === emp && a.by === by && a.form === form && a.status === 'sub');
-      const msg = `ລຶບ: ${nm(by)} ປະເມີນ ${nm(emp)} ດ້ວຍຟອມ "${fidName(fid)}"?` + (sent ? '\n\n⚠️ ຄົນນີ້ສົ່ງຟອມແລ້ວ — ລຶບແລ້ວ ຄະແນນທີ່ສົ່ງມາຈະບໍ່ຖືກນັບ.' : '');
+      const msg = `ລຶບ: ${nm(by)} ປະເມີນ ${nm(emp)} ດ້ວຍຟອມ "${pairFile(emp, fid)}"?` + (sent ? '\n\n⚠️ ຄົນນີ້ສົ່ງຟອມແລ້ວ — ລຶບແລ້ວ ຄະແນນທີ່ສົ່ງມາຈະບໍ່ຖືກນັບ.' : '');
       if (!confirm(msg)) return;
       const r = await call('evalAdd', { emps: [emp], fids: [form === 1 ? 'overall' : fid], raters: [by], remove: true });
       if (r.ok) toast('ລຶບແລ້ວ', 'ok');
