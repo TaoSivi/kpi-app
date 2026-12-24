@@ -823,7 +823,22 @@
         ${r.peerAvg == null ? '' : `<button class="btn sm" data-act="peerFill" data-emp="${esc(r.emp)}" data-v="${r.peerAvg}">ໃຊ້ສະເລ່ຍ ${f1d(r.peerAvg)}%</button>`}
         <button class="btn pri sm" data-act="peerRow" data-emp="${esc(r.emp)}">ບັນທຶກ</button></div></div>`).join('')}</div>`;
   }
-  const hrPeerv = () => (peerEditCard(A.B.results) || '<div class="card"><p class="muted">ບໍ່ມີໃຜທີ່ຕ້ອງໃສ່ຄະແນນເພື່ອນ — ຕ້ອງມີ KPI ແລະຮອບຍັງບໍ່ປະກາດຜົນ</p></div>') + peerCard(A.B.results);
+  // ຄົນທີ່ບໍ່ຂຶ້ນໃຫ້ກອກຄະແນນເພື່ອນ ພ້ອມເຫດຜົນ — ຄົນທີ່ຕ້ອງອັບໂຫລດ KPI ຂຶ້ນກ່ອນ
+  function peerMissing(R) {
+    const st = A.B.round && A.B.round.status;
+    if (!can('progress') || !st || st === 'published') return '';
+    const on = new Set(peerRows(R).map(r => r.emp)), L = R.filter(r => !on.has(r.emp)).sort((a, b) => nm(a.emp).localeCompare(nm(b.emp)));
+    const year = L.filter(r => r.yearOnly), rest = L.filter(r => !r.yearOnly);
+    const noKpi = rest.filter(r => (kpiOf(r.emp) || {}).status !== 'ok'), noPeer = rest.filter(r => (kpiOf(r.emp) || {}).status === 'ok');
+    if (!L.length) return '';
+    const sec = (t, X, c) => (X.length ? `<h4 style="margin:14px 0 4px">${t} ${chip(X.length + ' ຄົນ', c)}</h4>${X.map(r => `<div class="list-row"><div class="grow"><b>${esc(r.name)}</b><div class="muted small">${esc(r.dept || '')}</div></div></div>`).join('')}` : '');
+    return `<div class="card"><div class="card-h">${ic('list')}<h3>ຍັງໃສ່ບໍ່ໄດ້ (${L.length} ຄົນ)</h3></div>
+      ${noKpi.length && can('kpiReview') ? `<a class="btn pri block" href="#hr/work/kpi">${ic('file')} ໄປອັບໂຫລດ KPI</a>` : ''}
+      ${sec('ຍັງບໍ່ໄດ້ອັບໂຫລດ KPI — ອັບໂຫລດກ່ອນ ຈຶ່ງໃສ່ໄດ້', noKpi, 'warn')}
+      ${sec('ໃຊ້ຟອມປະຈຳປີ — ບໍ່ມີຄະແນນເພື່ອນ', year, 'grey')}
+      ${sec('ໄຟລ໌ KPI ບໍ່ມີຂໍ້ເພື່ອນຮ່ວມງານ — ບໍ່ຕ້ອງໃສ່', noPeer, 'grey')}</div>`;
+  }
+  const hrPeerv = () => (peerEditCard(A.B.results) || '<div class="card"><p class="muted">ບໍ່ມີໃຜທີ່ຕ້ອງໃສ່ຄະແນນເພື່ອນ — ຕ້ອງມີ KPI ແລະຮອບຍັງບໍ່ປະກາດຜົນ</p></div>') + peerMissing(A.B.results) + peerCard(A.B.results);
   function hrResults() {
     const R = A.B.results.filter(r => !A.hrDept || r.dept === A.hrDept).slice().sort((a, b) => (b.total == null ? -1 : b.total) - (a.total == null ? -1 : a.total));
     const dist = ['A', 'B', 'C', 'D', 'E'].map(g => [g, R.filter(r => r.grade === g).length]);
