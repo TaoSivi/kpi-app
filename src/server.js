@@ -1,7 +1,7 @@
 // ກົດລະບຽບ ແລະ ສິດທັງໝົດ ຢູ່ບ່ອນນີ້. ແລ່ນໄດ້ທັງ Apps Script, browser (ໂໝດທົດລອງ) ແລະ node tests.
 // store = {load, save(db, tables), hash, now, uuid, lock(fn)}
 const SC = typeof require !== 'undefined' && typeof module !== 'undefined'
-  ? require('./scoring.js') : { DEFAULT_CONFIG, YEAR_FORM, score, hasSub, validateConfig, wavg, round1, effG };
+  ? require('./scoring.js') : { DEFAULT_CONFIG, yearMean, yearPlus, YEAR_FORM, score, hasSub, validateConfig, wavg, round1, effG };
 const TABLES = ['staff', 'rounds', 'kpi', 'peers', 'answers', 'sessions', 'results', 'roles'];
 const ROUND_FLOW = { setup: ['eval'], eval: ['setup', 'closed'], closed: ['eval', 'published'], published: ['closed'] };
 // ສິດທີ່ Admin ກຳນົດໃຫ້ແຕ່ລະບົດບາດໄດ້. ADMIN ມີທຸກສິດ ແລະ ແກ້ໄຂບໍ່ໄດ້.
@@ -320,7 +320,11 @@ function result(X, r, e) {
 // ຟອມເພື່ອນ/ທີມ: ສົ່ງສະເພາະຄ່າສະເລ່ຍຂອງທຸກຄົນ (n = ຈຳນວນຄົນ) ບໍ່ສົ່ງຄະແນນຂອງແຕ່ລະຄົນ; ຟອມເພື່ອນ ມີສະເລ່ຍລາຍຂໍ້ (pv)
 function anonResult(X, r, e) {
   const x = result(X, r, e);
-  x.year = x.year.map(({ by, at, ...y }) => y).sort((a, b) => b.sc - a.sc);
+  if (x.year.length) {   // ໃບດຽວ: ສະເລ່ຍລາຍຂໍ້; ຄຳເຫັນລວມກັນ ລຽງຕາມຕົວອັກສອນ ບໍ່ໃຫ້ຮູ້ວ່າຂອງໃຜ
+    const Y = x.year, v = SC.yearMean(Y.map(y => y.v)), join = l => l.filter(Boolean).sort().join(' / '), cm = {};
+    for (const k of new Set(Y.flatMap(y => Object.keys(y.cm || {})))) cm[k] = join(Y.map(y => (y.cm || {})[k]));
+    x.year = [{ n: Y.length, v, note: join(Y.map(y => y.note)), cm, sc: SC.yearPlus(v, null).avg }];
+  }
   x.forms = [1, 2, 3, 4].flatMap(n => {
     const L = X.subAns(r.id, n, e.code).filter(a => liveAns(X, a));
     if (n < 3) return L.map(a => ({ form: n, fid: n > 1 ? a.ans.f : '', sc: ansPct(X, a) })).sort((a, b) => b.sc - a.sc);

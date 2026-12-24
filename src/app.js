@@ -481,7 +481,7 @@
     if (subs.length) h += `<h2 style="margin-top:16px">ລູກນ້ອງໂດຍກົງ</h2><div class="card">${subs.map(resRow).join('')}</div>`;
     return h;
   }
-  const yAvg = r => (r.year.length ? r.year.reduce((a, y) => a + yTot(r, y).avg, 0) / r.year.length : null);   // ຄະແນນສະເລ່ຍຟອມປະຈຳປີ (ທຸກຜູ້ປະເມີນ)
+  const yAvg = r => (r.year.length ? yTot(r, { v: yearMean(r.year.map(y => y.v)) }).avg : null);   // ຄະແນນສະເລ່ຍຟອມປະຈຳປີ (ທຸກຜູ້ປະເມີນ)
   const yTot = (r, y) => yearPlus(y.v, r.yearOnly ? peerVal(r) : null);   // ຄົນທີ່ມີ KPI: ຄະແນນເພື່ອນນັບໃນດ້ານ II ແລ້ວ → ບໍ່ບວກຊ້ຳ
   const gradeBox = r => r.yearOnly ? `<div class="grade none">${yAvg(r) == null ? '—' : yearLv(yAvg(r))[0]}</div>` : `<div class="grade ${r.grade || 'none'}">${r.grade || 'ບໍ່ຄົບ'}</div>`;
   // ກຣາຟແມງມຸມ: ແຕ່ລະແກນ = % ທີ່ໄດ້ຂອງແຕ່ລະສ່ວນ (ສະເພາະສ່ວນທີ່ກຸ່ມນີ້ມີນ້ຳໜັກ)
@@ -546,13 +546,13 @@
   function yearCard(r) {
     const F = A.B.config.forms.find(f => f.kind === 'year');
     return !F ? '' : (r.year || []).map(y => {
-      const cats = [...new Set(F.items.map(x => x.g))], T = yTot(r, y);
+      const cats = [...new Set(F.items.map(x => x.g))], T = yTot(r, y), num = x => (Number.isInteger(x) ? x : x.toFixed(2));
       return `<div class="card"><div class="card-h">${ic('file')}<h3>${esc(F.name)}</h3>${chip(yearLv(T.avg), 'teal')}</div>
-        <p class="muted small">${can('results') ? `ຜູ້ປະເມີນ: ${esc(nm(y.by))} · ${fdate(y.at)} · ` : ''}ບໍ່ນັບເຂົ້າຄະແນນ KPI</p>
+        <p class="muted small">${can('results') ? `ຜູ້ປະເມີນ: ${esc(nm(y.by))} · ${fdate(y.at)} · ` : y.n > 1 ? `ສະເລ່ຍຈາກຜູ້ປະເມີນ ${y.n} ຄົນ · ` : ''}ບໍ່ນັບເຂົ້າຄະແນນ KPI</p>
         <table class="tbl"><tbody>${cats.map((c, ci) => { const L = F.items.map((it, i) => [it.t, y.v[i], it.g, i]).filter(x => x[2] === c);
-          return `<tr><td><b>${ci + 1}. ${esc(c)}</b></td><td class="n"><b>${(L.reduce((a, x) => a + x[1], 0) / L.length).toFixed(2)}</b></td></tr>` + L.map(([t, v, , i], k) => `<tr><td style="padding-left:20px">${k + 1}. ${esc(t)}${cmLine(y.cm, 'v.' + i)}</td><td class="n">${v}</td></tr>`).join(''); }).join('')}
+          return `<tr><td><b>${ci + 1}. ${esc(c)}</b></td><td class="n"><b>${(L.reduce((a, x) => a + x[1], 0) / L.length).toFixed(2)}</b></td></tr>` + L.map(([t, v, , i], k) => `<tr><td style="padding-left:20px">${k + 1}. ${esc(t)}${cmLine(y.cm, 'v.' + i)}</td><td class="n">${num(v)}</td></tr>`).join(''); }).join('')}
         ${T.pt == null ? '' : `<tr><td><b>ຂໍ້ທີ ${y.v.length + 1}. ຄະແນນເພື່ອນຮ່ວມງານ</b> <span class="muted small">(${f1d(peerVal(r))}% ÷ 20)</span></td><td class="n"><b>${T.pt.toFixed(2)}</b></td></tr>`}
-        <tr><td><b>ຄະແນນລວມ</b></td><td class="n"><b>${T.pt == null ? T.sum : T.sum.toFixed(2)}/${T.max}</b></td></tr><tr><td><b>ຄະແນນສະເລ່ຍ</b></td><td class="n"><b>${T.avg.toFixed(2)}</b></td></tr></tbody></table>
+        <tr><td><b>ຄະແນນລວມ</b></td><td class="n"><b>${num(T.sum)}/${T.max}</b></td></tr><tr><td><b>ຄະແນນສະເລ່ຍ</b></td><td class="n"><b>${T.avg.toFixed(2)}</b></td></tr></tbody></table>
         ${y.note ? `<p><b>ຄຳເຫັນ:</b> ${esc(y.note)}</p>` : ''}</div>`;
     }).join('');
   }

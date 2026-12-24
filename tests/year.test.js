@@ -1,7 +1,7 @@
 // ຟອມປະຈຳປີ (form 5): 1–5, ຜົນແຍກ, ບໍ່ກະທົບ KPI, ບໍ່ຖືກບັນທຶກໃນ config
 const assert = require('node:assert/strict');
 const { handle } = require('../src/server.js');
-const { yearLv, yearPlus, YEAR_FORM } = require('../src/scoring.js');
+const { yearLv, yearPlus, yearMean, YEAR_FORM } = require('../src/scoring.js');
 const { memStore } = require('./helpers.js');
 const store = memStore(), tok = {};
 for (const c of ['H01', 'HS1', 'S01', 'S02']) tok[c] = handle({ a: 'login', code: c, pin: '1234' }, store).token;
@@ -18,6 +18,8 @@ assert.deepEqual(yearPlus(v88, 100), { pt: 5, sum: 93, max: 110, avg: 4.23 });
 assert.deepEqual(yearPlus(v88, 60), { pt: 3, sum: 91, max: 110, avg: 4.14 });
 assert.deepEqual(yearPlus(v88, 82.7), { pt: 4.14, sum: 92.14, max: 110, avg: 4.19 });
 assert.equal(yearPlus(v88, 0).avg, 4);   // 0% ≠ ບໍ່ມີ
+
+assert.deepEqual(yearPlus(yearMean([v88, Array(21).fill(3), v88]), 100), { pt: 5, sum: 84.67, max: 110, avg: 3.85 });   // (88+63+88)/3 + 5
 
 let b = ok(as('H01', 'boot'));
 assert.equal(b.config.forms.filter(f => f.id === F).length, 1);

@@ -170,6 +170,8 @@ function yearPlus(v, peer) {
   const r2 = x => Math.round((x + 1e-9) * 100) / 100, pt = peer == null ? null : r2(peer / 20), L = pt == null ? v : v.concat(pt), sum = r2(L.reduce((a, b) => a + b, 0));
   return { pt, sum, max: L.length * 5, avg: r2(sum / L.length) };
 }
+// ຫຼາຍຜູ້ປະເມີນ → ຄ່າສະເລ່ຍຂອງແຕ່ລະຂໍ້ (ບໍ່ປັດເສດ: ປັດຕອນສະແດງ)
+const yearMean = L => L[0].map((_, i) => L.reduce((s, v) => s + v[i], 0) / L.length);
 function yearLv(x) { const l = YEAR_LV.find(r => x >= r[0]); return `${l[1]} - ${l[2]}`; }
 
 const DEFAULT_CONFIG = {
@@ -383,14 +385,14 @@ function validateConfig(cfg) {
   return errs;
 }
 
-if (typeof module !== 'undefined') module.exports = { DEFAULT_CONFIG, YEAR_FORM, yearLv, yearPlus, GRADES, FORM_KINDS, wavg, round1, grade, gradeText, hasSub, score, effG, validateConfig };
+if (typeof module !== 'undefined') module.exports = { DEFAULT_CONFIG, YEAR_FORM, yearLv, yearPlus, yearMean, GRADES, FORM_KINDS, wavg, round1, grade, gradeText, hasSub, score, effG, validateConfig };
 
 
 /* ===== server.js ===== */
 // ກົດລະບຽບ ແລະ ສິດທັງໝົດ ຢູ່ບ່ອນນີ້. ແລ່ນໄດ້ທັງ Apps Script, browser (ໂໝດທົດລອງ) ແລະ node tests.
 // store = {load, save(db, tables), hash, now, uuid, lock(fn)}
 const SC = typeof require !== 'undefined' && typeof module !== 'undefined'
-  ? require('./scoring.js') : { DEFAULT_CONFIG, YEAR_FORM, score, hasSub, validateConfig, wavg, round1, effG };
+  ? require('./scoring.js') : { DEFAULT_CONFIG, yearMean, yearPlus, YEAR_FORM, score, hasSub, validateConfig, wavg, round1, effG };
 const TABLES = ['staff', 'rounds', 'kpi', 'peers', 'answers', 'sessions', 'results', 'roles'];
 const ROUND_FLOW = { setup: ['eval'], eval: ['setup', 'closed'], closed: ['eval', 'published'], published: ['closed'] };
 // ສິດທີ່ Admin ກຳນົດໃຫ້ແຕ່ລະບົດບາດໄດ້. ADMIN ມີທຸກສິດ ແລະ ແກ້ໄຂບໍ່ໄດ້.
@@ -709,7 +711,11 @@ function result(X, r, e) {
 // ຟອມເພື່ອນ/ທີມ: ສົ່ງສະເພາະຄ່າສະເລ່ຍຂອງທຸກຄົນ (n = ຈຳນວນຄົນ) ບໍ່ສົ່ງຄະແນນຂອງແຕ່ລະຄົນ; ຟອມເພື່ອນ ມີສະເລ່ຍລາຍຂໍ້ (pv)
 function anonResult(X, r, e) {
   const x = result(X, r, e);
-  x.year = x.year.map(({ by, at, ...y }) => y).sort((a, b) => b.sc - a.sc);
+  if (x.year.length) {   // ໃບດຽວ: ສະເລ່ຍລາຍຂໍ້; ຄຳເຫັນລວມກັນ ລຽງຕາມຕົວອັກສອນ ບໍ່ໃຫ້ຮູ້ວ່າຂອງໃຜ
+    const Y = x.year, v = SC.yearMean(Y.map(y => y.v)), join = l => l.filter(Boolean).sort().join(' / '), cm = {};
+    for (const k of new Set(Y.flatMap(y => Object.keys(y.cm || {})))) cm[k] = join(Y.map(y => (y.cm || {})[k]));
+    x.year = [{ n: Y.length, v, note: join(Y.map(y => y.note)), cm, sc: SC.yearPlus(v, null).avg }];
+  }
   x.forms = [1, 2, 3, 4].flatMap(n => {
     const L = X.subAns(r.id, n, e.code).filter(a => liveAns(X, a));
     if (n < 3) return L.map(a => ({ form: n, fid: n > 1 ? a.ans.f : '', sc: ansPct(X, a) })).sort((a, b) => b.sc - a.sc);
