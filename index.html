@@ -770,6 +770,11 @@ const YEAR_FORM = {
 // [ຄະແນນສະເລ່ຍຕ່ຳສຸດ, ລະດັບ, ຊື່, ຄວາມໝາຍ] — ເກນດຽວກັບສູດ IF ໃນ Excel
 const YEAR_LV = [[4.5, 5, 'ດີເລີດ', 'ເກີນຄາດໝາຍ — ສາມາດເປັນແບບຢ່າງ'], [3.5, 4, 'ດີ', 'ປະຕິບັດໄດ້ຄົບຕາມຄາດໝາຍ'], [2.5, 3, 'ພໍໃຊ້', 'ຢູ່ໃນລະດັບທີ່ຍອມຮັບໄດ້'],
   [1.5, 2, 'ຕ້ອງປັບປຸງ', 'ຕ່ຳກວ່າຄາດໝາຍ — ຕ້ອງການການຊ່ວຍເຫຼືອ'], [-1, 1, 'ບໍ່ຜ່ານ', 'ຕ່ຳກວ່າຄາດໝາຍຫຼາຍ']];
+// ບວກຄະແນນເພື່ອນ (%) ເປັນຂໍ້ສຸດທ້າຍ (ທີ 22) ຂອງຟອມປະຈຳປີ: 100% = 5. ບໍ່ມີຄະແນນເພື່ອນ (null) → ຄິດຈາກຂໍ້ຂອງຟອມຢ່າງດຽວ
+function yearPlus(v, peer) {
+  const r2 = x => Math.round((x + 1e-9) * 100) / 100, pt = peer == null ? null : r2(peer / 20), L = pt == null ? v : v.concat(pt), sum = r2(L.reduce((a, b) => a + b, 0));
+  return { pt, sum, max: L.length * 5, avg: r2(sum / L.length) };
+}
 function yearLv(x) { const l = YEAR_LV.find(r => x >= r[0]); return `${l[1]} - ${l[2]}`; }
 
 const DEFAULT_CONFIG = {
@@ -983,7 +988,7 @@ function validateConfig(cfg) {
   return errs;
 }
 
-if (typeof module !== 'undefined') module.exports = { DEFAULT_CONFIG, YEAR_FORM, yearLv, GRADES, FORM_KINDS, wavg, round1, grade, gradeText, hasSub, score, effG, validateConfig };
+if (typeof module !== 'undefined') module.exports = { DEFAULT_CONFIG, YEAR_FORM, yearLv, yearPlus, GRADES, FORM_KINDS, wavg, round1, grade, gradeText, hasSub, score, effG, validateConfig };
 
 
 /* ===== seed.js ===== */
@@ -2294,7 +2299,8 @@ function makeDemoStore() {
     if (subs.length) h += `<h2 style="margin-top:16px">ລູກນ້ອງໂດຍກົງ</h2><div class="card">${subs.map(resRow).join('')}</div>`;
     return h;
   }
-  const yAvg = r => (r.year.length ? r.year.reduce((a, y) => a + y.sc, 0) / r.year.length : null);   // ຄະແນນສະເລ່ຍຟອມປະຈຳປີ (ທຸກຜູ້ປະເມີນ)
+  const yAvg = r => (r.year.length ? r.year.reduce((a, y) => a + yTot(r, y).avg, 0) / r.year.length : null);   // ຄະແນນສະເລ່ຍຟອມປະຈຳປີ (ທຸກຜູ້ປະເມີນ)
+  const yTot = (r, y) => yearPlus(y.v, r.yearOnly ? peerVal(r) : null);   // ຄົນທີ່ມີ KPI: ຄະແນນເພື່ອນນັບໃນດ້ານ II ແລ້ວ → ບໍ່ບວກຊ້ຳ
   const gradeBox = r => r.yearOnly ? `<div class="grade none">${yAvg(r) == null ? '—' : yearLv(yAvg(r))[0]}</div>` : `<div class="grade ${r.grade || 'none'}">${r.grade || 'ບໍ່ຄົບ'}</div>`;
   // ກຣາຟແມງມຸມ: ແຕ່ລະແກນ = % ທີ່ໄດ້ຂອງແຕ່ລະສ່ວນ (ສະເພາະສ່ວນທີ່ກຸ່ມນີ້ມີນ້ຳໜັກ)
   const gOfR = r => (r.eg ? Object.assign({}, G(r.group), r.eg) : G(r.group));   // ດ້ານ II/III/IV ຕາມໄຟລ໌ KPI ຂອງຄົນນັ້ນ
@@ -2358,12 +2364,13 @@ function makeDemoStore() {
   function yearCard(r) {
     const F = A.B.config.forms.find(f => f.kind === 'year');
     return !F ? '' : (r.year || []).map(y => {
-      const cats = [...new Set(F.items.map(x => x.g))], sum = y.v.reduce((a, b) => a + b, 0);
-      return `<div class="card"><div class="card-h">${ic('file')}<h3>${esc(F.name)}</h3>${chip(yearLv(y.sc), 'teal')}</div>
+      const cats = [...new Set(F.items.map(x => x.g))], T = yTot(r, y);
+      return `<div class="card"><div class="card-h">${ic('file')}<h3>${esc(F.name)}</h3>${chip(yearLv(T.avg), 'teal')}</div>
         <p class="muted small">${can('results') ? `ຜູ້ປະເມີນ: ${esc(nm(y.by))} · ${fdate(y.at)} · ` : ''}ບໍ່ນັບເຂົ້າຄະແນນ KPI</p>
         <table class="tbl"><tbody>${cats.map((c, ci) => { const L = F.items.map((it, i) => [it.t, y.v[i], it.g, i]).filter(x => x[2] === c);
           return `<tr><td><b>${ci + 1}. ${esc(c)}</b></td><td class="n"><b>${(L.reduce((a, x) => a + x[1], 0) / L.length).toFixed(2)}</b></td></tr>` + L.map(([t, v, , i], k) => `<tr><td style="padding-left:20px">${k + 1}. ${esc(t)}${cmLine(y.cm, 'v.' + i)}</td><td class="n">${v}</td></tr>`).join(''); }).join('')}
-        <tr><td><b>ຄະແນນລວມ</b></td><td class="n"><b>${sum}/${y.v.length * 5}</b></td></tr><tr><td><b>ຄະແນນສະເລ່ຍ</b></td><td class="n"><b>${y.sc.toFixed(2)}</b></td></tr></tbody></table>
+        ${T.pt == null ? '' : `<tr><td><b>ຂໍ້ທີ ${y.v.length + 1}. ຄະແນນເພື່ອນຮ່ວມງານ</b> <span class="muted small">(${f1d(peerVal(r))}% ÷ 20)</span></td><td class="n"><b>${T.pt.toFixed(2)}</b></td></tr>`}
+        <tr><td><b>ຄະແນນລວມ</b></td><td class="n"><b>${T.pt == null ? T.sum : T.sum.toFixed(2)}/${T.max}</b></td></tr><tr><td><b>ຄະແນນສະເລ່ຍ</b></td><td class="n"><b>${T.avg.toFixed(2)}</b></td></tr></tbody></table>
         ${y.note ? `<p><b>ຄຳເຫັນ:</b> ${esc(y.note)}</p>` : ''}</div>`;
     }).join('');
   }
@@ -2372,7 +2379,7 @@ function makeDemoStore() {
     if (!r.yearOnly) return '';
     const v = peerVal(r);
     return `<div class="card"><div class="card-h">${ic('users')}<h3>ຄະແນນເພື່ອນຮ່ວມງານ</h3><b>${v == null ? '—' : f1d(v) + '%'}</b></div>
-      <p class="muted small">${r.peerHR != null ? 'HR ກອກ' : v != null ? 'ອັດຕະໂນມັດ — ສະເລ່ຍຈາກເພື່ອນ ' + r.n.peer + ' ຄົນ' : 'HR ຍັງບໍ່ໄດ້ໃສ່'} · ບໍ່ນັບເຂົ້າຄະແນນສະເລ່ຍ 1–5</p>
+      <p class="muted small">${r.peerHR != null ? 'HR ກອກ' : v != null ? 'ອັດຕະໂນມັດ — ສະເລ່ຍຈາກເພື່ອນ ' + r.n.peer + ' ຄົນ' : 'HR ຍັງບໍ່ໄດ້ໃສ່'} · ${v == null ? 'ຍັງບໍ່ໄດ້ບວກເຂົ້າຄະແນນສະເລ່ຍ 1–5' : 'ປ່ຽນເປັນ ' + yearPlus([], v).pt.toFixed(2) + ' ຄະແນນ (100% = 5) ແລ້ວບວກເປັນຂໍ້ທີ 22 ຂອງຟອມ KPI ລວມ'}</p>
       ${edit && peerRows([r]).length ? `<div class="row no-print" style="gap:6px;flex-wrap:wrap"><input id="peerv" class="in" type="number" min="0" max="100" step="0.1" inputmode="decimal" aria-label="ຄະແນນເພື່ອນຮ່ວມງານ %" value="${v == null ? '' : v}" placeholder="% (0–100)" style="max-width:120px"><button class="btn pri sm" data-act="peerSave" data-emp="${esc(r.emp)}">ບັນທຶກ</button></div>` : ''}</div>`;
   }
   // ຜູ້ໃຊ້ທົ່ວໄປ: ຄະແນນທຸກຟອມ ບໍ່ມີຊື່ຜູ້ປະເມີນ (server ບໍ່ສົ່ງຊື່ມາ). ຟອມ KPI ລວມ ມີບັດຂອງມັນເອງແລ້ວ
@@ -2394,7 +2401,7 @@ function makeDemoStore() {
     const rows = L.map(x => { const a = H.answers.find(q => q.status === 'sub' && q.form === x.form && q.emp === emp && q.by === x.by && (x.form === 1 || q.fid === x.fid)); return { x, a }; }).sort((p, q) => p.x.form - q.x.form);
     const fname = x => (x.form > 1 && (A.B.config.forms.find(f => f.id === x.fid) || {}).name) || FORM_NAME[x.form];
     return `<div class="card"><div class="card-h">${ic('list')}<h3>ຄະແນນແຕ່ລະຟອມ (ແຍກຜູ້ປະເມີນ)</h3></div>${rows.map(({ x, a }) => `<div class="row" style="border-top:1px solid var(--line);padding:6px 0">
-      <span class="grow">${esc(fname(x))}${x.form === 1 ? ' <span class="muted small">(ຄະແນນລວມຕາມຟອມທີ່ຜູ້ນີ້ກອກ — ບໍ່ມີຄະແນນເພື່ອນ)</span>' : ''}<div class="muted small">ໂດຍ ${esc(nm(x.by))}</div></span>${a ? chip(scT(x.form, a.sc), 'ok') : chip('ຍັງບໍ່ສົ່ງ', 'grey')}</div>`).join('')}</div>`;
+      <span class="grow">${esc(fname(x))}${x.form === 1 || x.form === 5 ? ' <span class="muted small">(ຄະແນນລວມຕາມຟອມທີ່ຜູ້ນີ້ກອກ — ບໍ່ມີຄະແນນເພື່ອນ)</span>' : ''}<div class="muted small">ໂດຍ ${esc(nm(x.by))}</div></span>${a ? chip(scT(x.form, a.sc), 'ok') : chip('ຍັງບໍ່ສົ່ງ', 'grey')}</div>`).join('')}</div>`;
   }
   function vRes(emp) {
     const r = A.B.results.find(x => x.emp === emp);
@@ -2527,7 +2534,7 @@ function makeDemoStore() {
       <div class="card row between"><span>KPI: ${rs0 && rs0.yearOnly && !k ? chip('ຟອມ KPI ລວມ', 'teal') : kchip(k ? k.status : 'none')}</span><a class="btn sm" href="#kpi/${esc(emp)}">ເປີດ KPI</a></div>`;
     if (rs0 && (p3.length || rs0.n.peer)) h += `<div class="card"><div class="card-h">${ic('users')}<h3>ຄະແນນສະເລ່ຍ ເພື່ອນຮ່ວມງານປະເມີນ</h3></div>
       <div class="row" style="gap:12px;align-items:center"><b style="font-size:34px;line-height:1">${rs0.peerAvg == null ? '—' : f1d(rs0.peerAvg) + '%'}</b>
-      <span class="muted">ຈາກ <b>${rs0.n.peer}</b> ຄົນທີ່ສົ່ງແລ້ວ (ມອບໝາຍ ${new Set(p3.map(p => p.by)).size} ຄົນ · ຂັ້ນຕ່ຳ ${rs0.peerMin})<br>${rs0.yearOnly ? 'ຄົນນີ້ໃຊ້ຟອມ KPI ລວມ — ຄະແນນເພື່ອນສະແດງແຍກ' : rs0.peerHR != null ? 'ຄະແນນລວມໃຊ້ຄະແນນທີ່ HR ກອກ ' + rs0.peerHR + '%' : rs0.peerShort ? 'ຍັງບໍ່ຄົບຂັ້ນຕ່ຳ — ບໍ່ນັບເຂົ້າຄະແນນລວມ' : 'ຄົບຂັ້ນຕ່ຳ — ນັບເຂົ້າຄະແນນລວມ'}</span></div></div>`;
+      <span class="muted">ຈາກ <b>${rs0.n.peer}</b> ຄົນທີ່ສົ່ງແລ້ວ (ມອບໝາຍ ${new Set(p3.map(p => p.by)).size} ຄົນ · ຂັ້ນຕ່ຳ ${rs0.peerMin})<br>${rs0.yearOnly ? 'ຄົນນີ້ໃຊ້ຟອມ KPI ລວມ — ຄະແນນເພື່ອນບວກເປັນຂໍ້ທີ 22' : rs0.peerHR != null ? 'ຄະແນນລວມໃຊ້ຄະແນນທີ່ HR ກອກ ' + rs0.peerHR + '%' : rs0.peerShort ? 'ຍັງບໍ່ຄົບຂັ້ນຕ່ຳ — ບໍ່ນັບເຂົ້າຄະແນນລວມ' : 'ຄົບຂັ້ນຕ່ຳ — ນັບເຂົ້າຄະແນນລວມ'}</span></div></div>`;
     h += `<div class="card"><h3>ຟອມທີ່ກ່ຽວຂ້ອງ</h3>${ans.length ? ans.map(a => `<div style="border-top:1px solid var(--line);padding:6px 0"><div class="row">
       <span class="grow">${FORM_NAME[a.form]} · ໂດຍ ${esc(nm(a.by))} <span class="muted small">${fdate(a.at)}</span></span>
       ${a.status === 'sub' && a.sc != null ? chip(scT(a.form, a.sc), 'teal') : ''}${a.status === 'sub' ? (A.B.round.status === 'eval' ? `<button class="btn sm" data-act="reopen" data-id="${esc(a.id)}">ເປີດຄືນໃຫ້ແກ້</button>` : chip('ສົ່ງແລ້ວ', 'ok')) : chip('ເປີດຄືນແລ້ວ', 'warn')}</div>${a.pv ? `<details><summary class="tap">ເບິ່ງຄຳຕອບລາຍຂໍ້</summary>${ansDetail(a)}</details>` : ''}</div>`).join('') : '<p class="muted">ຍັງບໍ່ມີຟອມສົ່ງເຂົ້າມາ</p>'}</div>`;
@@ -3370,7 +3377,7 @@ function makeDemoStore() {
     resCsv() {
       const g = c => (G(c) || {}).name || c, f1d = x => (x == null ? '' : (Math.round(x * 10) / 10).toFixed(1));
       dlCsv(`kpi_${A.B.round.name}.csv`, [['ລະຫັດ', 'ຊື່', 'ພະແນກ', 'ກຸ່ມ', 'ດ້ານ I', 'ດ້ານ II', 'ດ້ານ III', 'ດ້ານ IV', 'ລວມ %', 'ລະດັບ', 'ປະຈຳປີ (1–5)', 'ຜົນປະຈຳປີ', 'ເພື່ອນຮ່ວມງານ %']]
-        .concat(A.B.results.map(r => [r.emp, r.name, r.dept, g(r.group), f1d(r.I), f1d(r.II), f1d(r.III), f1d(r.IV), f1d(r.total), r.grade || (r.yearOnly ? '—' : 'ບໍ່ຄົບ'), (r.year || []).map(y => y.sc.toFixed(2)).join(' / '), (r.year || []).map(y => yearLv(y.sc)).join(' / '), f1d(peerVal(r))])));
+        .concat(A.B.results.map(r => [r.emp, r.name, r.dept, g(r.group), f1d(r.I), f1d(r.II), f1d(r.III), f1d(r.IV), f1d(r.total), r.grade || (r.yearOnly ? '—' : 'ບໍ່ຄົບ'), (r.year || []).map(y => yTot(r, y).avg.toFixed(2)).join(' / '), (r.year || []).map(y => yearLv(yTot(r, y).avg)).join(' / '), f1d(peerVal(r))])));
     },
     async roundMove(el) { if (confirm(el.dataset.t + '?')) await call('roundStatus', { id: el.dataset.id, status: el.dataset.s }); },
     async roundSel(el) { A.roundSel = el.dataset.id || null; await call('boot'); },
@@ -3566,7 +3573,7 @@ function makeDemoStore() {
   });
   document.addEventListener('toggle', e => {   // ຈື່ວ່າເປີດຜູ້ປະເມີນຄົນໃດໄວ້ ບໍ່ໃຫ້ຫຸບເມື່ອລຶບ/ວາດໃໝ່
     const d = e.target;
-    if (d.classList && d.classList.contains('wp-r') && !A.wpq) A.wpOpen[d.open ? 'add' : 'delete'](d.dataset.by);
+    if (d.classList && d.classList.contains('wp-r') && d.dataset.by && !A.wpq) A.wpOpen[d.open ? 'add' : 'delete'](d.dataset.by);
   }, true);
   document.addEventListener('submit', e => {
     const f = e.target.closest('[data-submit]');

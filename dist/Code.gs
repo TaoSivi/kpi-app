@@ -165,6 +165,11 @@ const YEAR_FORM = {
 // [ຄະແນນສະເລ່ຍຕ່ຳສຸດ, ລະດັບ, ຊື່, ຄວາມໝາຍ] — ເກນດຽວກັບສູດ IF ໃນ Excel
 const YEAR_LV = [[4.5, 5, 'ດີເລີດ', 'ເກີນຄາດໝາຍ — ສາມາດເປັນແບບຢ່າງ'], [3.5, 4, 'ດີ', 'ປະຕິບັດໄດ້ຄົບຕາມຄາດໝາຍ'], [2.5, 3, 'ພໍໃຊ້', 'ຢູ່ໃນລະດັບທີ່ຍອມຮັບໄດ້'],
   [1.5, 2, 'ຕ້ອງປັບປຸງ', 'ຕ່ຳກວ່າຄາດໝາຍ — ຕ້ອງການການຊ່ວຍເຫຼືອ'], [-1, 1, 'ບໍ່ຜ່ານ', 'ຕ່ຳກວ່າຄາດໝາຍຫຼາຍ']];
+// ບວກຄະແນນເພື່ອນ (%) ເປັນຂໍ້ສຸດທ້າຍ (ທີ 22) ຂອງຟອມປະຈຳປີ: 100% = 5. ບໍ່ມີຄະແນນເພື່ອນ (null) → ຄິດຈາກຂໍ້ຂອງຟອມຢ່າງດຽວ
+function yearPlus(v, peer) {
+  const r2 = x => Math.round((x + 1e-9) * 100) / 100, pt = peer == null ? null : r2(peer / 20), L = pt == null ? v : v.concat(pt), sum = r2(L.reduce((a, b) => a + b, 0));
+  return { pt, sum, max: L.length * 5, avg: r2(sum / L.length) };
+}
 function yearLv(x) { const l = YEAR_LV.find(r => x >= r[0]); return `${l[1]} - ${l[2]}`; }
 
 const DEFAULT_CONFIG = {
@@ -378,7 +383,7 @@ function validateConfig(cfg) {
   return errs;
 }
 
-if (typeof module !== 'undefined') module.exports = { DEFAULT_CONFIG, YEAR_FORM, yearLv, GRADES, FORM_KINDS, wavg, round1, grade, gradeText, hasSub, score, effG, validateConfig };
+if (typeof module !== 'undefined') module.exports = { DEFAULT_CONFIG, YEAR_FORM, yearLv, yearPlus, GRADES, FORM_KINDS, wavg, round1, grade, gradeText, hasSub, score, effG, validateConfig };
 
 
 /* ===== server.js ===== */
