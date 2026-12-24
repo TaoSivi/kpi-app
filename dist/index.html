@@ -1925,20 +1925,33 @@ function makeDemoStore() {
     const t = $('#toast'); t.textContent = msg; t.className = 'show ' + (kind || '');
     clearTimeout(toastT); toastT = setTimeout(() => { t.className = ''; }, kind === 'err' ? 5000 : 2500);
   }
+  async function send(req) {
+    if (A.mode === 'demo') return handle(JSON.parse(JSON.stringify(req)), A.store);
+    const res = await fetch(A.api, { method: 'POST', body: JSON.stringify(req), headers: { 'Content-Type': 'text/plain;charset=utf-8' } });
+    return res.json();
+  }
+  // ໜ້າຜົນ/ຕິດຕາມ: ດຶງຂໍ້ມູນໃໝ່ງຽບໆ ເມື່ອເປີດໜ້າ ຫຼື ກັບມາແຖບນີ້ (ຄົນອື່ນ ຫຼື ແຖບອື່ນ ອາດແກ້ໄປແລ້ວ). ກຳລັງພິມຢູ່ ຫຼື ມີຄຳສັ່ງອື່ນແລ່ນ = ບໍ່ແຕະໜ້າຈໍ
+  async function refresh() {
+    if (!A.B || A.busy || A.quiet || document.hidden || !/^#(res|print|hr\/(results|map|progress))/.test(location.hash) || Date.now() - A.at < 10000) return;
+    const at = A.at, t = LSG(tokKey()), hash = location.hash; let r;
+    A.quiet = true;
+    try { r = await send({ a: 'boot', t, round: A.roundSel }); } catch (e) { /* ເນັດຂັດຂ້ອງ: ໃຊ້ຂໍ້ມູນເກົ່າໄປກ່ອນ */ }
+    A.quiet = false;
+    const typing = [...document.querySelectorAll('#view input, #view textarea')].some(x => x === document.activeElement || (x.type !== 'checkbox' && x.value !== x.defaultValue));
+    if (!r || !r.ok || A.busy || A.at !== at || LSG(tokKey()) !== t || location.hash !== hash || typing) return;
+    A.at = Date.now();
+    if (JSON.stringify(r.boot) !== JSON.stringify(A.B)) { A.B = r.boot; render(); }
+  }
   async function call(a, extra, opt) {
     if (A.busy) return { ok: false, busy: true };          // ກັນກົດຊ້ຳ ຕອນເນັດຊ້າ
     A.busy = true; $('#busy').hidden = false;
     const req = Object.assign({ a, t: LSG(tokKey()), round: A.roundSel }, extra || {});
     let r;
     try {
-      if (A.mode === 'demo') r = handle(JSON.parse(JSON.stringify(req)), A.store);
-      else {
-        const res = await fetch(A.api, { method: 'POST', body: JSON.stringify(req), headers: { 'Content-Type': 'text/plain;charset=utf-8' } });
-        r = await res.json();
-      }
+      r = await send(req);
     } catch (e) { r = { ok: false, err: 'ເຊື່ອມຕໍ່ບໍ່ໄດ້ — ກວດອິນເຕີເນັດ ແລ້ວລອງໃໝ່' }; }
     A.busy = false; $('#busy').hidden = true;
-    if (r.ok) { if (r.token) LSS(tokKey(), r.token); if (r.boot) A.B = r.boot; }
+    if (r.ok) { if (r.token) LSS(tokKey(), r.token); if (r.boot) { A.B = r.boot; A.at = Date.now(); } }
     else if (r.err === 'ກະລຸນາເຂົ້າລະບົບໃໝ່') { LSS(tokKey(), null); A.B = null; }
     if (!r.ok) toast(r.err, 'err');
     if (!(opt && opt.noRender)) render();
@@ -3672,7 +3685,9 @@ function makeDemoStore() {
       call('logout', {}, { noRender: true }).then(() => call('login', { code, pin: '1234' })).then(r => { if (r.ok) go('#home'); });
     }
   });
-  window.addEventListener('hashchange', render);
+  window.addEventListener('hashchange', () => { render(); refresh(); });
+  document.addEventListener('visibilitychange', refresh);
+  window.addEventListener('focus', refresh);
 
   // ---------- start ----------
   const qApi = new URLSearchParams(location.search).get('api');

@@ -54,6 +54,7 @@ function gasStore() {
         sh.clearContents();
         sh.getRange(1, 1, values.length, keys.length).setNumberFormat('@').setValues(values);
       }
+      SpreadsheetApp.flush();   // ຂຽນໃຫ້ແລ້ວກ່ອນປົດລັອກ — ບໍ່ດັ່ງນັ້ນຄຳສັ່ງຖັດໄປອາດອ່ານຂໍ້ມູນເກົ່າ ແລ້ວບັນທຶກທັບ
     },
     hash(s) {
       return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + s, Utilities.Charset.UTF_8)
