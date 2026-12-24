@@ -7,12 +7,14 @@ const as = (c, a, q) => { const r = handle({ a, t: tok[c], ...q }, st); assert.o
 const F = YEAR_FORM.id, P = 'peer-spec', n = as('H01', 'boot').config.forms.find(f => f.id === P).items.length;
 as('H01', 'evalAdd', { emps: ['S01'], fids: [P], raters: ['S02', 'V01'] });
 as('H01', 'evalAdd', { emps: ['S01'], fids: [F], raters: ['HS1'] });
-st.raw().peers.push({ round: 'R2026', emp: 'S01', by: 'S02', form: 5, fid: F });   // ຂໍ້ມູນເກົ່າ ກ່ອນຈຳກັດ 1 ຄົນ
 as('H01', 'roundStatus', { id: 'R2026', status: 'eval' });
 as('S02', 'answerSubmit', { form: 3, emp: 'S01', fid: P, ans: { v: Array(n).fill(60), note: 'ZQNOTE', cm: { 'v.0': 'ZQCM' } } });
 as('V01', 'answerSubmit', { form: 3, emp: 'S01', fid: P, ans: { v: [100].concat(Array(n - 1).fill(90)) } });
-as('S02', 'answerSubmit', { form: 5, emp: 'S01', fid: F, ans: { v: Array(21).fill(3), note: 'B', cm: { 'v.0': 'b' } } });
 as('HS1', 'answerSubmit', { form: 5, emp: 'S01', fid: F, ans: { v: [4].concat(Array(20).fill(5)), note: 'A' } });
+// ຂໍ້ມູນເກົ່າ ກ່ອນຈຳກັດ 1 ຄົນ: S02 ເຄີຍສົ່ງແລ້ວ
+st.raw().peers.push({ round: 'R2026', emp: 'S01', by: 'S02', form: 5, fid: F });
+const a5 = st.raw().answers.find(a => a.form === 5);
+st.raw().answers.push({ ...a5, id: 'old2', by: 'S02', ans: { ...a5.ans, v: Array(21).fill(3), note: 'B', cm: { 'v.0': 'b' } } });
 const mine = b => b.results.find(x => x.emp === 'S01');
 const check = (b, who) => {
   const r = mine(b);

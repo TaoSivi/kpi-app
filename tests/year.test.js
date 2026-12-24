@@ -4,7 +4,7 @@ const { handle } = require('../src/server.js');
 const { yearLv, yearPlus, yearMean, YEAR_FORM } = require('../src/scoring.js');
 const { memStore } = require('./helpers.js');
 const store = memStore(), tok = {};
-for (const c of ['H01', 'HS1', 'S01', 'S02']) tok[c] = handle({ a: 'login', code: c, pin: '1234' }, store).token;
+for (const c of ['H01', 'HS1', 'S01', 'S02', 'V01']) tok[c] = handle({ a: 'login', code: c, pin: '1234' }, store).token;
 const as = (c, a, x) => handle(Object.assign({ a, t: tok[c] }, x || {}), store), ok = r => { assert.equal(r.ok, true, r.err); return r.boot; };
 const F = YEAR_FORM.id, v4 = Array(21).fill(4), sub = (c, v) => as(c, 'answerSubmit', { form: 5, emp: 'S01', fid: F, ans: { v, note: 'n' } });
 
@@ -74,6 +74,10 @@ ok(add(['S02'])); ok(add(['V01'])); assert.deepEqual(by5(), ['V01']);
 ok(imp(['S02'])); assert.deepEqual(by5(), ['S02']);
 ok(add(['HS1', 'S01'])); assert.deepEqual(by5(), ['HS1']);                                    // ຕົນເອງຖືກຂ້າມ; ຄຳຕອບເກົ່າຂອງ HS1 (ສົ່ງແລ້ວ) ນັບຄືນ
 for (const r of [add(['S02']), imp(['S02']), imp(['S02'], true)]) assert.match(r.err, /ສົ່ງ/);
-store.raw().peers.push({ round: 'R2026', emp: 'S01', by: 'S02', form: 5, fid: F });            // ຂໍ້ມູນເກົ່າມີ 2 ຄົນ: ລຶບອອກ 1 ໄດ້
-ok(add(['HS1'], { remove: true })); assert.deepEqual(by5(), ['S02']);
+store.raw().peers.push({ round: 'R2026', emp: 'S01', by: 'S02', form: 5, fid: F });            // ຂໍ້ມູນເກົ່າມີ 2 ຄົນ
+const f5 = c => ok(as(c, 'boot')).duties.filter(d => d.kind === 'f5' && d.emp === 'S01').length;
+assert.deepEqual(by5(), ['HS1']); assert.equal(f5('S02'), 0); assert.equal(sub('S02', v4).ok, false);   // ຄົນທີ 2 ບໍ່ເຫັນວຽກ ແລະ ສົ່ງບໍ່ໄດ້
+ok(add(['HS1'], { remove: true })); assert.deepEqual(by5(), []);
+ok(add(['V01'])); store.raw().peers.push({ round: 'R2026', emp: 'S01', by: 'S02', form: 5, fid: F });
+assert.deepEqual([f5('V01'), f5('S02'), sub('S02', v4).ok], [1, 0, false]); ok(sub('V01', v4));          // ຍັງບໍ່ມີໃຜສົ່ງ: ຄົນທຳອິດເທົ່ານັ້ນ
 console.log('year form: all passed');

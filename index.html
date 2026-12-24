@@ -1214,6 +1214,9 @@ function pairsOf(X, r, e, f) {
   const rows = X.db.peers.filter(p => p.round === r.id && p.emp === e.code && (p.form || 3) === f && (f !== 3 || p.fid)), out = [], seen = new Set();
   const add = (by, fid) => { const k = by + '|' + fid; if (!seen.has(k)) { seen.add(k); out.push({ by, fid }); } };
   for (const p of rows) add(p.by, f === 1 ? ovId(e) : (p.fid && X.cfg.forms.some(x => x.id === p.fid) ? p.fid : defaultFormId(X, e, f)));
+  // ຟອມ KPI ລວມ: ຄົນທີ 2 ປະເມີນບໍ່ໄດ້ — ເອົາຄົນທີ່ສົ່ງແລ້ວ, ຍັງບໍ່ມີໃຜສົ່ງ = ຄົນທຳອິດທີ່ຖືກມອບໝາຍ.
+  // ຂໍ້ມູນເກົ່າທີ່ສົ່ງແລ້ວ 2 ຄົນ ຍັງຢູ່ທັງສອງ ໃຫ້ HR ເລືອກລຶບເອງ
+  if (f === 5 && out.length > 1) { const s = X.subAns(r.id, 5, e.code).map(a => a.by), d = out.filter(p => s.includes(p.by)); return d.length ? d : out.slice(0, 1); }
   return out;
 }
 const evaluators = (X, r, e, f) => [...new Set(pairsOf(X, r, e, f).map(p => p.by))];
