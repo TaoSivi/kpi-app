@@ -2444,6 +2444,8 @@ function makeDemoStore() {
       ${r.grade || r.yearOnly ? '' : '<p class="muted">ຍັງບໍ່ຄົບ: ຍັງບໍ່ມີໄຟລ໌ KPI ຫຼື ຜູ້ປະເມີນຍັງບໍ່ໄດ້ສົ່ງຟອມປະເມີນລວມ</p>'}</div>
       ${r.yearOnly ? '' : `<div class="card">${resBody(r, true)}</div>`}${yearCard(r)}${yearPeer(r, true)}${can('results') ? formScores(emp) + `<a class="btn block no-print" href="#print/${esc(emp)}">${ic('print')} ພິມຟອມ (A4)</a>` : anonScores(r)}`;
   }
+  // ຊື່ຜູ້ເຊັນ HR: ຈາກລາຍຊື່ພະນັກງານ ຕຳແໜ່ງ "ຫົວໜ້າ…ບຸກຄະລາກອນ" (ບໍ່ຂຽນຊື່ຄົນໄວ້ໃນໂຄດ)
+  const hrSigner = () => (A.B.staff.find(s => s.active !== false && /^ຫົວ(ໜ|ຫນ)້າ.*(ບຸກຄະລາກອນ|HR)/.test(s.pos || '')) || {}).name || '';
   function vPrint(emp) {
     const r = A.B.results.find(x => x.emp === emp), e = S(emp);
     if (!r || !e || !can('results')) return notFound();   // ພິມໄດ້ສະເພາະຜູ້ມີສິດ "ຜົນ" (HR)
@@ -2453,7 +2455,7 @@ function makeDemoStore() {
       <p>ຊື່ ແລະ ນາມສະກຸນ: <b>${esc(e.name)}</b> &nbsp; ລະຫັດ: ${esc(e.code)}<br>ຕຳແໜ່ງ: ${esc(e.pos)} &nbsp; ພະແນກ: ${esc(e.dept)} &nbsp; ກຸ່ມ: ${esc(G(e.group).name)}</p>
       ${r.yearOnly ? yearCard(r) + yearPeer(r) : resBody(r)}
       <p><b>ຜົນການປະເມີນ:</b> ${r.yearOnly ? (yAvg(r) == null ? '—' : scT(5, yAvg(r))) : r.total == null ? '—' : f1d(r.total) + '%'} ${r.grade ? '— ລະດັບ ' + r.grade + ' (' + esc(gradeText(r.grade)) + ')' : ''}</p>
-      <div class="sign"><div>ຫົວໜ້າສາຍງານ<br>(ຜູ້ປະເມີນ)<br><br>${esc(r.yearOnly && r.year.length ? r.year.map(y => nm(y.by)).join(', ') : nm(ownerOf(e)))}</div><div>ຫົວໜ້າ HR</div><div>ພະນັກງານ<br>(ຜູ້ຮັບການປະເມີນ)<br><br>${esc(e.name)}</div></div><img class="lh bot" src="${LETTERHEAD.bot}" alt=""></div>`;
+      <div class="sign"><div>ຫົວໜ້າ HR<br><br><br>${esc(hrSigner())}</div><div>ຫົວໜ້າສາຍງານ<br>(ຜູ້ປະເມີນ)<br><br>${esc(r.yearOnly && r.year.length ? r.year.map(y => nm(y.by)).join(', ') : nm(ownerOf(e)))}</div><div>ພະນັກງານ<br>(ຜູ້ຮັບການປະເມີນ)<br><br>${esc(e.name)}</div></div><img class="lh bot" src="${LETTERHEAD.bot}" alt=""></div>`;
   }
 
   // ---------- HR ----------
