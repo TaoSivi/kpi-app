@@ -366,7 +366,7 @@
     let h = `<a class="back" href="${backTo(e.code)}">${ic('back')} ກັບຄືນ</a><div class="card fhead"><div class="fh-top"><div class="avatar lg" aria-hidden="true">${esc(initial(e.name))}</div>
       <div class="grow"><div class="fh-kind"><span class="chip fkind">${esc(kind)}</span></div>
       <h1>${esc(e.name)}</h1><div class="muted">${esc(e.pos)} · ${esc(e.dept)} · ກຸ່ມ ${esc(g.name)}</div></div>${done ? chip('ສົ່ງແລ້ວ ' + fdate(prev.at), 'ok') + (prev.sc != null ? chip('ຄະແນນລວມຟອມນີ້ ' + scT(n, prev.sc), 'teal') : '') : ''}</div>`;
-    if (done) h += `<div class="alert ok" style="margin:14px 0 0">ທ່ານສົ່ງຟອມນີ້ແລ້ວ. ຖ້າຕ້ອງແກ້ ໃຫ້ຕິດຕໍ່ HR.</div>`;
+    if (done) h += `<div class="alert ok" style="margin:14px 0 0">ທ່ານສົ່ງຟອມນີ້ແລ້ວ — ແກ້ບໍ່ໄດ້. ຖ້າຕ້ອງແກ້ ໃຫ້ HR ເປີດຄືນໃຫ້.</div>`;
     else {
       if (n === 5) h += `<div class="fnote" style="margin-top:12px">${ic('target')} <div>ກົດໃຫ້ຄະແນນ <b>1–5</b> ທຸກຂໍ້:${YEAR_LV.map(l => `<div class="small"><b>${l[1]} ${l[2]}</b> — ${l[3]}</div>`).join('')}</div></div>`;
       else h += `<div class="fnote" style="margin-top:12px">${ic('target')} <span>ໃສ່ <b>% ທີ່ໄດ້</b> (0–100) ຂອງແຕ່ລະຂໍ້. ກົດຕົວເລກດ້ານລຸ່ມເພື່ອເລືອກໄວ. ເປົ້າໝາຍຂອງແຕ່ລະຂໍ້ສະແດງໃຫ້ເຫັນ.</span></div>`;
@@ -405,7 +405,7 @@
       h += cats.map((c, ci) => sec('y' + ci, ci + 1, esc(c), '', '', its.map((it, i) => [it, i]).filter(x => x[0].g === c).map(([it, i], k) => yrow(it, i, k)).join(''))).join('');
     } else for (const [name, its] of sp.groups) if (its.length && !noKpi && name !== 'sup') h += sec(name, ...SEC[name], name === 'sac' && (g.iiRows || []).length ? iiRows(its, sv(name) && sv(name)[0]) : its.map((it, i) => prow(name, i, it, sv(name) && sv(name)[i])).join(''));
     if (n === 1 && !noKpi && !g.w[3] && (g.iv0 || []).length) h += sec('iv0', 'IV', 'ເສດຖະກິດ ການເມືອງ-ສັງຄົມ', 'ໄຟລ໌ KPI ໃຫ້ນ້ຳໜັກດ້ານນີ້ 0%', '0%', roRows(g.iv0));
-    if (!noForm) h += `<section class="card fsec"><div class="fsec-h"><span class="snum">${ic('file')}</span><div class="grow"><h2>ຄຳເຫັນ</h2></div></div><div class="tgrid">${sp.texts.map(t =>
+    if (!noForm) h += `<section class="card fsec"><div class="fsec-h"><span class="snum">${ic('file')}</span><div class="grow"><h2>ຄຳເຫັນ</h2>${done ? '<div class="muted small">ສົ່ງແລ້ວ — ແກ້ບໍ່ໄດ້. ຖ້າຕ້ອງແກ້ ໃຫ້ HR ເປີດຄືນໃຫ້.</div>' : ''}</div></div><div class="tgrid">${sp.texts.map(t =>
       `<label class="f${t === 'cmt' || sp.texts.length === 1 ? ' wide' : ''}"><span>${TEXT_T[t]}</span><textarea class="in" data-t="${t}" maxlength="2000" ${done ? 'disabled' : ''}>${esc(st[t])}</textarea></label>`).join('')}</div></section>`;
     h += `</div>`;
     if (!done && !noForm) {

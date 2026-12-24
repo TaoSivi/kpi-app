@@ -33,6 +33,13 @@ assert.deepEqual([r.total, r.II, r.parts], [before.total, before.II, before.part
 assert.deepEqual(b.hr.progress.find(p => p.emp === 'S01').f5, { done: 1, of: 1 });
 assert.equal(ok(as('S01', 'boot')).results[0].year[0].sc, 4.52);                               // ເຈົ້າຕົວເຫັນຜົນ ຄືກັບ KPI
 assert.ok(!ok(as('S02', 'boot')).results.some(x => x.emp === 'S01'));                          // ຄົນອື່ນບໍ່ເຫັນ
+// ສົ່ງແລ້ວ = ລັອກ; ເປີດຄືນໄດ້ແຕ່ HR (ຜູ້ປະເມີນເອງ ບໍ່ໄດ້); ຄະແນນເກົ່າຍັງຢູ່ໃຫ້ແກ້
+const aid = b.hr.answers.find(a => a.form === 5).id;
+assert.equal(sub('HS1', v4).ok, false);
+assert.equal(as('HS1', 'answerReopen', { id: aid }).ok, false);
+ok(as('H01', 'answerReopen', { id: aid }));
+assert.equal(ok(as('HS1', 'boot')).answersMine.find(a => a.form === 5).ans.v.length, 21);
+ok(sub('HS1', v4));
 ok(as('H01', 'evalAdd', { emps: ['S01'], fids: [F], raters: ['HS1'], remove: true }));
 assert.equal(ok(as('H01', 'boot')).results.find(x => x.emp === 'S01').year.length, 0);
 console.log('year form: all passed');

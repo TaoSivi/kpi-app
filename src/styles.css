@@ -558,3 +558,5 @@ summary.tap { border: 1.5px solid var(--line-2); background: #fff; }
 .rate button[aria-pressed=true] { background: var(--pri); border-color: var(--pri); color: #fff; }
 .rate button:disabled { cursor: default; }
 .qrow.yrow.miss .qtx::after { content: " · ກະລຸນາໃຫ້ຄະແນນ 1–5"; }
+/* ຟອມທີ່ສົ່ງແລ້ວ: ຊ່ອງທີ່ລັອກ ເປັນສີເທົາ */
+#fm .in:disabled { background: #e9eeec; border-style: dashed; color: var(--muted); -webkit-text-fill-color: var(--muted); opacity: 1; cursor: not-allowed; resize: none; }
