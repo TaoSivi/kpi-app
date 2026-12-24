@@ -1720,6 +1720,7 @@ function duties(X, u, r) {
 function boot(X, u, req) {
   const r = X.round(req.round), P = X.perms(u), full = P.has('staff') || P.has('roles');
   const hr = ['progress', 'peers', 'staff', 'round'].some(p => P.has(p));
+  const who = P.has('peers') || P.has('progress') || P.has('results');   // ຮູ້ໄດ້ວ່າໃຜປະເມີນໃຜ
   const evals = X.active().filter(X.evaluated);
   let results = [];
   if (r && P.has('results')) results = evals.map(e => result(X, r, e));
@@ -1727,10 +1728,10 @@ function boot(X, u, req) {
   else if (r)
     results = evals.filter(e => e.code === u.code || (r.status === 'published' && (e.sup === u.code || X.owner(e) === u.code))).map(e => anonResult(X, r, e));   // owner 2026-12-15: show peer/sub average from the 1st answer (no 1-rater hiding)
   const out = {
-    me: Object.assign(pub(u, true), { perms: [...P], own: X.owner(u) }), staff: (full ? X.db.staff : X.active()).map(s => Object.assign(pub(s, full), { own: X.owner(s) })), config: X.cfg,
+    me: Object.assign(pub(u, true), { perms: [...P] }, who ? { own: X.owner(u) } : {}), staff: (full ? X.db.staff : X.active()).map(s => Object.assign(pub(s, full), who ? { own: X.owner(s) } : {})), config: X.cfg,
     roles: X.db.roles,
     rounds: X.db.rounds, round: r,
-    kpi: r ? X.db.kpi.filter(k => k.round === r.id && k.status !== 'peer' && canSeeKpi(X, u, k)) : [],
+    kpi: r ? X.db.kpi.filter(k => k.round === r.id && k.status !== 'peer' && canSeeKpi(X, u, k)).map(k => (P.has('results') || !k.ex ? k : Object.assign({}, k, { ex: Object.assign({}, k.ex, { peerHR: undefined }) }))) : [],   // ຄະແນນເພື່ອນທີ່ HR ກອກ ບໍ່ແມ່ນເນື້ອໃນ KPI
     duties: duties(X, u, r),
     answersMine: r ? X.db.answers.filter(a => a.round === r.id && a.by === u.code && liveAns(X, a)).map(a => Object.assign({}, a, { sc: ansPct(X, a) })) : [],
     results, hr: null,
@@ -1738,13 +1739,13 @@ function boot(X, u, req) {
   };
   if (hr && r) {
     out.hr = {
-      peers: X.db.peers.filter(p => p.round === r.id && (p.form || 3) === 3),
-      assign: evals.map(e => {
+      peers: !who ? [] : X.db.peers.filter(p => p.round === r.id && (p.form || 3) === 3),
+      assign: !who ? [] : evals.map(e => {
         const f = {}, custom = {};
         for (const n of [1, 2, 3, 4, 5]) { f[n] = evaluators(X, r, e, n); custom[n] = X.db.peers.some(p => p.round === r.id && p.emp === e.code && (p.form || 3) === n); }
         return { emp: e.code, f, custom };
       }),
-      evals: evals.flatMap(e => [1, 2, 3, 4, 5].flatMap(n => pairsOf(X, r, e, n).map(p => ({ emp: e.code, by: p.by, form: n, fid: p.fid })))),
+      evals: !who ? [] : evals.flatMap(e => [1, 2, 3, 4, 5].flatMap(n => pairsOf(X, r, e, n).map(p => ({ emp: e.code, by: p.by, form: n, fid: p.fid })))),
       stale: P.has('progress') ? staleAns(X, r).length : 0,
       answers: !P.has('progress') ? [] : X.db.answers.filter(a => a.round === r.id && liveAns(X, a)).map(a => ({ id: a.id, form: a.form, fid: a.ans && a.ans.f, emp: a.emp, by: a.by, status: a.status, at: a.at, sc: P.has('results') ? ansPct(X, a) : undefined, pv: P.has('results') && a.form !== 1 && a.status === 'sub' && a.ans ? { v: a.ans.v, w: a.ans.w, note: a.ans.note, cm: a.ans.cm } : undefined })),
       progress: evals.map(e => {

@@ -24,4 +24,16 @@ as('H01', 'roundStatus', { id: 'R2026', status: 'closed' });
 const pub = as('H01', 'roundStatus', { id: 'R2026', status: 'published' });
 check(as('HS1', 'boot'), 'HS1');                                              // ຫົວໜ້າ ຫຼັງປະກາດ
 assert.deepEqual(mine(pub).year.map(y => y.by).sort(), ['HS1', 'S02']);       // HR ຍັງເຫັນຊື່
+// ຂໍ້ມູນອື່ນໃນ boot: ບໍ່ບອກວ່າໃຜເປັນຜູ້ປະເມີນລວມຂອງໃຜ, ແລະ KPI ທີ່ຫົວໜ້າເຫັນ ບໍ່ມີຄະແນນເພື່ອນທີ່ HR ກອກ
+as('H01', 'roundCreate', { name: 'ປີ 2027' });
+as('H01', 'kpiUpload', { list: [{ emp: 'S01', items: [{ t: 'x', w: 75 }] }] });
+as('H01', 'evalAdd', { emps: ['S01'], fids: ['overall:SPEC'], raters: ['HS1'] });
+as('H01', 'peerSet', { emp: 'S01', v: 77 });
+const hs = as('HS1', 'boot'), s1 = as('S01', 'boot'), k = b => b.kpi.find(x => x.emp === 'S01');
+assert.ok(k(hs) && k(hs).items.length); assert.ok(!JSON.stringify(k(hs)).includes('peerHR')); assert.equal(k(as('H01', 'boot')).ex.peerHR, 77);
+for (const b of [hs, s1]) { assert.ok(!('own' in b.me)); assert.ok(b.staff.every(s => !('own' in s))); }
+assert.equal(as('H01', 'boot').staff.find(s => s.code === 'S01').own, 'HS1');
+as('H01', 'roleSave', { role: { code: 'STAFFONLY', name: 'x', perms: ['staff'] } });
+st.raw().staff.find(s => s.code === 'V01').roles = ['STAFFONLY'];
+const so = as('V01', 'boot'); assert.deepEqual([so.hr.evals, so.hr.assign, so.hr.peers], [[], [], []]);
 console.log('anon: passed');
