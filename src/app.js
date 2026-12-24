@@ -282,7 +282,7 @@
     return h + myScore();
   }
 
-  // ---------- ເລືອກຄົນທີ່ຈະປະເມີນເອງ (ຟອມດຽວ, ບໍ່ຈຳກັດຈຳນວນ; ຜູ້ຖືກປະເມີນບໍ່ເຫັນວ່າໃຜເລືອກ) ----------
+  // ---------- ເລືອກຄົນທີ່ຈະປະເມີນເອງ (ຟອມດຽວ; ຄົນໜຶ່ງຖືກປະເມີນໄດ້ບໍ່ເກີນ P.max ຄົນ; ຜູ້ຖືກປະເມີນບໍ່ເຫັນວ່າໃຜເລືອກ) ----------
   const pickForm = () => { const P = A.B.pick; return P && openRound() ? A.B.config.forms.find(f => f.id === P.fid) : null; };
   function gotCard() {
     const g = (A.B.pick || {}).got;
@@ -302,15 +302,16 @@
     if (!F) return notFound();
     const L = A.pick || (A.pick = P.mine.slice()), q = (A.pq || '').trim().toLowerCase();
     const sent = new Set(A.B.duties.filter(d => d.kind === 'f3' && d.fid === P.fid && d.done).map(d => d.emp));
+    const has = new Set(A.B.duties.filter(d => d.kind === 'f3').map(d => d.emp).concat(P.mine));   // ຂ້ອຍນັບຢູ່ໃນ P.n ແລ້ວ
     const people = A.B.staff.filter(s => s.code !== me().code && s.active !== false && G(s.group) && (!q || (s.name + ' ' + (s.dept || '') + ' ' + (s.pos || '')).toLowerCase().includes(q)))
       .sort((x, y) => x.name.localeCompare(y.name));   // ບໍ່ຍ້າຍແຖວຕອນຕິກ: ຄົນທີ່ເລືອກ ຂຶ້ນຢູ່ແຖບດ້ານເທິງແລ້ວ
     return `<a class="back" href="#home">${ic('back')} ກັບຄືນ</a><h1>ເລືອກຄົນທີ່ຈະປະເມີນ</h1>
-      <p class="muted">${esc(F.name)}<br>ເລືອກໄດ້ບໍ່ຈຳກັດ · ຄົນທີ່ຖືກປະເມີນ ບໍ່ເຫັນວ່າໃຜປະເມີນ</p>
+      <p class="muted">${esc(F.name)}<br>ຄົນໜຶ່ງ ມີເພື່ອນປະເມີນໄດ້ ${P.max} ຄົນ — ຄົນທີ່ຄົບແລ້ວ ເລືອກອີກບໍ່ໄດ້ · ຄົນທີ່ຖືກປະເມີນ ບໍ່ເຫັນວ່າໃຜປະເມີນ</p>
       <div class="card">${selBar(L, 'pick')}<input class="in" id="pq" placeholder="ຄົ້ນຫາຊື່ / ພະແນກ" value="${esc(A.pq || '')}" style="margin-bottom:8px">
       <div class="asglist">${people.map(s => {
-        const on = L.includes(s.code), lock = sent.has(s.code);
-        return `<label class="check" style="border-bottom:1px solid var(--line)"><input type="checkbox" class="pk" value="${esc(s.code)}" ${on ? 'checked' : ''} ${lock ? 'disabled' : ''}>
-          <span class="grow">${esc(s.name)} <span class="muted small">${esc([s.pos, s.dept].filter(Boolean).join(' · '))}</span></span>${lock ? chip('ສົ່ງແລ້ວ', 'ok') : ''}</label>`;
+        const on = L.includes(s.code), lock = sent.has(s.code), n = (P.n || {})[s.code] || 0, full = !on && !has.has(s.code) && n >= P.max;
+        return `<label class="check" style="border-bottom:1px solid var(--line);flex-wrap:nowrap"><input type="checkbox" class="pk" value="${esc(s.code)}" ${on ? 'checked' : ''} ${lock || full ? 'disabled' : ''}>
+          <span class="grow" style="min-width:0">${esc(s.name)} <span class="muted small">${esc([s.pos, s.dept].filter(Boolean).join(' · '))}</span></span>${lock ? chip('ສົ່ງແລ້ວ', 'ok') : chip((full ? 'ຄົບ ' : '') + n + '/' + P.max, full ? 'warn' : 'grey')}</label>`;
       }).join('') || '<p class="muted">ບໍ່ພົບ</p>'}</div></div>
       <div class="fbar no-print"><div class="fb-prog"><div class="t">ເລືອກແລ້ວ ${L.length} ຄົນ</div></div><button class="btn pri" data-act="pickSave">${ic('check')} ບັນທຶກ</button></div>`;
   }
@@ -1377,7 +1378,7 @@
     h += `
     <fieldset id="cfg\" ${locked ? 'disabled' : ''} style="border:0;padding:0;margin:0">
       <div class="card"><label class="f"><span>ຊື່ບໍລິສັດ (ສະແດງໃນໃບພິມ)</span><input class="in" id="c-org" value="${esc(C.orgName || '')}"></label>
-        <label class="f"><span>ຜູ້ປະເມີນເພື່ອນຮ່ວມງານ ຂັ້ນຕ່ຳຕໍ່ຄົນ (ຕ່ຳກວ່ານີ້ ບໍ່ນັບຄະແນນເພື່ອນ)</span><input class="in" id="c-pmin" type="number" min="1" max="50" value="${C.peerMin || 3}"></label></div>`;
+        <label class="f"><span>ຜູ້ປະເມີນເພື່ອນຮ່ວມງານ ຂັ້ນຕ່ຳຕໍ່ຄົນ (ຕ່ຳກວ່ານີ້ ບໍ່ນັບຄະແນນເພື່ອນ)</span><input class="in" id="c-pmin" type="number" min="1" max="${(A.B.pick || {}).max || 5}" value="${C.peerMin || 3}"></label></div>`;
     for (const [k, g] of Object.entries(C.groups)) {
       h += `<details class="card" data-g="${k}"><summary><b>${esc(g.name)}</b> — ${g.w.join(' / ')}</summary>
         <div class="scroll"><table class="tbl"><tr><th>ດ້ານ I</th><th>II</th><th>III</th><th>IV</th></tr><tr>${g.w.map((v, i) => `<td>${num('w', i, v)}</td>`).join('')}</tr>

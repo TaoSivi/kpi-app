@@ -1474,11 +1474,17 @@ function myPin(X, u, req) {
 // ມອບໝາຍແບບງ່າຍ: ຕິກ "ໃຜຖືກປະເມີນ" + "ຟອມ (ຫຼາຍອັນ)" + "ຜູ້ປະເມີນ" ແລ້ວເພີ່ມທຸກຄູ່ພ້ອມກັນ (ຫຼື ເອົາອອກ). ບໍ່ແຕະລາຍການອື່ນ.
 // req = {emps:[ລະຫັດ], fids:[ລະຫັດຟອມ | 'overall'], raters:[ລະຫັດ], remove?:true}
 // ---------- ເລືອກຄົນປະເມີນເອງ (ຟອມດຽວ) ----------
-// ທຸກຄົນເລືອກໄດ້ເອງວ່າຈະປະເມີນໃຜ ດ້ວຍຟອມເພື່ອນ (pickFid) ບໍ່ຈຳກັດຈຳນວນ. ຜູ້ຖືກປະເມີນບໍ່ເຫັນວ່າໃຜເລືອກ (ເຫັນແຕ່ HR).
+// ທຸກຄົນເລືອກໄດ້ເອງວ່າຈະປະເມີນໃຜ ດ້ວຍຟອມເພື່ອນ (pickFid); ແຕ່ຄົນໜຶ່ງມີເພື່ອນປະເມີນໄດ້ບໍ່ເກີນ PEER_MAX ຄົນ. ຜູ້ຖືກປະເມີນບໍ່ເຫັນວ່າໃຜເລືອກ (ເຫັນແຕ່ HR).
 // shortcut: ຟອມ ແລະ ຈຳນວນ ຂຽນຕາຍໄວ້ນີ້, ຖ້າ HR ຢາກປ່ຽນເອງ ຍ້າຍໄປໄວ້ໃນ config
-// ຟອມ = ຟອມເພື່ອນຂອງກຸ່ມທຳອິດທີ່ໃຊ້ (ທຸກກຸ່ມໃຊ້ຟອມດຽວ); ບໍ່ຈຳກັດຈຳນວນຄົນທີ່ເລືອກ
+// ຟອມ = ຟອມເພື່ອນຂອງກຸ່ມທຳອິດທີ່ໃຊ້ (ທຸກກຸ່ມໃຊ້ຟອມດຽວ)
 const pickFid = X => { for (const g of Object.values(X.cfg.groups)) if (g.split.peer > 0 && X.cfg.forms.some(f => f.id === (g.fs || {}).peer)) return g.fs.peer; return ''; };
 const peerMin = X => Number(X.cfg.peerMin) || 3;
+const PEER_MAX = 5;
+// ນັບຄົນທີ່ຖືກເລືອກ/ມອບໝາຍແລ້ວ (ບໍ່ລໍຖ້າສົ່ງ) ເພື່ອບໍ່ໃຫ້ຄົນທີ 6 ກອກຟອມລ້າ. ຄົນທີ່ເກີນຢູ່ແລ້ວ ບໍ່ຖືກຕັດ, ພຽງແຕ່ເພີ່ມອີກບໍ່ໄດ້
+function capPeers(X, r, e, bys) {
+  const n = new Set(bys).size;
+  if (n > PEER_MAX && n > evaluators(X, r, e, 3).length) throw E(`${e.name}: ມີເພື່ອນຮ່ວມງານປະເມີນຄົບ ${PEER_MAX} ຄົນແລ້ວ — ເພີ່ມອີກບໍ່ໄດ້`);
+}
 const pickOf = (X, r, u) => X.db.peers.filter(p => p.round === r.id && p.self && p.by === u.code);
 // ແຖວທີ່ HR ສ້າງໃໝ່ (evalAdd/evalImport) ຮັກສາເຄື່ອງໝາຍ self ຂອງແຖວເກົ່າທີ່ຄືກັນ ບໍ່ໃຫ້ການເລືອກຂອງພະນັກງານຫາຍ
 function keepSelf(X, rows) {
@@ -1495,6 +1501,7 @@ function pickSet(X, u, req) {
     if (c === u.code) throw E('ປະເມີນຕົນເອງບໍ່ໄດ້');
     const e = X.by(c);
     if (!e || e.active === false || !X.evaluated(e)) throw E(`ບໍ່ພົບຜູ້ຖືກປະເມີນ ${c}`);
+    capPeers(X, r, e, evaluators(X, r, e, 3).concat(u.code));
   }
   const sent = c => X.db.answers.some(a => a.round === r.id && a.form === 3 && a.emp === c && a.by === u.code && a.status === 'sub' && a.ans && a.ans.f === F.id);
   for (const p of pickOf(X, r, u)) if (!want.includes(p.emp) && sent(p.emp)) throw E(`${X.by(p.emp).name}: ສົ່ງຟອມແລ້ວ — ເອົາອອກບໍ່ໄດ້`);
@@ -1556,6 +1563,7 @@ function evalAdd(X, u, req) {
         }
         if (!hit) continue;
         if (list.length > 40) throw E('ເລືອກໄດ້ບໍ່ເກີນ 40 ລາຍການຕໍ່ຄົນ');
+        if (num === 3) capPeers(X, r, e, list.map(p => p.by));
         next.set(e.code + '|' + num, { emp: e.code, num, list });
       }
     }
@@ -1617,6 +1625,7 @@ function evalImport(X, u, req) {
       list.splice(0, list.length, ...g.add.slice(0, 1));                                        // 1 ຄົນ: ອັນໃໝ່ແທນອັນເກົ່າ
     }
     if (list.length > 40) throw E(`${g.e.name}: ເກີນ 40 ລາຍການ`);
+    if (g.num === 3) capPeers(X, r, g.e, list.map(p => p.by));
     written.push({ emp: g.e.code, num: g.num, list });
   }
   applyRegroup(X, regroup);
@@ -1661,7 +1670,7 @@ function configSave(X, u, req) {
     for (const f of gone) if (r && X.db.peers.some(p => p.round === r.id && p.fid === f.id)) throw E(`ຟອມ "${f.name}" ຖືກມອບໝາຍໃຫ້ຄົນໃນຮອບນີ້ຢູ່ — ລຶບບໍ່ໄດ້`);
   }
   if (n.iTemplate) cfg.iTemplate = strs(n.iTemplate);
-  if (n.peerMin != null) { const v = Math.floor(Number(n.peerMin)); if (!(v >= 1 && v <= 50)) throw E('ຜູ້ປະເມີນເພື່ອນຂັ້ນຕ່ຳ ຕ້ອງ 1–50 ຄົນ'); cfg.peerMin = v; }
+  if (n.peerMin != null) { const v = Math.floor(Number(n.peerMin)); if (!(v >= 1 && v <= PEER_MAX)) throw E(`ຜູ້ປະເມີນເພື່ອນຂັ້ນຕ່ຳ ຕ້ອງ 1–${PEER_MAX} ຄົນ`); cfg.peerMin = v; }
   if (n.orgName != null) cfg.orgName = String(n.orgName).trim().slice(0, 120);
   const errs = SC.validateConfig(cfg);
   if (errs.length) throw E(errs.join('\n'));
@@ -1735,7 +1744,7 @@ function boot(X, u, req) {
     duties: duties(X, u, r),
     answersMine: r ? X.db.answers.filter(a => a.round === r.id && a.by === u.code && liveAns(X, a)).map(a => Object.assign({}, a, { sc: ansPct(X, a) })) : [],
     results, hr: null,
-    pick: { fid: pickFid(X), mine: r ? pickOf(X, r, u).map(p => p.emp) : [], got: r && X.evaluated(u) ? { n: result(X, r, u).n.peer, min: peerMin(X) } : null }
+    pick: { fid: pickFid(X), max: PEER_MAX, n: r ? Object.fromEntries(X.active().filter(e => X.evaluated(e) && e.code !== u.code).map(e => [e.code, evaluators(X, r, e, 3).length])) : {}, mine: r ? pickOf(X, r, u).map(p => p.emp) : [], got: r && X.evaluated(u) ? { n: result(X, r, u).n.peer, min: peerMin(X) } : null }
   };
   if (hr && r) {
     out.hr = {
@@ -2077,7 +2086,7 @@ function makeDemoStore() {
     return h + myScore();
   }
 
-  // ---------- ເລືອກຄົນທີ່ຈະປະເມີນເອງ (ຟອມດຽວ, ບໍ່ຈຳກັດຈຳນວນ; ຜູ້ຖືກປະເມີນບໍ່ເຫັນວ່າໃຜເລືອກ) ----------
+  // ---------- ເລືອກຄົນທີ່ຈະປະເມີນເອງ (ຟອມດຽວ; ຄົນໜຶ່ງຖືກປະເມີນໄດ້ບໍ່ເກີນ P.max ຄົນ; ຜູ້ຖືກປະເມີນບໍ່ເຫັນວ່າໃຜເລືອກ) ----------
   const pickForm = () => { const P = A.B.pick; return P && openRound() ? A.B.config.forms.find(f => f.id === P.fid) : null; };
   function gotCard() {
     const g = (A.B.pick || {}).got;
@@ -2097,15 +2106,16 @@ function makeDemoStore() {
     if (!F) return notFound();
     const L = A.pick || (A.pick = P.mine.slice()), q = (A.pq || '').trim().toLowerCase();
     const sent = new Set(A.B.duties.filter(d => d.kind === 'f3' && d.fid === P.fid && d.done).map(d => d.emp));
+    const has = new Set(A.B.duties.filter(d => d.kind === 'f3').map(d => d.emp).concat(P.mine));   // ຂ້ອຍນັບຢູ່ໃນ P.n ແລ້ວ
     const people = A.B.staff.filter(s => s.code !== me().code && s.active !== false && G(s.group) && (!q || (s.name + ' ' + (s.dept || '') + ' ' + (s.pos || '')).toLowerCase().includes(q)))
       .sort((x, y) => x.name.localeCompare(y.name));   // ບໍ່ຍ້າຍແຖວຕອນຕິກ: ຄົນທີ່ເລືອກ ຂຶ້ນຢູ່ແຖບດ້ານເທິງແລ້ວ
     return `<a class="back" href="#home">${ic('back')} ກັບຄືນ</a><h1>ເລືອກຄົນທີ່ຈະປະເມີນ</h1>
-      <p class="muted">${esc(F.name)}<br>ເລືອກໄດ້ບໍ່ຈຳກັດ · ຄົນທີ່ຖືກປະເມີນ ບໍ່ເຫັນວ່າໃຜປະເມີນ</p>
+      <p class="muted">${esc(F.name)}<br>ຄົນໜຶ່ງ ມີເພື່ອນປະເມີນໄດ້ ${P.max} ຄົນ — ຄົນທີ່ຄົບແລ້ວ ເລືອກອີກບໍ່ໄດ້ · ຄົນທີ່ຖືກປະເມີນ ບໍ່ເຫັນວ່າໃຜປະເມີນ</p>
       <div class="card">${selBar(L, 'pick')}<input class="in" id="pq" placeholder="ຄົ້ນຫາຊື່ / ພະແນກ" value="${esc(A.pq || '')}" style="margin-bottom:8px">
       <div class="asglist">${people.map(s => {
-        const on = L.includes(s.code), lock = sent.has(s.code);
-        return `<label class="check" style="border-bottom:1px solid var(--line)"><input type="checkbox" class="pk" value="${esc(s.code)}" ${on ? 'checked' : ''} ${lock ? 'disabled' : ''}>
-          <span class="grow">${esc(s.name)} <span class="muted small">${esc([s.pos, s.dept].filter(Boolean).join(' · '))}</span></span>${lock ? chip('ສົ່ງແລ້ວ', 'ok') : ''}</label>`;
+        const on = L.includes(s.code), lock = sent.has(s.code), n = (P.n || {})[s.code] || 0, full = !on && !has.has(s.code) && n >= P.max;
+        return `<label class="check" style="border-bottom:1px solid var(--line);flex-wrap:nowrap"><input type="checkbox" class="pk" value="${esc(s.code)}" ${on ? 'checked' : ''} ${lock || full ? 'disabled' : ''}>
+          <span class="grow" style="min-width:0">${esc(s.name)} <span class="muted small">${esc([s.pos, s.dept].filter(Boolean).join(' · '))}</span></span>${lock ? chip('ສົ່ງແລ້ວ', 'ok') : chip((full ? 'ຄົບ ' : '') + n + '/' + P.max, full ? 'warn' : 'grey')}</label>`;
       }).join('') || '<p class="muted">ບໍ່ພົບ</p>'}</div></div>
       <div class="fbar no-print"><div class="fb-prog"><div class="t">ເລືອກແລ້ວ ${L.length} ຄົນ</div></div><button class="btn pri" data-act="pickSave">${ic('check')} ບັນທຶກ</button></div>`;
   }
@@ -3172,7 +3182,7 @@ function makeDemoStore() {
     h += `
     <fieldset id="cfg\" ${locked ? 'disabled' : ''} style="border:0;padding:0;margin:0">
       <div class="card"><label class="f"><span>ຊື່ບໍລິສັດ (ສະແດງໃນໃບພິມ)</span><input class="in" id="c-org" value="${esc(C.orgName || '')}"></label>
-        <label class="f"><span>ຜູ້ປະເມີນເພື່ອນຮ່ວມງານ ຂັ້ນຕ່ຳຕໍ່ຄົນ (ຕ່ຳກວ່ານີ້ ບໍ່ນັບຄະແນນເພື່ອນ)</span><input class="in" id="c-pmin" type="number" min="1" max="50" value="${C.peerMin || 3}"></label></div>`;
+        <label class="f"><span>ຜູ້ປະເມີນເພື່ອນຮ່ວມງານ ຂັ້ນຕ່ຳຕໍ່ຄົນ (ຕ່ຳກວ່ານີ້ ບໍ່ນັບຄະແນນເພື່ອນ)</span><input class="in" id="c-pmin" type="number" min="1" max="${(A.B.pick || {}).max || 5}" value="${C.peerMin || 3}"></label></div>`;
     for (const [k, g] of Object.entries(C.groups)) {
       h += `<details class="card" data-g="${k}"><summary><b>${esc(g.name)}</b> — ${g.w.join(' / ')}</summary>
         <div class="scroll"><table class="tbl"><tr><th>ດ້ານ I</th><th>II</th><th>III</th><th>IV</th></tr><tr>${g.w.map((v, i) => `<td>${num('w', i, v)}</td>`).join('')}</tr>

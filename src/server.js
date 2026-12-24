@@ -448,11 +448,17 @@ function myPin(X, u, req) {
 // ມອບໝາຍແບບງ່າຍ: ຕິກ "ໃຜຖືກປະເມີນ" + "ຟອມ (ຫຼາຍອັນ)" + "ຜູ້ປະເມີນ" ແລ້ວເພີ່ມທຸກຄູ່ພ້ອມກັນ (ຫຼື ເອົາອອກ). ບໍ່ແຕະລາຍການອື່ນ.
 // req = {emps:[ລະຫັດ], fids:[ລະຫັດຟອມ | 'overall'], raters:[ລະຫັດ], remove?:true}
 // ---------- ເລືອກຄົນປະເມີນເອງ (ຟອມດຽວ) ----------
-// ທຸກຄົນເລືອກໄດ້ເອງວ່າຈະປະເມີນໃຜ ດ້ວຍຟອມເພື່ອນ (pickFid) ບໍ່ຈຳກັດຈຳນວນ. ຜູ້ຖືກປະເມີນບໍ່ເຫັນວ່າໃຜເລືອກ (ເຫັນແຕ່ HR).
+// ທຸກຄົນເລືອກໄດ້ເອງວ່າຈະປະເມີນໃຜ ດ້ວຍຟອມເພື່ອນ (pickFid); ແຕ່ຄົນໜຶ່ງມີເພື່ອນປະເມີນໄດ້ບໍ່ເກີນ PEER_MAX ຄົນ. ຜູ້ຖືກປະເມີນບໍ່ເຫັນວ່າໃຜເລືອກ (ເຫັນແຕ່ HR).
 // shortcut: ຟອມ ແລະ ຈຳນວນ ຂຽນຕາຍໄວ້ນີ້, ຖ້າ HR ຢາກປ່ຽນເອງ ຍ້າຍໄປໄວ້ໃນ config
-// ຟອມ = ຟອມເພື່ອນຂອງກຸ່ມທຳອິດທີ່ໃຊ້ (ທຸກກຸ່ມໃຊ້ຟອມດຽວ); ບໍ່ຈຳກັດຈຳນວນຄົນທີ່ເລືອກ
+// ຟອມ = ຟອມເພື່ອນຂອງກຸ່ມທຳອິດທີ່ໃຊ້ (ທຸກກຸ່ມໃຊ້ຟອມດຽວ)
 const pickFid = X => { for (const g of Object.values(X.cfg.groups)) if (g.split.peer > 0 && X.cfg.forms.some(f => f.id === (g.fs || {}).peer)) return g.fs.peer; return ''; };
 const peerMin = X => Number(X.cfg.peerMin) || 3;
+const PEER_MAX = 5;
+// ນັບຄົນທີ່ຖືກເລືອກ/ມອບໝາຍແລ້ວ (ບໍ່ລໍຖ້າສົ່ງ) ເພື່ອບໍ່ໃຫ້ຄົນທີ 6 ກອກຟອມລ້າ. ຄົນທີ່ເກີນຢູ່ແລ້ວ ບໍ່ຖືກຕັດ, ພຽງແຕ່ເພີ່ມອີກບໍ່ໄດ້
+function capPeers(X, r, e, bys) {
+  const n = new Set(bys).size;
+  if (n > PEER_MAX && n > evaluators(X, r, e, 3).length) throw E(`${e.name}: ມີເພື່ອນຮ່ວມງານປະເມີນຄົບ ${PEER_MAX} ຄົນແລ້ວ — ເພີ່ມອີກບໍ່ໄດ້`);
+}
 const pickOf = (X, r, u) => X.db.peers.filter(p => p.round === r.id && p.self && p.by === u.code);
 // ແຖວທີ່ HR ສ້າງໃໝ່ (evalAdd/evalImport) ຮັກສາເຄື່ອງໝາຍ self ຂອງແຖວເກົ່າທີ່ຄືກັນ ບໍ່ໃຫ້ການເລືອກຂອງພະນັກງານຫາຍ
 function keepSelf(X, rows) {
@@ -469,6 +475,7 @@ function pickSet(X, u, req) {
     if (c === u.code) throw E('ປະເມີນຕົນເອງບໍ່ໄດ້');
     const e = X.by(c);
     if (!e || e.active === false || !X.evaluated(e)) throw E(`ບໍ່ພົບຜູ້ຖືກປະເມີນ ${c}`);
+    capPeers(X, r, e, evaluators(X, r, e, 3).concat(u.code));
   }
   const sent = c => X.db.answers.some(a => a.round === r.id && a.form === 3 && a.emp === c && a.by === u.code && a.status === 'sub' && a.ans && a.ans.f === F.id);
   for (const p of pickOf(X, r, u)) if (!want.includes(p.emp) && sent(p.emp)) throw E(`${X.by(p.emp).name}: ສົ່ງຟອມແລ້ວ — ເອົາອອກບໍ່ໄດ້`);
@@ -530,6 +537,7 @@ function evalAdd(X, u, req) {
         }
         if (!hit) continue;
         if (list.length > 40) throw E('ເລືອກໄດ້ບໍ່ເກີນ 40 ລາຍການຕໍ່ຄົນ');
+        if (num === 3) capPeers(X, r, e, list.map(p => p.by));
         next.set(e.code + '|' + num, { emp: e.code, num, list });
       }
     }
@@ -591,6 +599,7 @@ function evalImport(X, u, req) {
       list.splice(0, list.length, ...g.add.slice(0, 1));                                        // 1 ຄົນ: ອັນໃໝ່ແທນອັນເກົ່າ
     }
     if (list.length > 40) throw E(`${g.e.name}: ເກີນ 40 ລາຍການ`);
+    if (g.num === 3) capPeers(X, r, g.e, list.map(p => p.by));
     written.push({ emp: g.e.code, num: g.num, list });
   }
   applyRegroup(X, regroup);
@@ -635,7 +644,7 @@ function configSave(X, u, req) {
     for (const f of gone) if (r && X.db.peers.some(p => p.round === r.id && p.fid === f.id)) throw E(`ຟອມ "${f.name}" ຖືກມອບໝາຍໃຫ້ຄົນໃນຮອບນີ້ຢູ່ — ລຶບບໍ່ໄດ້`);
   }
   if (n.iTemplate) cfg.iTemplate = strs(n.iTemplate);
-  if (n.peerMin != null) { const v = Math.floor(Number(n.peerMin)); if (!(v >= 1 && v <= 50)) throw E('ຜູ້ປະເມີນເພື່ອນຂັ້ນຕ່ຳ ຕ້ອງ 1–50 ຄົນ'); cfg.peerMin = v; }
+  if (n.peerMin != null) { const v = Math.floor(Number(n.peerMin)); if (!(v >= 1 && v <= PEER_MAX)) throw E(`ຜູ້ປະເມີນເພື່ອນຂັ້ນຕ່ຳ ຕ້ອງ 1–${PEER_MAX} ຄົນ`); cfg.peerMin = v; }
   if (n.orgName != null) cfg.orgName = String(n.orgName).trim().slice(0, 120);
   const errs = SC.validateConfig(cfg);
   if (errs.length) throw E(errs.join('\n'));
@@ -709,7 +718,7 @@ function boot(X, u, req) {
     duties: duties(X, u, r),
     answersMine: r ? X.db.answers.filter(a => a.round === r.id && a.by === u.code && liveAns(X, a)).map(a => Object.assign({}, a, { sc: ansPct(X, a) })) : [],
     results, hr: null,
-    pick: { fid: pickFid(X), mine: r ? pickOf(X, r, u).map(p => p.emp) : [], got: r && X.evaluated(u) ? { n: result(X, r, u).n.peer, min: peerMin(X) } : null }
+    pick: { fid: pickFid(X), max: PEER_MAX, n: r ? Object.fromEntries(X.active().filter(e => X.evaluated(e) && e.code !== u.code).map(e => [e.code, evaluators(X, r, e, 3).length])) : {}, mine: r ? pickOf(X, r, u).map(p => p.emp) : [], got: r && X.evaluated(u) ? { n: result(X, r, u).n.peer, min: peerMin(X) } : null }
   };
   if (hr && r) {
     out.hr = {
