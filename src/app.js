@@ -137,12 +137,13 @@
       ${r ? `<span class="chip teal rchip">${ic('cal')} ${esc(r.name)} · ${ROUND_ST[r.status]}</span>` : ''}
       <a class="who" href="#pin" title="ປ່ຽນ PIN" style="color:inherit;text-decoration:none"><div class="nm"><b>${esc(B.me.name)}</b><span>${esc(B.me.pos || '')} · ປ່ຽນ PIN</span></div><div class="avatar" aria-hidden="true">${esc(initial(B.me.name))}</div></a>
       <button class="icon-btn lab" data-act="logout" title="ອອກຈາກລະບົບ">${ic('logout')}<span>ອອກ</span></button></div>`;
-    const hs = location.hash.slice(1) || 'home', cur = hs.startsWith('hr/map') ? 'hr/map' : hs.split('/')[0];
-    const tabs = [['home', 'list', 'ວຽກຂອງຂ້ອຍ'], ['res', 'chart', 'ຜົນປະເມີນ']].concat(can('peers') ? [['hr/map', 'users', 'ໃຜປະເມີນໃຜ']] : [], hrTabs().length ? [['hr', 'gear', 'ຈັດການ']] : []);
-    const ht = hrTabs(), hcur = cur === 'hr' && hs.split('/')[1] ? (TAB_OF[hs.split('/')[1]] || hs.split('/')[1]) : '';   // ແຖບ HR ທີ່ເປີດຢູ່ (ໃຫ້ເມນູຊ້າຍໄຮໄລ້)
+    const hs = location.hash.slice(1) || 'home', p1 = hs.split('/')[0], sub = p1 === 'res' && can('results') ? 'results' : p1 === 'hr' && hs.split('/')[1] || '', hcur = TAB_OF[sub] || sub;   // hcur = ແຖບ HR ທີ່ເປີດຢູ່ (ໃຫ້ເມນູຊ້າຍໄຮໄລ້)
+    const cur = hcur === 'map' || hcur === 'results' ? 'hr/' + hcur : p1;
+    const tabs = [['home', 'list', 'ວຽກຂອງຂ້ອຍ'], [can('results') ? 'hr/results' : 'res', 'chart', 'ຜົນປະເມີນ']].concat(can('peers') ? [['hr/map', 'users', 'ໃຜປະເມີນໃຜ']] : [], hrTabs().length ? [['hr', 'gear', 'ຈັດການ']] : []);
+    const ht = hrTabs();
     document.body.classList.toggle('hr-rail', ht.length > 0);
     nav.innerHTML = `<a class="brand side-only" href="#home" aria-label="ປະເມີນ KPI" title="ປະເມີນ KPI"><span class="mark">${ic('target')}</span></a>` +
-      tabs.map(([h, i, t]) => `<a href="#${h}" class="${ht.length && (h === 'hr' || h === 'hr/map') ? 'mob ' : ''}${cur === h || (h === 'home' && ['kpi', 'form', 'pick'].includes(cur)) ? 'on' : ''}" ${cur === h ? 'aria-current="page"' : ''}>${ic(i)}<span>${t}</span></a>`).join('') +
+      tabs.map(([h, i, t]) => `<a href="#${h}" class="${ht.length && h.startsWith('hr') ? 'mob ' : ''}${cur === h || (h === 'home' && ['kpi', 'form', 'pick'].includes(cur)) ? 'on' : ''}" ${cur === h ? 'aria-current="page"' : ''}>${ic(i)}<span>${t}</span></a>`).join('') +
       hrGroups(ht).map(([g, L]) => `<div class="ng">${g}</div>` + L.map(([k, t]) => `<a class="dsk${hcur === k ? ' on' : ''}" href="#hr/${k}" ${hcur === k ? 'aria-current="page"' : ''}>${ic(TAB_IC[k])}<span>${t}</span></a>`).join('')).join('');
     side.innerHTML = sideHtml(B);
     bar.hidden = A.mode !== 'demo';
@@ -470,11 +471,11 @@
 
   // ---------- results ----------
   function vResList() {
-    // ແຖບລຸ່ມ = ຜົນຂອງຂ້ອຍ + ລູກນ້ອງ; ຜົນທຸກຄົນ ຢູ່ ຈັດການ › ຜົນ (ບໍ່ສະແດງຊ້ຳສອງບ່ອນ)
+    if (can('results')) return vHr('results');   // ມີສິດເບິ່ງທຸກຄົນ: ໜ້າຜົນມີອັນດຽວ
     const R = A.B.results, me0 = me().code;
-    let h = `<h1>ຜົນປະເມີນ</h1>` + (can('results') ? `<a class="card go" href="#hr/results"><div class="card-h">${ic('chart')}<h3>ຜົນຂອງທຸກຄົນ</h3></div></a>` : '');
-    const mine = R.filter(r => r.emp === me0), subs = R.filter(r => { const e = S(r.emp) || {}; return r.emp !== me0 && (!can('results') || e.sup === me0 || ownerOf(e) === me0); });   // HR ໄດ້ຜົນທຸກຄົນ: ເອົາແຕ່ລູກນ້ອງ
-    if (!mine.length && !subs.length) return h + (can('results') ? '' : `<div class="card"><p>ຜົນຈະສະແດງຢູ່ນີ້ ຫຼັງຈາກ HR ປະກາດຜົນ.</p></div>`);
+    let h = `<h1>ຜົນປະເມີນ</h1>`;
+    const mine = R.filter(r => r.emp === me0), subs = R.filter(r => r.emp !== me0);
+    if (!mine.length && !subs.length) return h + `<div class="card"><p>ຜົນຈະສະແດງຢູ່ນີ້ ຫຼັງຈາກ HR ປະກາດຜົນ.</p></div>`;
     h += mine.map(resRow).join('');
     if (subs.length) h += `<h2 style="margin-top:16px">ລູກນ້ອງໂດຍກົງ</h2><div class="card">${subs.map(resRow).join('')}</div>`;
     return h;
@@ -596,9 +597,9 @@
   // [tab, ຊື່, ສິດທີ່ຕ້ອງມີ]
   // ລຳດັບຕາມຂັ້ນຕອນວຽກ (ເລກ 1–6 ໃນເມນູ); ສິດ ຢູ່ທ້າຍ ບໍ່ມີເລກ. ຜົນ+ສະຫຼຸບຝ່າຍ ແລະ ຟອມ+ຕັ້ງຄ່າ ລວມເປັນອັນດຽວ (ສະຫຼັບດ້ວຍ seg)
   const HR_TABS = [['work', 'ມອບໝາຍ', 'peers'], ['map', 'ໃຜປະເມີນໃຜ', 'peers'], ['progress', 'ຕິດຕາມງານຄ້າງ', 'progress'], ['peerv', 'ໃສ່ຄະແນນເພື່ອນ', 'progress'],
-    ['results', 'ຜົນ', 'results'], ['round', 'ຮອບປະເມີນ', 'round'], ['staff', 'ພະນັກງານ', 'staff'], ['forms', 'ຟອມ ແລະ ນ້ຳໜັກ', 'config'], ['roles', 'ສິດ ແລະ ໜ້າທີ່', 'roles']];
-  // ຈັດກຸ່ມເມນູ (ຊ້າຍ + ໜ້າ ຈັດການ): ວຽກຫຼັກກ່ອນ → ຜົນ → ຕັ້ງຄ່າ
-  const HR_GROUPS = [['ມອບໝາຍ ແລະ ຕິດຕາມ', ['work', 'map', 'progress', 'peerv']], ['ຜົນ', ['results']], ['ຕັ້ງຄ່າ', ['round', 'staff', 'forms', 'roles']]];
+    ['results', 'ຜົນປະເມີນ', 'results'], ['round', 'ຮອບປະເມີນ', 'round'], ['staff', 'ພະນັກງານ', 'staff'], ['forms', 'ຟອມ ແລະ ນ້ຳໜັກ', 'config'], ['roles', 'ສິດ ແລະ ໜ້າທີ່', 'roles']];
+  // ຈັດກຸ່ມເມນູ (ຊ້າຍ + ໜ້າ ຈັດການ): ວຽກຫຼັກຕາມຂັ້ນຕອນ → ຕັ້ງຄ່າ
+  const HR_GROUPS = [['ການປະເມີນ', ['work', 'map', 'progress', 'peerv', 'results']], ['ຕັ້ງຄ່າ', ['round', 'staff', 'forms', 'roles']]];
   const TAB_IC = { progress: 'pulse', staff: 'users', roles: 'shield', work: 'target', map: 'users', results: 'chart', round: 'cal', forms: 'file', peerv: 'check' };
   const TAB_OF = { who: 'progress', import: 'staff', heads: 'staff', sum: 'results', config: 'forms', peerno: 'peerv', peerby: 'peerv' };   // ໜ້າຍ່ອຍ → ເມນູທີ່ມັນຢູ່
   const hrTabs = () => HR_TABS.filter(t => can(t[2]) && (t[0] !== 'peerv' || can('results')));   // ໜ້າໃສ່ຄະແນນເພື່ອນ ໃຊ້ຂໍ້ມູນຜົນຂອງທຸກຄົນ
@@ -891,7 +892,7 @@
         <span class="lbl">ລະດັບ ${g}</span></div>`).join('')}</div></div>`;
     h += deptFilter().replace(/<label class="check">.*<\/label>/, '');
     h += `<button class="btn block" data-act="resCsv">${ic('down')} ດາວໂຫຼດ Excel (CSV)</button><div class="card" style="margin-top:12px">${R.map(resRow).join('') || '<p class="muted">ບໍ່ມີ</p>'}</div>`;
-    const Y = R.filter(r => (r.year || []).length);
+    const Y = R.filter(r => !r.yearOnly && (r.year || []).length);   // yearOnly ຢູ່ໃນລາຍຊື່ຂ້າງເທິງແລ້ວ
     if (Y.length) h += `<div class="card"><div class="card-h">${ic('file')}<h3>ຜົນປະເມີນປະຈຳປີ (1–5)</h3>${chip(Y.length + ' ຄົນ', 'teal')}</div>${Y.map(r => `<a class="list-row" href="#res/${esc(r.emp)}" style="color:inherit;text-decoration:none"><div class="grow"><b>${esc(r.name)}</b><div class="muted">${esc(r.dept)}</div></div><b>${r.year.map(y => scT(5, y.sc)).join('<br>')}</b></a>`).join('')}</div>`;
     return h;
   }
