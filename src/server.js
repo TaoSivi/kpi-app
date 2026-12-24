@@ -316,11 +316,19 @@ function result(X, r, e) {
   return Object.assign({ emp: e.code, name: e.name, dept: e.dept, group: e.group, round: r.id, items: k ? k.items : [], f1, few: {} }, sc);
 }
 
-// ຜົນສຳລັບຜູ້ທີ່ບໍ່ມີສິດ "ຜົນ": ຄະແນນທຸກຟອມ ແຕ່ບໍ່ສົ່ງຊື່ຜູ້ປະເມີນ ແລະ ເວລາສົ່ງ; ລຽງຕາມຄະແນນ ບໍ່ໃຫ້ລຳດັບບອກວ່າແມ່ນໃຜ. ຟອມເພື່ອນ ມີຄະແນນລາຍຂໍ້ (pv) ແຕ່ບໍ່ສົ່ງຄຳເຫັນ
+// ຜົນສຳລັບຜູ້ທີ່ບໍ່ມີສິດ "ຜົນ": ຄະແນນທຸກຟອມ ແຕ່ບໍ່ສົ່ງຊື່ຜູ້ປະເມີນ ແລະ ເວລາສົ່ງ; ລຽງຕາມຄະແນນ ບໍ່ໃຫ້ລຳດັບບອກວ່າແມ່ນໃຜ. 
+// ຟອມເພື່ອນ/ທີມ: ສົ່ງສະເພາະຄ່າສະເລ່ຍຂອງທຸກຄົນ (n = ຈຳນວນຄົນ) ບໍ່ສົ່ງຄະແນນຂອງແຕ່ລະຄົນ; ຟອມເພື່ອນ ມີສະເລ່ຍລາຍຂໍ້ (pv)
 function anonResult(X, r, e) {
   const x = result(X, r, e);
   x.year = x.year.map(({ by, at, ...y }) => y).sort((a, b) => b.sc - a.sc);
-  x.forms = [1, 2, 3, 4].flatMap(n => X.subAns(r.id, n, e.code).filter(a => liveAns(X, a)).map(a => Object.assign({ form: n, fid: n > 1 ? a.ans.f : '', sc: ansPct(X, a) }, n === 3 ? { pv: { v: a.ans.v, w: a.ans.w } } : {})).sort((a, b) => b.sc - a.sc));
+  x.forms = [1, 2, 3, 4].flatMap(n => {
+    const L = X.subAns(r.id, n, e.code).filter(a => liveAns(X, a));
+    if (n < 3) return L.map(a => ({ form: n, fid: n > 1 ? a.ans.f : '', sc: ansPct(X, a) })).sort((a, b) => b.sc - a.sc);
+    const by = new Map(), mean = l => SC.round1(l.reduce((s, v) => s + v, 0) / l.length);
+    for (const a of L) { const k = a.ans.f + '|' + a.ans.w; by.set(k, (by.get(k) || []).concat(a.ans)); }   // ນ້ຳໜັກຕ່າງກັນ (HR ແກ້ຟອມກາງຮອບ) → ບໍ່ປົນກັນ
+    return [...by.values()].map(G => Object.assign({ form: n, fid: G[0].f, n: G.length, sc: mean(G.map(a => SC.wavg(a.v, a.w) || 0)) },
+      n === 3 ? { pv: { v: G[0].v.map((_, i) => mean(G.map(a => Number(a.v[i]) || 0))), w: G[0].w } } : {}));
+  });
   return x;
 }
 

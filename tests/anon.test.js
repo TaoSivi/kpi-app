@@ -9,14 +9,15 @@ as('H01', 'evalAdd', { emps: ['S01'], fids: [P], raters: ['S02', 'V01'] });
 as('H01', 'evalAdd', { emps: ['S01'], fids: [F], raters: ['HS1', 'S02'] });
 as('H01', 'roundStatus', { id: 'R2026', status: 'eval' });
 as('S02', 'answerSubmit', { form: 3, emp: 'S01', fid: P, ans: { v: Array(n).fill(60), note: 'ZQNOTE', cm: { 'v.0': 'ZQCM' } } });
-as('V01', 'answerSubmit', { form: 3, emp: 'S01', fid: P, ans: { v: Array(n).fill(90) } });
+as('V01', 'answerSubmit', { form: 3, emp: 'S01', fid: P, ans: { v: [100].concat(Array(n - 1).fill(90)) } });
 as('S02', 'answerSubmit', { form: 5, emp: 'S01', fid: F, ans: { v: Array(21).fill(3) } });
 as('HS1', 'answerSubmit', { form: 5, emp: 'S01', fid: F, ans: { v: Array(21).fill(5) } });
 const mine = b => b.results.find(x => x.emp === 'S01');
 const check = (b, who) => {
   const r = mine(b);
-  assert.deepEqual(r.forms.map(f => [f.form, f.fid, f.sc]), [[3, P, 90], [3, P, 60]], who);
-  assert.deepEqual(r.forms.map(f => f.pv.v), [Array(n).fill(90), Array(n).fill(60)]);   // ຄະແນນຍ່ອຍ
+  assert.equal(r.forms.length, 1, who);                                               // ລວມເປັນໃບດຽວ: ສະເລ່ຍລາຍຂໍ້, ບໍ່ມີຄະແນນຂອງແຕ່ລະຄົນ
+  const [f] = r.forms; assert.deepEqual([f.form, f.fid, f.n], [3, P, 2]); assert.equal(f.sc, r.peerAvg);
+  assert.deepEqual(f.pv.v, [80].concat(Array(n - 1).fill(75)));
   assert.ok(!JSON.stringify(b).includes('ZQ'), who);                                  // ຄຳເຫັນຂອງເພື່ອນ ບໍ່ສົ່ງ
   assert.deepEqual(r.year.map(y => y.sc), [5, 3]);
   assert.ok(!/"(S02|V01|HS1)"|"by"|"at"/.test(JSON.stringify(r)), who);
