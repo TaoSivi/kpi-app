@@ -315,7 +315,7 @@ function effG(cfg, code, kpi) {
   if (ex.iv) o.iv = ex.iv;
   if (ex.iiRows) o.iiRows = ex.iiRows;
   if (ex.iv0) o.iv0 = ex.iv0;
-  o.iiName = LEAD;   // ທຸກໄຟລ໌ KPI ຂຽນຫົວຂໍ້ດ້ານ II ວ່າ "ພາວະຄວາມເປັນຜູ້ນຳ"
+  if (Object.keys(ex).some(k => k !== 'peerHR')) o.iiName = LEAD;   // ex ທີ່ມີແຕ່ຄະແນນເພື່ອນ ບໍ່ແມ່ນມາຈາກໄຟລ໌; ທຸກໄຟລ໌ KPI ຂຽນຫົວຂໍ້ດ້ານ II ວ່າ "ພາວະຄວາມເປັນຜູ້ນຳ"
   return o;
 }
 function score(cfg, code, items, f1, f2, f3list, f4list, kpi) {

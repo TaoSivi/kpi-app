@@ -316,7 +316,7 @@ function effG(cfg, code, kpi) {
   if (ex.iv) o.iv = ex.iv;
   if (ex.iiRows) o.iiRows = ex.iiRows;
   if (ex.iv0) o.iv0 = ex.iv0;
-  o.iiName = LEAD;   // ທຸກໄຟລ໌ KPI ຂຽນຫົວຂໍ້ດ້ານ II ວ່າ "ພາວະຄວາມເປັນຜູ້ນຳ"
+  if (Object.keys(ex).some(k => k !== 'peerHR')) o.iiName = LEAD;   // ex ທີ່ມີແຕ່ຄະແນນເພື່ອນ ບໍ່ແມ່ນມາຈາກໄຟລ໌; ທຸກໄຟລ໌ KPI ຂຽນຫົວຂໍ້ດ້ານ II ວ່າ "ພາວະຄວາມເປັນຜູ້ນຳ"
   return o;
 }
 function score(cfg, code, items, f1, f2, f3list, f4list, kpi) {
@@ -548,8 +548,8 @@ function kpiUpload(X, u, req) {
   });
   for (const { e, clean, ex, file } of out) {
     const k = X.kpi(r.id, e.code) || X.kpiPeer(r.id, e.code), h = { at: X.now, by: u.code, act: 'HR ອັບໂຫລດ', msg: String(file || req.file || '').slice(0, 120) };   // ຊື່ໄຟລ໌ທີ່ອັບໂຫລດ → ສະແດງໃນໜ້າມອບໝາຍ
-    if (ex && k && k.ex && k.ex.peerHR != null) ex.peerHR = k.ex.peerHR;   // ຄະແນນເພື່ອນທີ່ HR ກອກ ບໍ່ຫາຍເວລາອັບໂຫລດໄຟລ໌ໃໝ່
-    if (k) Object.assign(k, { items: clean, ex, status: 'ok', hist: (k.hist || []).concat(h) });
+    const keep = k && k.ex && k.ex.peerHR != null ? Object.assign({}, ex, { peerHR: k.ex.peerHR }) : ex;   // ຄະແນນເພື່ອນທີ່ HR ກອກ ບໍ່ຫາຍເວລາອັບໂຫລດໄຟລ໌ໃໝ່
+    if (k) Object.assign(k, { items: clean, ex: keep, status: 'ok', hist: (k.hist || []).concat(h) });
     else X.db.kpi.push({ id: X.store.uuid(), round: r.id, emp: e.code, items: clean, ex, status: 'ok', hist: [h] });
   }
   X.ch.add('kpi');
@@ -647,6 +647,7 @@ function ansPct(X, a) {
 function peerSet(X, u, req) {
   X.need(X.can(u, 'progress'));
   const r = X.openRound();
+  if (!r) throw E('ບໍ່ມີຮອບປະເມີນທີ່ເປີດຢູ່');
   const one = (emp, val) => {
     const e = X.by(emp), year = r && e && pairsOf(X, r, e, 5).length > 0;   // ມີຟອມປະຈຳປີ = ໃສ່ໄດ້ ເຖິງບໍ່ມີ KPI
     let k = r && e && X.kpi(r.id, e.code);
@@ -710,7 +711,7 @@ function roundCreate(X, u, req) {
   X.db.rounds.push(r); X.ch.add('rounds');
   if (req.copyKpi && prev) {
     for (const k of X.db.kpi.filter(k => k.round === prev.id && k.status !== 'peer'))
-      X.db.kpi.push({ id: X.store.uuid(), round: r.id, emp: k.emp, items: clone(k.items), ex: k.ex ? clone(k.ex) : undefined, status: 'ok', hist: [] });
+      X.db.kpi.push({ id: X.store.uuid(), round: r.id, emp: k.emp, items: clone(k.items), ex: k.ex ? Object.assign(clone(k.ex), { peerHR: undefined }) : undefined, status: 'ok', hist: [] });   // ຄະແນນເພື່ອນ ບໍ່ຕິດໄປຮອບໃໝ່
     X.ch.add('kpi');
   }
 }
