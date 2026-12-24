@@ -567,7 +567,8 @@
     if (!L.length) return '';
     return `<div class="card"><div class="card-h">${ic('list')}<h3>ຄະແນນແຕ່ລະຟອມ</h3></div><p class="muted small">ບໍ່ສະແດງຊື່ຜູ້ປະເມີນ</p>${L.map((x, i) => {
       const same = L.filter(y => name(y) === name(x)).length, k = L.slice(0, i + 1).filter(y => name(y) === name(x)).length;
-      return `<div class="row" style="border-top:1px solid var(--line);padding:6px 0"><span class="grow">${esc(name(x))}${same > 1 ? ` <span class="muted small">(ໃບທີ ${k})</span>` : ''}${x.form === 1 ? '<div class="muted small">ຍັງບໍ່ລວມຄະແນນເພື່ອນ</div>' : ''}</span>${chip(scT(x.form, x.sc), 'ok')}</div>`;
+      const row = `<span class="grow">${esc(name(x))}${same > 1 ? ` <span class="muted small">(ໃບທີ ${k})</span>` : ''}${x.form === 1 ? '<div class="muted small">ຍັງບໍ່ລວມຄະແນນເພື່ອນ</div>' : ''}</span>${chip(scT(x.form, x.sc), 'ok')}`, det = ansDetail(x);   // ຟອມເພື່ອນ: ຫົວຂໍ້ຍ່ອຍ + ຄະແນນຍ່ອຍ
+      return det ? `<details class="wp-r" open><summary class="tap" style="flex-wrap:nowrap">${row}</summary>${det}</details>` : `<div class="row" style="border-top:1px solid var(--line);padding:6px 0">${row}</div>`;
     }).join('')}</div>`;
   }
   // HR: ຄະແນນແຕ່ລະຟອມ ແຍກຜູ້ປະເມີນ (ສະເພາະຄົນທີ່ມີສິດເບິ່ງຜົນ)
@@ -819,11 +820,11 @@
     return h + `<a class="btn block" style="margin-top:10px" href="#hr/work/easy">+ ຜູ້ປະເມີນໃໝ່</a>`;
   }
   // HR: ເພື່ອນຮ່ວມງານປະເມີນ — ໃຜປະເມີນໃຜ, ຄະແນນຂອງແຕ່ລະຄົນ (ກົດເບິ່ງຟອມລາຍຂໍ້), ແລະຄະແນນສະເລ່ຍຂອງຜູ້ຖືກປະເມີນ
-  // ລາຍຂໍ້ທີ່ຜູ້ປະເມີນໃຫ້ (ຟອມ 2–4) — ສະເພາະຜູ້ມີສິດເບິ່ງຜົນ
+  // ລາຍຂໍ້ທີ່ຜູ້ປະເມີນໃຫ້ (ຟອມ 2–4) — HR; ຜູ້ຖືກປະເມີນ ໄດ້ສະເພາະຟອມເພື່ອນ (ບໍ່ມີຊື່/ຄຳເຫັນ)
   function ansDetail(a) {
     const pv = a && a.pv, F = pv && A.B.config.forms.find(f => f.id === a.fid);
     if (!pv || !F) return '';
-    return `<table class="tbl" style="margin:6px 0"><tbody>${F.items.map((it, i) => `<tr><td>${i + 1}. ${esc(it.t)}${cmLine(pv.cm, 'v.' + i)}</td>${F.kind === 'year' ? `<td class="n"><b>${pv.v[i]}</b></td>` : `<td class="n">${pv.w && pv.w[i] != null ? pv.w[i] + '%' : ''}</td><td class="n"><b>${pv.v[i]}%</b></td>`}</tr>`).join('')}</tbody></table>${pv.note ? `<p class="small"><b>ໝາຍເຫດ:</b> ${esc(pv.note)}</p>` : ''}`;
+    return `<table class="tbl" style="margin:6px 0"><thead><tr><th>ຫົວຂໍ້</th>${F.kind === 'year' ? '' : '<th class="n">ນ້ຳໜັກ</th>'}<th class="n">ຄະແນນ</th></tr></thead><tbody>${F.items.map((it, i) => `<tr><td>${i + 1}. ${esc(it.t)}${cmLine(pv.cm, 'v.' + i)}</td>${F.kind === 'year' ? `<td class="n"><b>${pv.v[i]}</b></td>` : `<td class="n">${pv.w && pv.w[i] != null ? pv.w[i] + '%' : ''}</td><td class="n"><b>${pv.v[i] == null ? '—' : pv.v[i] + '%'}</b></td>`}</tr>`).join('')}</tbody></table>${pv.note ? `<p class="small"><b>ໝາຍເຫດ:</b> ${esc(pv.note)}</p>` : ''}`;
   }
   function peerCard(R) {
     const H = A.B.hr, pairs = (H.evals || []).filter(p => p.form === 3), min = A.B.config.peerMin || 3;
