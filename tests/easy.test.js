@@ -48,7 +48,7 @@ assert.ok(!rows('S02', 3).includes('V01:peer-spec') && rows('S02', 3).includes('
   ok(hr('evalAdd', { emps: ['S02'], fids: ['overall:HEAD_SEC'], raters: ['HD1'] })); assert.equal(grp('S02'), 'SPEC'); assert.deepEqual(pr('S02', 1), ['HD1:overall:SPEC']);
   st.raw().kpi.pop();
   const lib = ok(hr('boot')).boot.config;
-  assert.equal(lib.forms.length, 14); assert.equal(lib.groups.HEAD_SEC.file, 'KPI_ຫົວໜ້າຂະແໜງ_2026');
+  assert.equal(lib.forms.length, 14 + 1); assert.equal(lib.groups.HEAD_SEC.file, 'KPI_ຫົວໜ້າຂະແໜງ_2026');
   assert.ok(lib.forms.every(f => f.folder && f.name));                                                          // every file is named and has its folder
 }
 

@@ -16,7 +16,8 @@
     none: ['ຍັງບໍ່ມີ KPI', 'grey'], draft: ['ຍັງບໍ່ມີ KPI', 'grey'], ok: ['ມີ KPI ແລ້ວ', 'ok']
   };
   const ROUND_ST = { setup: 'ໄລຍະກະກຽມ', eval: 'ໄລຍະປະເມີນ', closed: 'ປິດຮອບແລ້ວ', published: 'ປະກາດຜົນແລ້ວ' };
-  const FORM_NAME = { 1: 'ປະເມີນລວມ', 2: 'ປະເມີນດ້ານ II', 3: 'ເພື່ອນປະເມີນ', 4: 'ລູກນ້ອງປະເມີນຫົວໜ້າ' };
+  const FORM_NAME = { 1: 'ປະເມີນລວມ', 2: 'ປະເມີນດ້ານ II', 3: 'ເພື່ອນປະເມີນ', 4: 'ລູກນ້ອງປະເມີນຫົວໜ້າ', 5: 'ປະເມີນປະຈຳປີ' };
+  const scT = (form, sc) => (form === 5 ? sc.toFixed(2) + '/5 · ' + yearLv(sc) : f1d(sc) + '%');   // ຟອມປະຈຳປີ ເປັນ 1–5 ບໍ່ແມ່ນ %
   const ROLE_T = { ADMIN: 'Admin', HR: 'HR', PRESIDENT: 'ປະທານ' };
   const PERM_T = {
     staff: ['ຈັດການພະນັກງານ ແລະ PIN', 'ເພີ່ມ/ແກ້ລາຍຊື່, ນຳເຂົ້າຈາກ Excel, ຕັ້ງ PIN'],
@@ -196,10 +197,11 @@
       case 'f2': return { t: f2Title(g), sub: who, href: '#form/2/' + d.emp + '/' + d.fid };
       case 'f3': return { t: 'ປະເມີນເພື່ອນຮ່ວມງານ', sub: who, href: '#form/3/' + d.emp + '/' + d.fid };
       case 'f4': return { t: 'ປະເມີນຫົວໜ້າຂອງທ່ານ', sub: who, href: '#form/4/' + d.emp + '/' + d.fid };
+      case 'f5': return { t: 'ປະເມີນປະຈຳປີ', sub: who, href: '#form/5/' + d.emp + '/' + d.fid };
     }
     return { b: '?', t: d.kind, sub: who, href: '#home' };
   }
-  const KIND_IC = { f1: 'target', f2: 'pulse', f3: 'users', f4: 'users' };
+  const KIND_IC = { f1: 'target', f2: 'pulse', f3: 'users', f4: 'users', f5: 'file' };
   function dutyRow(d) {
     const x = dutyInfo(d), icn = ic(KIND_IC[d.kind] || 'list');
     if (d.soon) return `<div class="srow"><span class="sico">${icn}</span><div class="grow"><div class="t">${x.t}</div><div class="muted small">${x.sub}</div>
@@ -210,7 +212,7 @@
       <div class="muted small">${x.sub}</div></div>${d.done ? chip('ເຮັດແລ້ວ', 'ok') : (x.chip || `<span class="pill-btn">ເຮັດເລີຍ ${ic('go')}</span>`)}</a>`;
   }
   // ໜ້າຫຼັກ: 1) ຂ້ອຍຕ້ອງປະເມີນໃຜ (ແຕ່ລະຄົນ + ຟອມ) 2) ວຽກ KPI (ຖ້າມີ) 3) ຄະແນນຂອງຂ້ອຍ
-  const FORM_K = ['f1', 'f2', 'f3', 'f4'];
+  const FORM_K = ['f1', 'f2', 'f3', 'f4', 'f5'];
   // ໄຟລ໌ KPI ຂອງແຕ່ລະຄົນ ຕາມ KPI_TO_Audit: KPI_<ຊື່>_2026 (ປີ ເອົາຈາກຊື່ໄຟລ໌ຂອງກຸ່ມ)
   const kpiFile = e => { const g = G(e.group); return g && g.file ? 'KPI_' + e.name + (g.file.match(/_\d{4}$/) || [''])[0] : ''; };
   const dutyForm = d => {
@@ -225,7 +227,7 @@
     if (x.blocked) return can('kpiReview') || can('peers') ? `<a class="fbtn off" href="#hr/work/kpi">${t}${chip('ຍັງບໍ່ມີ KPI · ກົດອັບໂຫລດ', 'warn')}</a>`
       : `<div class="fbtn off">${t}${chip('ລໍ HR ອັບໂຫລດໄຟລ໌ KPI', 'grey')}</div>`;
     const mine = d.done && A.B.answersMine.find(a => a.form === Number(d.kind[1]) && a.emp === d.emp && (d.kind === 'f1' || (a.ans && a.ans.f === d.fid)));   // ຄະແນນລວມຂອງຟອມທີ່ສົ່ງແລ້ວ
-    return `<a class="fbtn${d.done ? ' done' : ''}" href="${x.href}">${t}${d.done ? chip('✓ ສົ່ງແລ້ວ' + (mine && mine.sc != null ? ' · ' + f1d(mine.sc) + '%' : ''), 'ok') : `<span class="pill-btn">ກອກ ${ic('go')}</span>`}</a>`;
+    return `<a class="fbtn${d.done ? ' done' : ''}" href="${x.href}">${t}${d.done ? chip('✓ ສົ່ງແລ້ວ' + (mine && mine.sc != null ? ' · ' + scT(mine.form, mine.sc) : ''), 'ok') : `<span class="pill-btn">ກອກ ${ic('go')}</span>`}</a>`;
   }
   // ໜ້າຫຼັກສະແດງແຕ່ຊື່; ກົດເຂົ້າໄປ (#p/ລະຫັດ) ຈຶ່ງເຫັນວຽກທີ່ຕ້ອງເຮັດ
   const PERSON_K = FORM_K;
@@ -331,7 +333,7 @@
   }
 
   // ---------- forms ----------
-  const FKIND = { 2: 'sup', 3: 'peer', 4: 'team' };
+  const FKIND = { 2: 'sup', 3: 'peer', 4: 'team', 5: 'year' };
   const formFor = (g, n) => A.B.config.forms.find(f => f.id === (g.fs || {})[FKIND[n]]);
   function formSpec(n, e, fid) {
     const k = kpiOf(e.code), g = effG(A.B.config, e.group, k);
@@ -344,13 +346,13 @@
         .concat([['iii', g.iii]], g.w[3] ? [['iv', g.iv]] : []) };
     }
     const F = A.B.config.forms.find(f => f.id === fid) || formFor(g, n);
-    return { title: n === 2 ? f2Title(g) : n === 3 ? 'ປະເມີນເພື່ອນຮ່ວມງານ' : 'ປະເມີນຫົວໜ້າ', F, texts: ['note'], groups: [['v', F ? F.items : []]] };
+    return { title: n === 2 ? f2Title(g) : n === 3 ? 'ປະເມີນເພື່ອນຮ່ວມງານ' : n === 5 ? 'ປະເມີນປະຈຳປີ' : 'ປະເມີນຫົວໜ້າ', F, texts: ['note'], groups: [['v', F ? F.items : []]] };
   }
   const TEXT_T = { str: 'ຈຸດແຂງ', imp: 'ຈຸດທີ່ຄວນປັບປຸງ', cmt: 'ຄຳເຫັນໂດຍລວມ', note: 'ຄຳເຫັນເພີ່ມເຕີມ (ບໍ່ບັງຄັບ)' };
   const draftKey = (n, emp, fid) => `kpi_draft_${A.B.round ? A.B.round.id : ''}_${n}_${emp}${fid ? '_' + fid : ''}`;
   function vForm(nS, emp, fidArg) {
     const n = Number(nS), e = S(emp);
-    if (!e || !G(e.group) || ![1, 2, 3, 4].includes(n)) return notFound();
+    if (!e || !G(e.group) || ![1, 2, 3, 4, 5].includes(n)) return notFound();
     const fid = n === 1 ? '' : (fidArg || ((A.B.duties.find(d => d.kind === 'f' + n && d.emp === emp) || {}).fid) || '');
     const g = effG(A.B.config, e.group, kpiOf(e.code)), sp = formSpec(n, e, fid);
     const prev = A.B.answersMine.find(a => a.form === n && a.emp === emp && (n === 1 || (a.ans && a.ans.f === fid)));
@@ -360,16 +362,17 @@
     st = st || {};
     const sv = name => (['sac', 'sup'].includes(name) && st[name] != null && !Array.isArray(st[name]) ? [st[name]] : st[name]);
     const noKpi = n === 1 && !sp.items.length, noForm = noKpi || (n > 1 && !sp.F);   // ບໍ່ມີ KPI ດ້ານ I = ບໍ່ເປີດຟອມ (ບໍ່ໃຫ້ກອກຟອມທີ່ຂາດດ້ານ I)
-    const kind = { 1: 'ປະເມີນລວມ', 2: f2Title(g), 3: 'ປະເມີນເພື່ອນຮ່ວມງານ', 4: 'ປະເມີນຫົວໜ້າ' }[n];
+    const kind = { 1: 'ປະເມີນລວມ', 2: f2Title(g), 3: 'ປະເມີນເພື່ອນຮ່ວມງານ', 4: 'ປະເມີນຫົວໜ້າ', 5: 'ປະເມີນປະຈຳປີ' }[n];
     let h = `<a class="back" href="${backTo(e.code)}">${ic('back')} ກັບຄືນ</a><div class="card fhead"><div class="fh-top"><div class="avatar lg" aria-hidden="true">${esc(initial(e.name))}</div>
       <div class="grow"><div class="fh-kind"><span class="chip fkind">${esc(kind)}</span></div>
-      <h1>${esc(e.name)}</h1><div class="muted">${esc(e.pos)} · ${esc(e.dept)} · ກຸ່ມ ${esc(g.name)}</div></div>${done ? chip('ສົ່ງແລ້ວ ' + fdate(prev.at), 'ok') + (prev.sc != null ? chip('ຄະແນນລວມຟອມນີ້ ' + f1d(prev.sc) + '%', 'teal') : '') : ''}</div>`;
+      <h1>${esc(e.name)}</h1><div class="muted">${esc(e.pos)} · ${esc(e.dept)} · ກຸ່ມ ${esc(g.name)}</div></div>${done ? chip('ສົ່ງແລ້ວ ' + fdate(prev.at), 'ok') + (prev.sc != null ? chip('ຄະແນນລວມຟອມນີ້ ' + scT(n, prev.sc), 'teal') : '') : ''}</div>`;
     if (done) h += `<div class="alert ok" style="margin:14px 0 0">ທ່ານສົ່ງຟອມນີ້ແລ້ວ. ຖ້າຕ້ອງແກ້ ໃຫ້ຕິດຕໍ່ HR.</div>`;
     else {
-      h += `<div class="fnote" style="margin-top:12px">${ic('target')} <span>ໃສ່ <b>% ທີ່ໄດ້</b> (0–100) ຂອງແຕ່ລະຂໍ້. ກົດຕົວເລກດ້ານລຸ່ມເພື່ອເລືອກໄວ. ເປົ້າໝາຍຂອງແຕ່ລະຂໍ້ສະແດງໃຫ້ເຫັນ.</span></div>`;
-      if (n >= 3) h += `<div class="fnote">${ic('shield')} <span>ຊື່ຂອງທ່ານ ຈະບໍ່ສະແດງໃຫ້ຜູ້ຖືກປະເມີນ ຫຼື ຫົວໜ້າເຫັນ</span></div>`;
+      if (n === 5) h += `<div class="fnote" style="margin-top:12px">${ic('target')} <div>ກົດໃຫ້ຄະແນນ <b>1–5</b> ທຸກຂໍ້:${YEAR_LV.map(l => `<div class="small"><b>${l[1]} ${l[2]}</b> — ${l[3]}</div>`).join('')}</div></div>`;
+      else h += `<div class="fnote" style="margin-top:12px">${ic('target')} <span>ໃສ່ <b>% ທີ່ໄດ້</b> (0–100) ຂອງແຕ່ລະຂໍ້. ກົດຕົວເລກດ້ານລຸ່ມເພື່ອເລືອກໄວ. ເປົ້າໝາຍຂອງແຕ່ລະຂໍ້ສະແດງໃຫ້ເຫັນ.</span></div>`;
+      if (n === 3 || n === 4) h += `<div class="fnote">${ic('shield')} <span>ຊື່ຂອງທ່ານ ຈະບໍ່ສະແດງໃຫ້ຜູ້ຖືກປະເມີນ ຫຼື ຫົວໜ້າເຫັນ</span></div>`;
       if (n === 1) h += `<div class="ftiles-h muted small">ຄະແນນທີ່ທ່ານໃຫ້ຕອນນີ້ · ດ້ານ II ມາຈາກຄະແນນທີ່ຄົນອື່ນໃຫ້</div><div id="live" class="ftiles"></div>`;
-      else h += `<div class="ftiles-h muted small">ຄະແນນລວມຂອງຟອມນີ້ (ສະເລ່ຍຖ່ວງນ້ຳໜັກ)</div><div id="live" class="ftiles"></div>`;
+      else h += `<div class="ftiles-h muted small">${n === 5 ? 'ຜົນຂອງຟອມນີ້ (ບໍ່ນັບເຂົ້າຄະແນນ KPI)' : 'ຄະແນນລວມຂອງຟອມນີ້ (ສະເລ່ຍຖ່ວງນ້ຳໜັກ)'}</div><div id="live" class="ftiles"></div>`;
     }
     if (noForm) h += `<div class="alert" style="margin-top:12px">${noKpi ? 'ຄົນນີ້ຍັງບໍ່ມີ KPI (ດ້ານ I). ໃຫ້ HR ອັບໂຫລດໄຟລ໌ KPI ຂອງຄົນນີ້ກ່ອນ ແລ້ວຈຶ່ງກອກຟອມໄດ້.' : 'ກຸ່ມນີ້ຍັງບໍ່ໄດ້ເລືອກຟອມ. ໃຫ້ HR ເລືອກໃນ ໜ້າ HR › ຟອມ ກ່ອນ.'}</div>`;
     h += `</div><div id="fm" data-n="${n}" data-emp="${esc(emp)}" data-fid="${esc(fid)}">`;
@@ -395,7 +398,12 @@
     const iiRows = (its, val) => (g.iiRows || []).map((r, ix) => r.k === 'sac' ? prow('sac', 0, Object.assign({}, its[its.length - 1], { n: ix + 1 }), val) : r.k === 'sup' ? prow('sup', 0, Object.assign({}, sp.groups.find(x => x[0] === 'sup')[1][0], { n: ix + 1 }), sv('sup') && sv('sup')[0]) : `<div class="qrow krow"><div class="qt"><span class="qn">${ix + 1}</span><div class="qtx"><b>${esc(r.t)}</b> ${chip(r.w + '%')}
       <div class="muted small">${r.u ? 'ຫົວໜ່ວຍ: ' + esc(r.u) + (r.tg ? ' · ' : '') : ''}${r.tg ? 'ເປົ້າໝາຍ: ' + esc(r.tg) : ''}</div></div></div><div class="kin muted small">ໃຫ້ຄະແນນໂດຍ ${FROM[r.k] || 'ຄົນອື່ນ'} — ທ່ານບໍ່ຕ້ອງກອກ</div></div>`).join('');
     const roRows = L => L.map((r, i) => `<div class="qrow krow"><div class="qt"><span class="qn">${r.n != null ? r.n : i + 1}</span><div class="qtx"><b>${esc(r.t)}</b> ${chip(r.w + '%')}<div class="muted small">${r.u ? 'ຫົວໜ່ວຍ: ' + esc(r.u) + (r.tg ? ' · ' : '') : ''}${r.tg ? 'ເປົ້າໝາຍ: ' + esc(r.tg) : ''}</div></div></div><div class="kin muted small">ນ້ຳໜັກ 0% — ບໍ່ນັບຄະແນນ, ບໍ່ຕ້ອງກອກ</div></div>`).join('');
-    for (const [name, its] of sp.groups) if (its.length && !noKpi && name !== 'sup') h += sec(name, ...SEC[name], name === 'sac' && (g.iiRows || []).length ? iiRows(its, sv(name) && sv(name)[0]) : its.map((it, i) => prow(name, i, it, sv(name) && sv(name)[i])).join(''));
+    if (n === 5 && !noForm) {
+      const its = sp.F.items, cats = [...new Set(its.map(x => x.g))];
+      const yrow = (it, i, k) => { const val = sv('v') && sv('v')[i]; return `<div class="qrow krow yrow" data-pitem="v.${i}"><div class="qt"><span class="qn">${k + 1}</span><div class="qtx"><b>${esc(it.t)}</b></div></div>
+        <input type="hidden" data-p="v.${i}" value="${val != null ? val : ''}"><div class="rate" role="group" aria-label="${esc(it.t)}">${YEAR_LV.map(l => `<button type="button" data-act="setPct" data-k="v.${i}" data-v="${l[1]}" aria-pressed="${val === l[1]}" ${done ? 'disabled' : ''}><b>${l[1]}</b><small>${l[2]}</small></button>`).join('')}</div></div>`; };
+      h += cats.map((c, ci) => sec('y' + ci, ci + 1, esc(c), '', '', its.map((it, i) => [it, i]).filter(x => x[0].g === c).map(([it, i], k) => yrow(it, i, k)).join(''))).join('');
+    } else for (const [name, its] of sp.groups) if (its.length && !noKpi && name !== 'sup') h += sec(name, ...SEC[name], name === 'sac' && (g.iiRows || []).length ? iiRows(its, sv(name) && sv(name)[0]) : its.map((it, i) => prow(name, i, it, sv(name) && sv(name)[i])).join(''));
     if (n === 1 && !noKpi && !g.w[3] && (g.iv0 || []).length) h += sec('iv0', 'IV', 'ເສດຖະກິດ ການເມືອງ-ສັງຄົມ', 'ໄຟລ໌ KPI ໃຫ້ນ້ຳໜັກດ້ານນີ້ 0%', '0%', roRows(g.iv0));
     if (!noForm) h += `<section class="card fsec"><div class="fsec-h"><span class="snum">${ic('file')}</span><div class="grow"><h2>ຄຳເຫັນ</h2></div></div><div class="tgrid">${sp.texts.map(t =>
       `<label class="f${t === 'cmt' || sp.texts.length === 1 ? ' wide' : ''}"><span>${TEXT_T[t]}</span><textarea class="in" data-t="${t}" maxlength="2000" ${done ? 'disabled' : ''}>${esc(st[t])}</textarea></label>`).join('')}</div></section>`;
@@ -429,6 +437,7 @@
     $$('#fm .qrow[data-pitem]').forEach(el => {
       const v = $('[data-p]', el).value, ok = v !== '' && Number(v) >= 0 && Number(v) <= 100;
       el.classList.toggle('ans', ok); if (ok) el.classList.remove('miss');
+      $$('.rate button', el).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
     });
     $$('#fm .fsec[data-sec]').forEach(sec => {
       const rows = $$('.qrow[data-pitem]', sec), k = rows.filter(r => r.classList.contains('ans')).length, sp = $('.sprog', sec);
@@ -436,6 +445,10 @@
     });
     const live = $('#live'); if (!live) return;
     const tile = (l, v, m) => `<div class="ftile"><small>${l}</small><b>${v}<span> / ${m}</span></b></div>`;
+    if (c.n === 5) {
+      const v = c.ans.v.filter(x => x != null), sum = v.reduce((a, b) => a + b, 0), av = miss.length ? null : sum / v.length;
+      live.innerHTML = tile('ຄະແນນລວມ', sum, c.ans.v.length * 5) + tile('ສະເລ່ຍ', av == null ? '—' : av.toFixed(2), 5) + `<div class="ftile"><small>ຜົນການປະເມີນ</small><b>${av == null ? '—' : yearLv(av)}</b></div>`; return;
+    }
     if (c.n > 1) { const its = c.sp.groups[0][1], tot = miss.length ? null : wavg(c.ans.v, its.map(x => x.w)); live.innerHTML = tile('ຄະແນນລວມຟອມນີ້', tot == null ? '—' : f1d(tot), 100); return; }
     const g = effG(A.B.config, c.e.group, kpiOf(c.e.code)), I = c.sp.items.reduce((s, it, i) => s + (c.ans.i[i] || 0) * it.w / 100, 0);
     const part = (arr, items) => (arr.includes(null) ? null : wavg(arr, items.map(x => x.w)));
@@ -505,6 +518,19 @@
     if (r.f1) h += ['str', 'imp', 'cmt'].filter(t => r.f1[t]).map(t => `<p><b>${TEXT_T[t]}:</b> ${esc(r.f1[t])}</p>`).join('');
     return h;
   }
+  // ຟອມປະຈຳປີ (1–5): ຜົນແຍກຈາກ KPI — ລາຍໝວດ, ລາຍຂໍ້, ຄຳເຫັນ
+  function yearCard(r) {
+    const F = A.B.config.forms.find(f => f.kind === 'year');
+    return !F ? '' : (r.year || []).map(y => {
+      const cats = [...new Set(F.items.map(x => x.g))], sum = y.v.reduce((a, b) => a + b, 0);
+      return `<div class="card"><div class="card-h">${ic('file')}<h3>${esc(F.name)}</h3>${chip(yearLv(y.sc), 'teal')}</div>
+        <p class="muted small">ຜູ້ປະເມີນ: ${esc(nm(y.by))} · ${fdate(y.at)} · ບໍ່ນັບເຂົ້າຄະແນນ KPI</p>
+        <table class="tbl"><tbody>${cats.map((c, ci) => { const L = F.items.map((it, i) => [it.t, y.v[i], it.g]).filter(x => x[2] === c);
+          return `<tr><td><b>${ci + 1}. ${esc(c)}</b></td><td class="n"><b>${(L.reduce((a, x) => a + x[1], 0) / L.length).toFixed(2)}</b></td></tr>` + L.map(([t, v], k) => `<tr><td style="padding-left:20px">${k + 1}. ${esc(t)}</td><td class="n">${v}</td></tr>`).join(''); }).join('')}
+        <tr><td><b>ຄະແນນລວມ</b></td><td class="n"><b>${sum}/${y.v.length * 5}</b></td></tr><tr><td><b>ຄະແນນສະເລ່ຍ</b></td><td class="n"><b>${y.sc.toFixed(2)}</b></td></tr></tbody></table>
+        ${y.note ? `<p><b>ຄຳເຫັນ:</b> ${esc(y.note)}</p>` : ''}</div>`;
+    }).join('');
+  }
   // HR: ຄະແນນແຕ່ລະຟອມ ແຍກຜູ້ປະເມີນ (ສະເພາະຄົນທີ່ມີສິດເບິ່ງຜົນ)
   function formScores(emp) {
     const H = A.B.hr;
@@ -514,7 +540,7 @@
     const rows = L.map(x => { const a = H.answers.find(q => q.status === 'sub' && q.form === x.form && q.emp === emp && q.by === x.by && (x.form === 1 || q.fid === x.fid)); return { x, a }; }).sort((p, q) => p.x.form - q.x.form);
     const fname = x => (x.form > 1 && (A.B.config.forms.find(f => f.id === x.fid) || {}).name) || FORM_NAME[x.form];
     return `<div class="card"><div class="card-h">${ic('list')}<h3>ຄະແນນແຕ່ລະຟອມ (ແຍກຜູ້ປະເມີນ)</h3></div>${rows.map(({ x, a }) => `<div class="row" style="border-top:1px solid var(--line);padding:6px 0">
-      <span class="grow">${esc(fname(x))}${x.form === 1 ? ' <span class="muted small">(ຄະແນນລວມຕາມຟອມທີ່ຜູ້ນີ້ກອກ — ບໍ່ມີຄະແນນເພື່ອນ)</span>' : ''}<div class="muted small">ໂດຍ ${esc(nm(x.by))}</div></span>${a ? chip(f1d(a.sc) + '%', 'ok') : chip('ຍັງບໍ່ສົ່ງ', 'grey')}</div>`).join('')}</div>`;
+      <span class="grow">${esc(fname(x))}${x.form === 1 ? ' <span class="muted small">(ຄະແນນລວມຕາມຟອມທີ່ຜູ້ນີ້ກອກ — ບໍ່ມີຄະແນນເພື່ອນ)</span>' : ''}<div class="muted small">ໂດຍ ${esc(nm(x.by))}</div></span>${a ? chip(scT(x.form, a.sc), 'ok') : chip('ຍັງບໍ່ສົ່ງ', 'grey')}</div>`).join('')}</div>`;
   }
   function vRes(emp) {
     const r = A.B.results.find(x => x.emp === emp);
@@ -523,7 +549,7 @@
     return `<a class="back" href="${back}">${ic('back')} ${can('results') ? 'ກັບໄປ ຜົນຂອງທຸກຄົນ' : 'ກັບໄປ ຜົນປະເມີນ'}</a><h1>${esc(r.name)}</h1><p class="muted">${esc(r.dept)} · ກຸ່ມ ${esc(G(r.group).name)} · ${esc(A.B.round.name)}</p>
       <div class="card">${radar(r)}
       ${r.grade ? '' : '<p class="muted">ຍັງບໍ່ຄົບ:ຫົວໜ້າຍັງບໍ່ໄດ້ສົ່ງ KPI ຫຼື ຟອມປະເມີນລວມ</p>'}</div>
-      <div class="card">${resBody(r, true)}</div>${formScores(emp)}<a class="btn block no-print" href="#print/${esc(emp)}">${ic('print')} ພິມຟອມ (A4)</a>`;
+      <div class="card">${resBody(r, true)}</div>${yearCard(r)}${formScores(emp)}<a class="btn block no-print" href="#print/${esc(emp)}">${ic('print')} ພິມຟອມ (A4)</a>`;
   }
   function vPrint(emp) {
     const r = A.B.results.find(x => x.emp === emp), e = S(emp);
@@ -606,7 +632,7 @@
     const H = A.B.hr;
     if (!H) return `<div class="card"><p>ຍັງບໍ່ມີຮອບປະເມີນ — <a href="#hr/round">ສ້າງຮອບ</a></p></div>`;
     const P = H.progress, N = P.length, cnt = f => P.filter(f).length;
-    const full = p => p.kpi === 'ok' && p.f1 && p.f2 && p.f3.done >= p.f3.of && (!p.f4 || p.f4.done >= p.f4.of);
+    const full = p => p.kpi === 'ok' && p.f1 && p.f2 && p.f3.done >= p.f3.of && (!p.f4 || p.f4.done >= p.f4.of) && (!p.f5 || p.f5.done >= p.f5.of);
     const kOk = cnt(p => p.kpi === 'ok'), f12 = cnt(p => p.f1 && p.f2), f3n = cnt(p => p.f3.of), f3d = cnt(p => p.f3.of && p.f3.done >= p.f3.of),
       f4n = cnt(p => p.f4), f4d = cnt(p => p.f4 && p.f4.done >= p.f4.of), noPeer = cnt(p => !p.f3.of);
     let h = `<div class="card-h"><h2>${esc(A.B.round.name)}</h2>${chip(ROUND_ST[A.B.round.status], 'teal')}</div><div class="stats">
@@ -627,9 +653,9 @@
     const tick = b => (b ? '<span class="chip ok">✓</span>' : '<span class="chip grey">–</span>');
     const pavg = emp => { const r = A.B.results.find(x => x.emp === emp); return r && r.peerAvg != null ? `<div class="small"><b>${f1d(r.peerAvg)}%</b></div>` : ''; };
     const frac = x => (x ? `<span class="chip ${x.of && x.done >= x.of ? 'ok' : 'grey'}">${x.done}/${x.of}</span>` : '');
-    h += `<div class="card scroll"><table class="tbl"><thead><tr><th>ພະນັກງານ</th><th>KPI</th><th>ປະເມີນລວມ</th><th>ດ້ານ II</th><th>ເພື່ອນ (ສະເລ່ຍ)</th><th>ລູກນ້ອງ</th></tr></thead><tbody>
+    h += `<div class="card scroll"><table class="tbl"><thead><tr><th>ພະນັກງານ</th><th>KPI</th><th>ປະເມີນລວມ</th><th>ດ້ານ II</th><th>ເພື່ອນ (ສະເລ່ຍ)</th><th>ລູກນ້ອງ</th><th>ປະຈຳປີ</th></tr></thead><tbody>
       ${rows.map(p => `<tr data-go="#hr/who/${esc(p.emp)}" style="cursor:pointer"><td><b style="color:var(--pri)">${esc(nm(p.emp))}</b><div class="muted small">${esc(S(p.emp).dept)}</div></td>
-        <td>${kchip(p.kpi)}</td><td>${tick(p.f1)}</td><td>${tick(p.f2)}</td><td>${frac(p.f3)}${pavg(p.emp)}</td><td>${frac(p.f4)}</td></tr>`).join('')}</tbody></table>
+        <td>${kchip(p.kpi)}</td><td>${tick(p.f1)}</td><td>${tick(p.f2)}</td><td>${frac(p.f3)}${pavg(p.emp)}</td><td>${frac(p.f4)}</td><td>${p.f5 && p.f5.of ? frac(p.f5) : ''}</td></tr>`).join('')}</tbody></table>
       ${rows.length ? '' : '<p class="muted">ບໍ່ມີລາຍການ</p>'}</div>`;
     return h;
   }
@@ -646,7 +672,7 @@
       <span class="muted">ຈາກ <b>${rs0.n.peer}</b> ຄົນທີ່ສົ່ງແລ້ວ (ມອບໝາຍ ${new Set(p3.map(p => p.by)).size} ຄົນ · ຂັ້ນຕ່ຳ ${rs0.peerMin})<br>${rs0.peerShort ? 'ຍັງບໍ່ຄົບຂັ້ນຕ່ຳ — ບໍ່ນັບເຂົ້າຄະແນນລວມ' : 'ຄົບຂັ້ນຕ່ຳ — ນັບເຂົ້າຄະແນນລວມ'}</span></div></div>`;
     h += `<div class="card"><h3>ຟອມທີ່ກ່ຽວຂ້ອງ</h3>${ans.length ? ans.map(a => `<div style="border-top:1px solid var(--line);padding:6px 0"><div class="row">
       <span class="grow">${FORM_NAME[a.form]} · ໂດຍ ${esc(nm(a.by))} <span class="muted small">${fdate(a.at)}</span></span>
-      ${a.status === 'sub' && a.sc != null ? chip(f1d(a.sc) + '%', 'teal') : ''}${a.status === 'sub' ? (A.B.round.status === 'eval' ? `<button class="btn sm" data-act="reopen" data-id="${esc(a.id)}">ເປີດຄືນໃຫ້ແກ້</button>` : chip('ສົ່ງແລ້ວ', 'ok')) : chip('ເປີດຄືນແລ້ວ', 'warn')}</div>${a.pv ? `<details><summary class="tap">ເບິ່ງຄຳຕອບລາຍຂໍ້</summary>${ansDetail(a)}</details>` : ''}</div>`).join('') : '<p class="muted">ຍັງບໍ່ມີຟອມສົ່ງເຂົ້າມາ</p>'}</div>`;
+      ${a.status === 'sub' && a.sc != null ? chip(scT(a.form, a.sc), 'teal') : ''}${a.status === 'sub' ? (A.B.round.status === 'eval' ? `<button class="btn sm" data-act="reopen" data-id="${esc(a.id)}">ເປີດຄືນໃຫ້ແກ້</button>` : chip('ສົ່ງແລ້ວ', 'ok')) : chip('ເປີດຄືນແລ້ວ', 'warn')}</div>${a.pv ? `<details><summary class="tap">ເບິ່ງຄຳຕອບລາຍຂໍ້</summary>${ansDetail(a)}</details>` : ''}</div>`).join('') : '<p class="muted">ຍັງບໍ່ມີຟອມສົ່ງເຂົ້າມາ</p>'}</div>`;
     const rs = A.B.results.find(x => x.emp === emp), ge = effG(A.B.config, e.group, k);
     if (k && k.status === 'ok' && ge.split.peer > 0 && rs) {
       const hv = k.ex && k.ex.peerHR != null ? k.ex.peerHR : '';
@@ -753,7 +779,7 @@
   function ansDetail(a) {
     const pv = a && a.pv, F = pv && A.B.config.forms.find(f => f.id === a.fid);
     if (!pv || !F) return '';
-    return `<table class="tbl" style="margin:6px 0"><tbody>${F.items.map((it, i) => `<tr><td>${i + 1}. ${esc(it.t)}</td><td class="n">${pv.w && pv.w[i] != null ? pv.w[i] + '%' : ''}</td><td class="n"><b>${pv.v[i]}%</b></td></tr>`).join('')}</tbody></table>${pv.note ? `<p class="small"><b>ໝາຍເຫດ:</b> ${esc(pv.note)}</p>` : ''}`;
+    return `<table class="tbl" style="margin:6px 0"><tbody>${F.items.map((it, i) => `<tr><td>${i + 1}. ${esc(it.t)}</td>${F.kind === 'year' ? `<td class="n"><b>${pv.v[i]}</b></td>` : `<td class="n">${pv.w && pv.w[i] != null ? pv.w[i] + '%' : ''}</td><td class="n"><b>${pv.v[i]}%</b></td>`}</tr>`).join('')}</tbody></table>${pv.note ? `<p class="small"><b>ໝາຍເຫດ:</b> ${esc(pv.note)}</p>` : ''}`;
   }
   function peerCard(R) {
     const H = A.B.hr, pairs = (H.evals || []).filter(p => p.form === 3), min = A.B.config.peerMin || 3;
@@ -800,6 +826,8 @@
         <span class="lbl">ລະດັບ ${g}</span></div>`).join('')}</div></div>`;
     h += deptFilter().replace(/<label class="check">.*<\/label>/, '');
     h += `<button class="btn block" data-act="resCsv">${ic('down')} ດາວໂຫຼດ Excel (CSV)</button><div class="card" style="margin-top:12px">${R.map(resRow).join('') || '<p class="muted">ບໍ່ມີ</p>'}</div>`;
+    const Y = R.filter(r => (r.year || []).length);
+    if (Y.length) h += `<div class="card"><div class="card-h">${ic('file')}<h3>ຜົນປະເມີນປະຈຳປີ (1–5)</h3>${chip(Y.length + ' ຄົນ', 'teal')}</div>${Y.map(r => `<a class="list-row" href="#res/${esc(r.emp)}" style="color:inherit;text-decoration:none"><div class="grow"><b>${esc(r.name)}</b><div class="muted">${esc(r.dept)}</div></div><b>${r.year.map(y => scT(5, y.sc)).join('<br>')}</b></a>`).join('')}</div>`;
     return h;
   }
   // ---------- ສະຫຼຸບຕາມຝ່າຍ: ທຸກຝ່າຍໃນໜ້າດຽວ — ຄະແນນສະເລ່ຍ, ລະດັບ A–E, ຄວາມຄົບ, ແຍກພະແນກ ----------
@@ -868,6 +896,8 @@
       const ids = ['overall:' + k].concat(C.forms.filter(f => f.folder === g.folder).map(f => f.id));
       ids.forEach(i => used.add(i)); out.push({ name: g.folder, ids });
     }
+    const yr = C.forms.find(f => f.kind === 'year');   // ໃຊ້ໄດ້ທຸກກຸ່ມ → ຢູ່ເທິງສຸດ
+    if (yr) { used.add(yr.id); out.unshift({ name: yr.folder, ids: [yr.id] }); }
     const extra = C.forms.filter(f => !used.has(f.id)).map(f => f.id);
     if (extra.length) out.push({ name: 'ຟອມອື່ນໆ', ids: extra });
     return out;
@@ -898,7 +928,7 @@
       ${selBar(W.emps, 'emps')}<input class="in" id="e-q1" placeholder="ຄົ້ນຫາຊື່ / ພະແນກ / ຕຳແໜ່ງ" value="${esc(W.q1)}" style="margin:8px 0">
       <div class="asglist">${evaluatedPeople.filter(s => match(s, W.q1)).map(s => person('e-emp', W.emps, s)).join('') || '<p class="muted">ບໍ່ພົບ</p>'}</div></div>`;
     // 3) ຟອມ — ຈັດເປັນໂຟເດີ ຄືໃນ KPI 2026
-    const KS = { sup: 'ຫົວໜ້າ', peer: 'ເພື່ອນ', team: 'ລູກນ້ອງ' };
+    const KS = { sup: 'ຫົວໜ້າ', peer: 'ເພື່ອນ', team: 'ລູກນ້ອງ', year: '1–5 · ບໍ່ນັບ KPI' };
     // ມອບໝາຍແລ້ວ: ຄົນທີ່ເລືອກມີໄຟລ໌/ຟອມນີ້ແລ້ວ → ສະແດງຕິກ ແລະ ຕິກຊ້ຳບໍ່ໄດ້ (ໂໝດເອົາອອກ ຕິກໄດ້ປົກກະຕິ).
     // ໄຟລ໌ KPI ຫຼັກ ມີຜູ້ປະເມີນ 1 ຄົນ → ນັບວ່າມີແລ້ວ ບໍ່ວ່າໃຜ; ຟອມອື່ນ → ນັບສະເພາະຜູ້ປະເມີນທີ່ເລືອກ (ຖ້າເລືອກແລ້ວ)
     const EV = (A.B.hr || {}).evals || [];
@@ -945,7 +975,7 @@
         ${d ? chip('ມອບໝາຍແລ້ວ', 'ok') : o.length ? chip('ຈະແທນ ' + o.map(p => nm(p.by)).join(', '), 'warn') : ''}${ov ? (id === 'overall:' + e.group ? kst(c) : chip('KPI ລວມ', 'ok')) : chip(KS[f.kind], 'teal') + chip(f.items.length + ' ຂໍ້', 'grey')}</label>`;
     };
     const perList = () => ppl.map(e => {
-      const own = (folders.find(f => f.ids.includes('overall:' + e.group)) || { ids: [] }).ids, rest = folders.flatMap(f => f.ids).filter(i => !own.includes(i));
+      const own = (folders.find(f => f.ids.includes('overall:' + e.group)) || { ids: [] }).ids.concat(C.forms.filter(f => f.kind === 'year').map(f => f.id)), rest = folders.flatMap(f => f.ids).filter(i => !own.includes(i));
       const k = (pf[e.code] || []).length;
       return `<div class="pf-e"><div class="row"><b class="grow">${esc(e.name)}</b>${chip('ກຸ່ມ ' + G(e.group).name, 'teal')}${chip(k ? 'ຕິກ ' + k : 'ຍັງບໍ່ຕິກ', k ? 'teal' : 'grey')}</div>
         ${own.map(i => pfRow(e.code, i)).join('')}<details><summary class="muted small">ຟອມຂອງກຸ່ມອື່ນ (${rest.length})</summary>${rest.map(i => pfRow(e.code, i)).join('')}</details></div>`;
@@ -1230,6 +1260,7 @@
       '';
     h += `<div class="card"><div class="card-h">${ic('file')}<h3>ຄັງຟອມ (${C.forms.length})</h3></div>`
       + C.forms.map(f => {
+        if (f.kind === 'year') return `<div class="frow"><div class="grow"><b>${esc(f.name)}</b><div class="muted small">${esc(FORM_KINDS.year)} · ${f.items.length} ຂໍ້ · ຕາມໄຟລ໌ Excel</div><div style="margin-top:4px">${chip('ໃຊ້ໄດ້ທຸກກຸ່ມ', 'teal')} ${chip('ບໍ່ນັບເຂົ້າ KPI', 'grey')}</div></div></div>`;
         const u = formUsers(f.id);
         return `<div class="frow"><div class="grow"><b>${esc(f.name)}</b><div class="muted small">${f.folder ? '📁 ' + esc(f.folder) + ' · ' : ''}${esc(FORM_KINDS[f.kind])} · ${f.items.length} ຂໍ້ · ນ້ຳໜັກລວມ ${wsumOf(f.items)}</div>
           <div style="margin-top:4px">${u.length ? u.map(x => chip(x, 'teal')).join(' ') : chip('ບໍ່ມີກຸ່ມໃດໃຊ້', 'grey')}</div></div>
@@ -1248,14 +1279,14 @@
   }
   function hrFormEdit(id) {
     const C = A.B.config, locked = A.B.rounds.some(r => r.status === 'eval');
-    const F = A.fdraft && A.fdraft.id === id ? A.fdraft : id === 'new' ? { id: 'new', name: '', kind: 'sup', items: [] } : C.forms.find(f => f.id === id);
+    const F = A.fdraft && A.fdraft.id === id ? A.fdraft : id === 'new' ? { id: 'new', name: '', kind: 'sup', items: [] } : C.forms.find(f => f.id === id && f.kind !== 'year');
     if (!F) return notFound();
     const users = id === 'new' ? [] : formUsers(F.id);
     return `<a class="back" href="#hr/forms">${ic('back')} ຄັງຟອມ</a><h2>${id === 'new' ? 'ເພີ່ມຟອມໃໝ່' : 'ແກ້ຟອມ'}</h2>
       ${locked ? '<div class="alert">ກຳລັງປະເມີນຢູ່ — ແກ້ຟອມບໍ່ໄດ້ຈົນກວ່າຈະປິດຮອບ</div>' : ''}
       <fieldset ${locked ? 'disabled' : ''} style="border:0;padding:0;margin:0"><div class="card">
       <label class="f"><span>ຊື່ຟອມ</span><input class="in" id="f-name" value="${esc(F.name)}"></label>
-      <label class="f"><span>ປະເພດຟອມ</span><select class="in" id="f-kind">${Object.entries(FORM_KINDS).map(([k, t]) => `<option value="${k}" ${F.kind === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+      <label class="f"><span>ປະເພດຟອມ</span><select class="in" id="f-kind">${Object.entries(FORM_KINDS).filter(([k]) => k !== 'year').map(([k, t]) => `<option value="${k}" ${F.kind === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
       <label class="f"><span>ລາຍການຂໍ້ (ໜຶ່ງແຖວ = ໜຶ່ງຂໍ້): ຫົວຂໍ້ | ຫົວໜ່ວຍ | ເປົ້າໝາຍ | ນ້ຳໜັກ</span><textarea class="in" id="f-items" rows="14">${esc(fmtItems(F.items))}</textarea></label>
       <p class="muted small">ນ້ຳໜັກລວມ: <b id="f-wsum">${wsumOf(F.items)}</b> (ຄວນເປັນ 100 ສຳລັບຟອມຄະແນນ). ຕົວຢ່າງ: <code>ການຮ່ວມມື: ຊ່ວຍເຫຼືອທີມ | % | ≥ 80% | 20</code></p>
       ${users.length ? `<p class="muted small">ກຳລັງໃຊ້ໂດຍ: ${users.map(esc).join(', ')}</p>` : ''}
@@ -1450,8 +1481,8 @@
     },
     resCsv() {
       const g = c => (G(c) || {}).name || c, f1d = x => (x == null ? '' : (Math.round(x * 10) / 10).toFixed(1));
-      dlCsv(`kpi_${A.B.round.name}.csv`, [['ລະຫັດ', 'ຊື່', 'ພະແນກ', 'ກຸ່ມ', 'ດ້ານ I', 'ດ້ານ II', 'ດ້ານ III', 'ດ້ານ IV', 'ລວມ %', 'ລະດັບ']]
-        .concat(A.B.results.map(r => [r.emp, r.name, r.dept, g(r.group), f1d(r.I), f1d(r.II), f1d(r.III), f1d(r.IV), f1d(r.total), r.grade || 'ບໍ່ຄົບ'])));
+      dlCsv(`kpi_${A.B.round.name}.csv`, [['ລະຫັດ', 'ຊື່', 'ພະແນກ', 'ກຸ່ມ', 'ດ້ານ I', 'ດ້ານ II', 'ດ້ານ III', 'ດ້ານ IV', 'ລວມ %', 'ລະດັບ', 'ປະຈຳປີ (1–5)', 'ຜົນປະຈຳປີ']]
+        .concat(A.B.results.map(r => [r.emp, r.name, r.dept, g(r.group), f1d(r.I), f1d(r.II), f1d(r.III), f1d(r.IV), f1d(r.total), r.grade || 'ບໍ່ຄົບ', (r.year || []).map(y => y.sc.toFixed(2)).join(' / '), (r.year || []).map(y => yearLv(y.sc)).join(' / ')])));
     },
     async roundMove(el) { if (confirm(el.dataset.t + '?')) await call('roundStatus', { id: el.dataset.id, status: el.dataset.s }); },
     async roundSel(el) { A.roundSel = el.dataset.id || null; await call('boot'); },

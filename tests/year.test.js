@@ -1,0 +1,38 @@
+// ຟອມປະຈຳປີ (form 5): 1–5, ຜົນແຍກ, ບໍ່ກະທົບ KPI, ບໍ່ຖືກບັນທຶກໃນ config
+const assert = require('node:assert/strict');
+const { handle } = require('../src/server.js');
+const { yearLv, YEAR_FORM } = require('../src/scoring.js');
+const { memStore } = require('./helpers.js');
+const store = memStore(), tok = {};
+for (const c of ['H01', 'HS1', 'S01', 'S02']) tok[c] = handle({ a: 'login', code: c, pin: '1234' }, store).token;
+const as = (c, a, x) => handle(Object.assign({ a, t: tok[c] }, x || {}), store), ok = r => { assert.equal(r.ok, true, r.err); return r.boot; };
+const F = YEAR_FORM.id, v4 = Array(21).fill(4), sub = (c, v) => as(c, 'answerSubmit', { form: 5, emp: 'S01', fid: F, ans: { v, note: 'n' } });
+
+assert.equal(YEAR_FORM.items.length, 21);
+assert.deepEqual([5, 4.5, 4.49, 3.5, 2.5, 1.5, 1.49, 1].map(yearLv).map(x => x[0]).join(''), '55443211');   // ເກນ Excel
+
+let b = ok(as('H01', 'boot'));
+assert.equal(b.config.forms.filter(f => f.id === F).length, 1);
+// ບັນທຶກຄັງຟອມ: ຟອມປະຈຳປີ ບໍ່ຫາຍ, ບໍ່ຊ້ຳ, ບໍ່ຖືກເກັບໃນ config
+b = ok(as('H01', 'configSave', { config: { forms: b.config.forms } }));
+assert.equal(b.config.forms.filter(f => f.id === F).length, 1);
+assert.ok(b.config.forms.find(f => f.id === F).items[0].g);
+assert.ok(!store.raw().config.forms.some(f => f.kind === 'year'));
+
+ok(as('H01', 'evalAdd', { emps: ['S01'], fids: [F], raters: ['HS1'] }));
+ok(as('H01', 'roundStatus', { id: 'R2026', status: 'eval' }));
+assert.deepEqual(ok(as('HS1', 'boot')).duties.filter(d => d.kind === 'f5').map(d => [d.emp, d.fid, d.done]), [['S01', F, false]]);
+assert.equal(sub('S02', v4).ok, false);                                                       // ບໍ່ໄດ້ມອບໝາຍ
+for (const bad of [v4.slice(1), v4.map((x, i) => (i ? x : 0)), v4.map((x, i) => (i ? x : 6)), v4.map((x, i) => (i ? x : 3.5)), v4.map(() => null)]) assert.equal(sub('HS1', bad).ok, false);
+const before = ok(as('H01', 'boot')).results.find(r => r.emp === 'S01');
+ok(sub('HS1', v4.map((x, i) => (i < 11 ? 5 : x))));                                           // 11×5 + 10×4 = 95 → 4.52
+b = ok(as('H01', 'boot'));
+const r = b.results.find(x => x.emp === 'S01');
+assert.equal(r.year.length, 1); assert.equal(r.year[0].sc, 4.52); assert.equal(yearLv(r.year[0].sc), '5 - ດີເລີດ');
+assert.deepEqual([r.total, r.II, r.parts], [before.total, before.II, before.parts]);           // KPI ບໍ່ປ່ຽນ
+assert.deepEqual(b.hr.progress.find(p => p.emp === 'S01').f5, { done: 1, of: 1 });
+assert.equal(ok(as('S01', 'boot')).results[0].year[0].sc, 4.52);                               // ເຈົ້າຕົວເຫັນຜົນ ຄືກັບ KPI
+assert.ok(!ok(as('S02', 'boot')).results.some(x => x.emp === 'S01'));                          // ຄົນອື່ນບໍ່ເຫັນ
+ok(as('H01', 'evalAdd', { emps: ['S01'], fids: [F], raters: ['HS1'], remove: true }));
+assert.equal(ok(as('H01', 'boot')).results.find(x => x.emp === 'S01').year.length, 0);
+console.log('year form: all passed');

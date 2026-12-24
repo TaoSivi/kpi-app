@@ -18,7 +18,7 @@ ok(hr('roundReset', { confirm: name, forms: true }));
 assert.equal(raw().peers.filter(p => p.round === rid).length, 0);
 assert.equal(raw().kpi.filter(k => k.round === rid).length, 0);
 assert.deepEqual(raw().answers.map(a => a.id), ['a2']);                           // other rounds untouched
-assert.deepEqual(hr('boot').boot.config.forms.map(f => f.name), SC.DEFAULT_CONFIG.forms.map(f => f.name));
+assert.deepEqual(hr('boot').boot.config.forms.map(f => f.name), SC.DEFAULT_CONFIG.forms.concat(SC.YEAR_FORM).map(f => f.name));
 assert.equal(raw().staff.length > 5, true);
 assert.match(handle({ a: 'roundReset', t: handle({ a: 'login', code: 'S01', pin: '1234' }, st).token, confirm: name }, st).err, /ສິດ/);
 console.log('reset: all passed');
