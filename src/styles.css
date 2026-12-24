@@ -560,3 +560,11 @@ summary.tap { border: 1.5px solid var(--line-2); background: #fff; }
 .qrow.yrow.miss .qtx::after { content: " · ກະລຸນາໃຫ້ຄະແນນ 1–5"; }
 /* ຟອມທີ່ສົ່ງແລ້ວ: ຊ່ອງທີ່ລັອກ ເປັນສີເທົາ */
 #fm .in:disabled { background: #e9eeec; border-style: dashed; color: var(--muted); -webkit-text-fill-color: var(--muted); opacity: 1; cursor: not-allowed; resize: none; }
+/* ຄຳເຫັນຕໍ່ຂໍ້: ຈໍກວ້າງ = ຖັນທີ 3 ຖັດຈາກຄະແນນ; ຈໍແຄບກວ່າ = ໃຕ້ຄະແນນ */
+textarea.qcm { min-height: 48px; max-height: 180px; margin: 0; padding: 10px 14px; line-height: 1.55; resize: vertical; field-sizing: content; }
+.cmline { font-weight: 400; color: var(--muted); line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; }
+@media (min-width: 900px) { .qcm { grid-column: 2; } }
+@media (min-width: 1360px) {
+  #fm .qrow { grid-template-columns: minmax(0, 1fr) 400px minmax(0, 300px); }
+  .qcm { grid-column: 3; }
+}

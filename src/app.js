@@ -349,6 +349,7 @@
     return { title: n === 2 ? f2Title(g) : n === 3 ? 'ປະເມີນເພື່ອນຮ່ວມງານ' : n === 5 ? 'ປະເມີນປະຈຳປີ' : 'ປະເມີນຫົວໜ້າ', F, texts: ['note'], groups: [['v', F ? F.items : []]] };
   }
   const TEXT_T = { str: 'ຈຸດແຂງ', imp: 'ຈຸດທີ່ຄວນປັບປຸງ', cmt: 'ຄຳເຫັນໂດຍລວມ', note: 'ຄຳເຫັນເພີ່ມເຕີມ (ບໍ່ບັງຄັບ)' };
+  const cmLine = (cm, key) => (cm && cm[key] ? `<div class="cmline small"><b>ຄຳເຫັນ:</b> ${esc(cm[key])}</div>` : '');
   const draftKey = (n, emp, fid) => `kpi_draft_${A.B.round ? A.B.round.id : ''}_${n}_${emp}${fid ? '_' + fid : ''}`;
   function vForm(nS, emp, fidArg) {
     const n = Number(nS), e = S(emp);
@@ -378,13 +379,15 @@
     h += `</div><div id="fm" data-n="${n}" data-emp="${esc(emp)}" data-fid="${esc(fid)}">`;
     const sec = (key, num, title, sub, weight, rows) => `<section class="card fsec" data-sec="${key}"><div class="fsec-h"><span class="snum">${num}</span>
       <div class="grow"><h2>${title}</h2>${sub ? `<div class="muted small">${sub}</div>` : ''}</div>${weight ? chip(weight) : ''}${done ? '' : '<span class="sprog">0/0</span>'}</div><div class="qlist">${rows}</div></section>`;
+    // ຄຳເຫັນຕໍ່ຂໍ້: ຢູ່ຖັດຈາກຊ່ອງຄະແນນ; ສົ່ງແລ້ວ = ສະແດງເປັນຂໍ້ຄວາມ
+    const cmBox = (key, t) => { const v = (st.cm || {})[key]; return done ? (v ? `<div class="qcm">${cmLine(st.cm, key)}</div>` : '') : `<textarea class="in qcm" data-cm="${key}" rows="1" maxlength="500" placeholder="ຄຳເຫັນ (ບໍ່ບັງຄັບ)" aria-label="ຄຳເຫັນ: ${esc(t)}">${esc(v)}</textarea>`; };
     const prow = (name, i, it, val) => {
       const tg = it.tg != null && it.tg !== '' ? it.tg : it.target;
       return `<div class="qrow krow" data-pitem="${name}.${i}"><div class="qt"><span class="qn">${it.n != null ? it.n : i + 1}</span><div class="qtx"><b>${esc(it.t)}</b> ${chip(it.w + '%')}
         ${tg || it.u ? `<div class="muted small">${it.u ? 'ຫົວໜ່ວຍ: ' + esc(it.u) + (tg ? ' · ' : '') : ''}${tg ? 'ເປົ້າໝາຍ: ' + esc(tg) : ''}</div>` : ''}</div></div>
         <div class="kin"><div class="pin"><input class="in" type="number" inputmode="decimal" min="0" max="100" data-p="${name}.${i}" aria-label="% ທີ່ໄດ້ ${esc(it.t)}"
           value="${val != null ? val : ''}" ${done ? 'disabled' : ''}><span>%</span></div>
-        ${done ? '' : `<div class="qlabel">ກົດເລືອກໄວ:</div><div class="quick">${[100, 90, 80, 70, 60, 50].map(v => `<button type="button" data-act="setPct" data-k="${name}.${i}" data-v="${v}" aria-label="ຕັ້ງ ${v}%">${v}</button>`).join('')}</div>`}</div></div>`;
+        ${done ? '' : `<div class="qlabel">ກົດເລືອກໄວ:</div><div class="quick">${[100, 90, 80, 70, 60, 50].map(v => `<button type="button" data-act="setPct" data-k="${name}.${i}" data-v="${v}" aria-label="ຕັ້ງ ${v}%">${v}</button>`).join('')}</div>`}</div>${cmBox(name + '.' + i, it.t)}</div>`;
     };
     const HINT = 'ໃສ່ % ທີ່ໄດ້ (0–100) ແຕ່ລະຂໍ້';
     const SEC = {
@@ -401,7 +404,7 @@
     if (n === 5 && !noForm) {
       const its = sp.F.items, cats = [...new Set(its.map(x => x.g))];
       const yrow = (it, i, k) => { const val = sv('v') && sv('v')[i]; return `<div class="qrow krow yrow" data-pitem="v.${i}"><div class="qt"><span class="qn">${k + 1}</span><div class="qtx"><b>${esc(it.t)}</b></div></div>
-        <input type="hidden" data-p="v.${i}" value="${val != null ? val : ''}"><div class="rate" role="group" aria-label="${esc(it.t)}">${YEAR_LV.map(l => `<button type="button" data-act="setPct" data-k="v.${i}" data-v="${l[1]}" aria-pressed="${val === l[1]}" ${done ? 'disabled' : ''}><b>${l[1]}</b><small>${l[2]}</small></button>`).join('')}</div></div>`; };
+        <input type="hidden" data-p="v.${i}" value="${val != null ? val : ''}"><div class="rate" role="group" aria-label="${esc(it.t)}">${YEAR_LV.map(l => `<button type="button" data-act="setPct" data-k="v.${i}" data-v="${l[1]}" aria-pressed="${val === l[1]}" ${done ? 'disabled' : ''}><b>${l[1]}</b><small>${l[2]}</small></button>`).join('')}</div>${cmBox('v.' + i, it.t)}</div>`; };
       h += cats.map((c, ci) => sec('y' + ci, ci + 1, esc(c), '', '', its.map((it, i) => [it, i]).filter(x => x[0].g === c).map(([it, i], k) => yrow(it, i, k)).join(''))).join('');
     } else for (const [name, its] of sp.groups) if (its.length && !noKpi && name !== 'sup') h += sec(name, ...SEC[name], name === 'sac' && (g.iiRows || []).length ? iiRows(its, sv(name) && sv(name)[0]) : its.map((it, i) => prow(name, i, it, sv(name) && sv(name)[i])).join(''));
     if (n === 1 && !noKpi && !g.w[3] && (g.iv0 || []).length) h += sec('iv0', 'IV', 'ເສດຖະກິດ ການເມືອງ-ສັງຄົມ', 'ໄຟລ໌ KPI ໃຫ້ນ້ຳໜັກດ້ານນີ້ 0%', '0%', roRows(g.iv0));
@@ -420,6 +423,7 @@
     const n = Number(fm.dataset.n), e = S(fm.dataset.emp), fid = fm.dataset.fid || '', sp = formSpec(n, e, fid), ans = {};
     for (const [name, its] of sp.groups) ans[name] = its.map((_, i) => { const v = $(`[data-p="${name}.${i}"]`, fm).value; return v === '' ? null : Number(v); });
     for (const t of sp.texts) ans[t] = $(`[data-t="${t}"]`, fm).value;
+    ans.cm = {}; $$('[data-cm]', fm).forEach(x => { if (x.value.trim()) ans.cm[x.dataset.cm] = x.value; });
     return { n, e, sp, ans, fid };
   }
   function missing(c) {
@@ -494,20 +498,20 @@
   const resRow = r => `<a class="list-row" href="#res/${esc(r.emp)}" style="color:inherit;text-decoration:none">${gradeBox(r).replace('grade ', 'grade sm ')}
     <div class="grow"><b>${esc(r.name)}</b><div class="muted">${esc(r.dept)} · ${esc((G(r.group) || {}).name)}</div></div><b>${r.total == null ? '—' : f1d(r.total) + '%'}</b></a>`;
   function resBody(r, edit) {
-    const g = gOfR(r), sp = g.split, P = r.parts;
+    const g = gOfR(r), sp = g.split, P = r.parts, cm = key => cmLine(r.f1 && r.f1.cm, key);
     // HR ກອກຄະແນນເພື່ອນຮ່ວມງານ ໄດ້ເລີຍໃນແຖວນີ້ (ບໍ່ຕ້ອງໄປໜ້າອື່ນ) — ສະເພາະໜ້າຜົນ, ບໍ່ອອກໃນໜ້າພິມ
     const peerEdit = edit && can('progress') && A.B.round && A.B.round.status !== 'published' && (kpiOf(r.emp) || {}).status === 'ok';
     const peerCell = () => (peerEdit ? `<div class="no-print" style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;align-items:center"><input id="peerv" class="in" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="${r.peerHR == null ? '' : r.peerHR}" placeholder="HR ກອກ %" style="max-width:110px">${r.peerAvg == null ? '' : `<button class="btn sm" data-act="peerAvg" data-v="${r.peerAvg}">ໃຊ້ສະເລ່ຍ ${f1d(r.peerAvg)}%</button>`}<button class="btn pri sm" data-act="peerSave" data-emp="${esc(r.emp)}">ບັນທຶກ</button></div>` : '');
-    const part = (k, t) => sp[k] ? `<tr><td style="padding-left:20px">${t} (${sp[k]}%)</td><td></td><td class="n">${k === 'peer' && peerCell() ? peerCell() : P[k] != null ? f1d(P[k]) + '%' : (r.few[k] ? '<span class="muted">ຂໍ້ມູນໜ້ອຍເກີນໄປ</span>' : '<span class="muted">ບໍ່ມີຂໍ້ມູນ</span>')}</td></tr>` : '';
-    const listRows = (key, its) => its.map((it, i) => `<tr><td style="padding-left:20px">${it.n != null ? it.n + '. ' : ''}${esc(it.t)}</td><td class="n">${it.w}%</td><td class="n">${r.f1 && r.f1[key] && r.f1[key][i] != null ? r.f1[key][i] + '%' : '—'}</td></tr>`).join('');
+    const part = (k, t) => sp[k] ? `<tr><td style="padding-left:20px">${t} (${sp[k]}%)${k === 'sac' ? cm('sac.0') : ''}</td><td></td><td class="n">${k === 'peer' && peerCell() ? peerCell() : P[k] != null ? f1d(P[k]) + '%' : (r.few[k] ? '<span class="muted">ຂໍ້ມູນໜ້ອຍເກີນໄປ</span>' : '<span class="muted">ບໍ່ມີຂໍ້ມູນ</span>')}</td></tr>` : '';
+    const listRows = (key, its) => its.map((it, i) => `<tr><td style="padding-left:20px">${it.n != null ? it.n + '. ' : ''}${esc(it.t)}${cm(key + '.' + i)}</td><td class="n">${it.w}%</td><td class="n">${r.f1 && r.f1[key] && r.f1[key][i] != null ? r.f1[key][i] + '%' : '—'}</td></tr>`).join('');
     // ດ້ານ II: ຖ້າໄຟລ໌ KPI ມີແຖວ → ສະແດງຕາມແຖວ Excel (ເລກຂໍ້ + ຊື່ + ນ້ຳໜັກ); ບໍ່ດັ່ງນັ້ນສະແດງຕາມແຫຼ່ງຄະແນນ
     const rowSc = k => (P[k] != null ? f1d(P[k]) + '%' : '<span class="muted">ບໍ່ມີຂໍ້ມູນ</span>');
-    const iiPart = () => g.iiRows ? g.iiRows.map((x, ix) => `<tr><td style="padding-left:20px">${ix + 1}. ${esc(x.t)}${x.k === 'peer' && r.peerHR != null ? ' <span class="muted small">(HR ກອກ)</span>' : ''}</td><td class="n">${x.w}%</td><td class="n">${x.k === 'peer' && peerCell() ? peerCell() : x.k ? rowSc(x.k) : '—'}</td></tr>`).join('') : part('sup', 'ຫົວໜ້າສາຍງານ') + part('sub', 'ລູກນ້ອງ') + part('peer', 'ເພື່ອນຮ່ວມງານ') + part('sac', 'ຄວາມເສຍສະຫຼະ');
+    const iiPart = () => g.iiRows ? g.iiRows.map((x, ix) => `<tr><td style="padding-left:20px">${ix + 1}. ${esc(x.t)}${x.k === 'peer' && r.peerHR != null ? ' <span class="muted small">(HR ກອກ)</span>' : ''}${x.k === 'sac' || x.k === 'sup' ? cm(x.k + '.0') : ''}</td><td class="n">${x.w}%</td><td class="n">${x.k === 'peer' && peerCell() ? peerCell() : x.k ? rowSc(x.k) : '—'}</td></tr>`).join('') : part('sup', 'ຫົວໜ້າສາຍງານ') + part('sub', 'ລູກນ້ອງ') + part('peer', 'ເພື່ອນຮ່ວມງານ') + part('sac', 'ຄວາມເສຍສະຫຼະ');
     // ແຖວຫົວດ້ານ: ຄະແນນທີ່ໄດ້ / ນ້ຳໜັກ (ແລະ % ຂອງດ້ານ — ເທົ່າກັບກຣາຟ); ແຖວຂໍ້: % ຂອງຂໍ້
     const sec = (pts, w) => (pts == null || !w ? '—' : `<b>${f1d(pts)}</b> / ${w} <span class="muted small">(${f1d(pts / w * 100)}%)</span>`);
     let h = `<div class="scroll"><table class="tbl"><thead><tr><th>ດ້ານ</th><th class="n">ນ້ຳໜັກ</th><th class="n">ຄະແນນ</th></tr></thead><tbody>
       <tr><td><b>I. ຄວາມສາມາດ ແລະ ຂອບເຂດວຽກງານ</b></td><td class="n">${g.w[0]}%</td><td class="n">${sec(r.I, g.w[0])}</td></tr>
-      ${r.items.map((it, i) => `<tr><td style="padding-left:20px">${it.n != null ? it.n + '. ' : ''}${esc(it.t)}</td><td class="n">${it.w}%</td><td class="n">${r.f1 ? r.f1.i[i] + '%' : '—'}</td></tr>`).join('')}
+      ${r.items.map((it, i) => `<tr><td style="padding-left:20px">${it.n != null ? it.n + '. ' : ''}${esc(it.t)}${cm('i.' + i)}</td><td class="n">${it.w}%</td><td class="n">${r.f1 ? r.f1.i[i] + '%' : '—'}</td></tr>`).join('')}
       <tr><td><b>II. ${esc(g.iiName)}</b></td><td class="n">${g.w[1]}%</td><td class="n">${r.f1 ? sec(r.II, g.w[1]) : '—'}</td></tr>
       ${iiPart()}
       <tr><td><b>III. ລະບຽບວິໄນ</b></td><td class="n">${g.w[2]}%</td><td class="n">${sec(r.III, g.w[2])}</td></tr>
@@ -525,8 +529,8 @@
       const cats = [...new Set(F.items.map(x => x.g))], sum = y.v.reduce((a, b) => a + b, 0);
       return `<div class="card"><div class="card-h">${ic('file')}<h3>${esc(F.name)}</h3>${chip(yearLv(y.sc), 'teal')}</div>
         <p class="muted small">ຜູ້ປະເມີນ: ${esc(nm(y.by))} · ${fdate(y.at)} · ບໍ່ນັບເຂົ້າຄະແນນ KPI</p>
-        <table class="tbl"><tbody>${cats.map((c, ci) => { const L = F.items.map((it, i) => [it.t, y.v[i], it.g]).filter(x => x[2] === c);
-          return `<tr><td><b>${ci + 1}. ${esc(c)}</b></td><td class="n"><b>${(L.reduce((a, x) => a + x[1], 0) / L.length).toFixed(2)}</b></td></tr>` + L.map(([t, v], k) => `<tr><td style="padding-left:20px">${k + 1}. ${esc(t)}</td><td class="n">${v}</td></tr>`).join(''); }).join('')}
+        <table class="tbl"><tbody>${cats.map((c, ci) => { const L = F.items.map((it, i) => [it.t, y.v[i], it.g, i]).filter(x => x[2] === c);
+          return `<tr><td><b>${ci + 1}. ${esc(c)}</b></td><td class="n"><b>${(L.reduce((a, x) => a + x[1], 0) / L.length).toFixed(2)}</b></td></tr>` + L.map(([t, v, , i], k) => `<tr><td style="padding-left:20px">${k + 1}. ${esc(t)}${cmLine(y.cm, 'v.' + i)}</td><td class="n">${v}</td></tr>`).join(''); }).join('')}
         <tr><td><b>ຄະແນນລວມ</b></td><td class="n"><b>${sum}/${y.v.length * 5}</b></td></tr><tr><td><b>ຄະແນນສະເລ່ຍ</b></td><td class="n"><b>${y.sc.toFixed(2)}</b></td></tr></tbody></table>
         ${y.note ? `<p><b>ຄຳເຫັນ:</b> ${esc(y.note)}</p>` : ''}</div>`;
     }).join('');
@@ -779,7 +783,7 @@
   function ansDetail(a) {
     const pv = a && a.pv, F = pv && A.B.config.forms.find(f => f.id === a.fid);
     if (!pv || !F) return '';
-    return `<table class="tbl" style="margin:6px 0"><tbody>${F.items.map((it, i) => `<tr><td>${i + 1}. ${esc(it.t)}</td>${F.kind === 'year' ? `<td class="n"><b>${pv.v[i]}</b></td>` : `<td class="n">${pv.w && pv.w[i] != null ? pv.w[i] + '%' : ''}</td><td class="n"><b>${pv.v[i]}%</b></td>`}</tr>`).join('')}</tbody></table>${pv.note ? `<p class="small"><b>ໝາຍເຫດ:</b> ${esc(pv.note)}</p>` : ''}`;
+    return `<table class="tbl" style="margin:6px 0"><tbody>${F.items.map((it, i) => `<tr><td>${i + 1}. ${esc(it.t)}${cmLine(pv.cm, 'v.' + i)}</td>${F.kind === 'year' ? `<td class="n"><b>${pv.v[i]}</b></td>` : `<td class="n">${pv.w && pv.w[i] != null ? pv.w[i] + '%' : ''}</td><td class="n"><b>${pv.v[i]}%</b></td>`}</tr>`).join('')}</tbody></table>${pv.note ? `<p class="small"><b>ໝາຍເຫດ:</b> ${esc(pv.note)}</p>` : ''}`;
   }
   function peerCard(R) {
     const H = A.B.hr, pairs = (H.evals || []).filter(p => p.form === 3), min = A.B.config.peerMin || 3;

@@ -584,15 +584,21 @@ function cleanAns(X, form, e, k, a, fid) {
     return arr;
   };
   const txt = v => String(v || '').slice(0, 2000);
+  // ຄຳເຫັນຕໍ່ຂໍ້ (ບໍ່ບັງຄັບ): { 'ດ້ານ.ລຳດັບ': ຂໍ້ຄວາມ } — ເກັບແຕ່ຂໍ້ທີ່ມີຈິງ ແລະ ບໍ່ຫວ່າງ
+  const cms = lens => {
+    const o = {};
+    for (const n of Object.keys(lens)) for (let i = 0; i < lens[n]; i++) { const t = String((a.cm || {})[n + '.' + i] || '').trim().slice(0, 500); if (t) o[n + '.' + i] = t; }
+    return o;
+  };
   if (form === 1) {
     const i = a.i;
     if (!Array.isArray(i) || i.length !== k.items.length || !i.every(v => typeof v === 'number' && v >= 0 && v <= 100))
       throw E('ກະລຸນາໃສ່ % ບັນລຸ (0–100) ທຸກຕົວຊີ້ວັດ');
-    return { i, iii: r100(a.iii, g.iii.length), iv: r100(a.iv || [], g.w[3] ? g.iv.length : 0), sac: g.split.sac ? r100([a.sac], 1)[0] : null, sup: (g.iiRows || []).some(r => r.k === 'sup') ? r100([a.sup], 1)[0] : null, str: txt(a.str), imp: txt(a.imp), cmt: txt(a.cmt) };
+    return { i, iii: r100(a.iii, g.iii.length), iv: r100(a.iv || [], g.w[3] ? g.iv.length : 0), sac: g.split.sac ? r100([a.sac], 1)[0] : null, sup: (g.iiRows || []).some(r => r.k === 'sup') ? r100([a.sup], 1)[0] : null, str: txt(a.str), imp: txt(a.imp), cmt: txt(a.cmt), cm: cms({ i: k.items.length, iii: g.iii.length, iv: g.w[3] ? g.iv.length : 0, sac: 1, sup: 1 }) };
   }
   const F = formOf(X, fid);
   if (form === 5 && !(Array.isArray(a.v) && a.v.length === F.items.length && a.v.every(v => [1, 2, 3, 4, 5].includes(v)))) throw E('ກະລຸນາໃຫ້ຄະແນນ 1–5 ໃຫ້ຄົບທຸກຂໍ້');
-  return { f: F.id, v: r100(a.v, F.items.length), w: F.items.map(it => it.w), note: txt(a.note) };
+  return { f: F.id, v: r100(a.v, F.items.length), w: F.items.map(it => it.w), note: txt(a.note), cm: cms({ v: F.items.length }) };
 }
 // ຟອມ 2 = ຫົວໜ້າສາຍງານປະເມີນ, 3 = ເພື່ອນ, 4 = ລູກນ້ອງປະເມີນຫົວໜ້າ, 5 = ປະຈຳປີ (1–5, ບໍ່ນັບ KPI) — ແຕ່ລະກຸ່ມເລືອກຟອມຈາກຄັງຟອມ
 const FORM_KIND = { 2: 'sup', 3: 'peer', 4: 'team', 5: 'year' };
@@ -684,7 +690,7 @@ function result(X, r, e) {
   sc.peerHR = k && k.ex && k.ex.peerHR != null ? k.ex.peerHR : null;
   Object.assign(sc, { peerAvg: pv.length ? SC.round1(pv.reduce((s, x) => s + x, 0) / pv.length) : null, peerMin: peerMin(X), peerShort: short });
   sc.n = { peer: peerN, sub: new Set(a4.map(a => a.by)).size };       // ນັບເປັນຈຳນວນຄົນ (ບໍ່ແມ່ນຈຳນວນຟອມ) ເພື່ອປົກປິດຊື່
-  sc.year = X.subAns(r.id, 5, e.code).filter(a => liveAns(X, a)).map(a => ({ by: a.by, at: a.at, v: a.ans.v, note: a.ans.note, sc: ansPct(X, a) }));   // ຟອມປະຈຳປີ: ສະແດງແຍກ, ບໍ່ນັບໃນ total
+  sc.year = X.subAns(r.id, 5, e.code).filter(a => liveAns(X, a)).map(a => ({ by: a.by, at: a.at, v: a.ans.v, note: a.ans.note, cm: a.ans.cm, sc: ansPct(X, a) }));   // ຟອມປະຈຳປີ: ສະແດງແຍກ, ບໍ່ນັບໃນ total
   return Object.assign({ emp: e.code, name: e.name, dept: e.dept, group: e.group, round: r.id, items: k ? k.items : [], f1, few: {} }, sc);
 }
 
@@ -1084,7 +1090,7 @@ function boot(X, u, req) {
       }),
       evals: evals.flatMap(e => [1, 2, 3, 4, 5].flatMap(n => pairsOf(X, r, e, n).map(p => ({ emp: e.code, by: p.by, form: n, fid: p.fid })))),
       stale: P.has('progress') ? staleAns(X, r).length : 0,
-      answers: !P.has('progress') ? [] : X.db.answers.filter(a => a.round === r.id && liveAns(X, a)).map(a => ({ id: a.id, form: a.form, fid: a.ans && a.ans.f, emp: a.emp, by: a.by, status: a.status, at: a.at, sc: P.has('results') ? ansPct(X, a) : undefined, pv: P.has('results') && a.form !== 1 && a.status === 'sub' && a.ans ? { v: a.ans.v, w: a.ans.w, note: a.ans.note } : undefined })),
+      answers: !P.has('progress') ? [] : X.db.answers.filter(a => a.round === r.id && liveAns(X, a)).map(a => ({ id: a.id, form: a.form, fid: a.ans && a.ans.f, emp: a.emp, by: a.by, status: a.status, at: a.at, sc: P.has('results') ? ansPct(X, a) : undefined, pv: P.has('results') && a.form !== 1 && a.status === 'sub' && a.ans ? { v: a.ans.v, w: a.ans.w, note: a.ans.note, cm: a.ans.cm } : undefined })),
       progress: evals.map(e => {
         const p3 = pairsOf(X, r, e, 3);
         const k = X.kpi(r.id, e.code);
