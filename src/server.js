@@ -72,7 +72,8 @@ function ctx(db, cfg, store) {
   X.owner = e => { const r = X.openRound() || db.rounds[db.rounds.length - 1]; return (r && e && evaluators(X, r, e, 1)[0]) || ''; };   // ຜູ້ທີ່ HR ມອບໄຟລ໌ KPI ຂອງຄົນນີ້ໃຫ້
   X.openRound = () => db.rounds.find(r => r.status === 'setup' || r.status === 'eval');
   X.round = id => (id && db.rounds.find(r => r.id === id)) || X.openRound() || db.rounds[db.rounds.length - 1] || null;
-  X.kpi = (rid, emp) => db.kpi.find(k => k.round === rid && k.emp === emp);
+  X.kpi = (rid, emp) => db.kpi.find(k => k.round === rid && k.emp === emp && k.status !== 'peer');
+  X.kpiPeer = (rid, emp) => db.kpi.find(k => k.round === rid && k.emp === emp && k.status === 'peer');   // ແຖວເກັບແຕ່ຄະແນນເພື່ອນ ຂອງຄົນທີ່ບໍ່ມີ KPI (ຟອມປະຈຳປີ)
   X.subAns = (rid, form, emp) => db.answers.filter(a => a.round === rid && a.form === form && a.emp === emp && a.status === 'sub');
   X.auth = t => {
     const s = t && db.sessions.find(x => x.t === t && x.exp > X.now);
@@ -162,7 +163,7 @@ function kpiUpload(X, u, req) {
     return { e, clean, ex, file: String(x.file || '').trim() };
   });
   for (const { e, clean, ex, file } of out) {
-    const k = X.kpi(r.id, e.code), h = { at: X.now, by: u.code, act: 'HR ອັບໂຫລດ', msg: String(file || req.file || '').slice(0, 120) };   // ຊື່ໄຟລ໌ທີ່ອັບໂຫລດ → ສະແດງໃນໜ້າມອບໝາຍ
+    const k = X.kpi(r.id, e.code) || X.kpiPeer(r.id, e.code), h = { at: X.now, by: u.code, act: 'HR ອັບໂຫລດ', msg: String(file || req.file || '').slice(0, 120) };   // ຊື່ໄຟລ໌ທີ່ອັບໂຫລດ → ສະແດງໃນໜ້າມອບໝາຍ
     if (ex && k && k.ex && k.ex.peerHR != null) ex.peerHR = k.ex.peerHR;   // ຄະແນນເພື່ອນທີ່ HR ກອກ ບໍ່ຫາຍເວລາອັບໂຫລດໄຟລ໌ໃໝ່
     if (k) Object.assign(k, { items: clean, ex, status: 'ok', hist: (k.hist || []).concat(h) });
     else X.db.kpi.push({ id: X.store.uuid(), round: r.id, emp: e.code, items: clean, ex, status: 'ok', hist: [h] });
@@ -263,11 +264,13 @@ function peerSet(X, u, req) {
   X.need(X.can(u, 'progress'));
   const r = X.openRound();
   const one = (emp, val) => {
-    const e = X.by(emp), k = r && e && X.kpi(r.id, e.code);
-    if (!k || k.status !== 'ok') throw E('ຄົນນີ້ຍັງບໍ່ມີ KPI');
-    if (!SC.effG(X.cfg, e.group, k).split.peer) throw E('ກຸ່ມນີ້ບໍ່ມີຄະແນນເພື່ອນຮ່ວມງານ');
+    const e = X.by(emp), year = r && e && pairsOf(X, r, e, 5).length > 0;   // ມີຟອມປະຈຳປີ = ໃສ່ໄດ້ ເຖິງບໍ່ມີ KPI
+    let k = r && e && X.kpi(r.id, e.code);
+    if (!year && (!k || k.status !== 'ok')) throw E('ຄົນນີ້ຍັງບໍ່ມີ KPI');
+    if (!year && !SC.effG(X.cfg, e.group, k).split.peer) throw E('ກຸ່ມນີ້ບໍ່ມີຄະແນນເພື່ອນຮ່ວມງານ');
     const raw = val == null ? '' : String(val).trim(), v = Math.round(Number(raw) * 10) / 10;
     if (raw !== '' && !(Number.isFinite(v) && v >= 0 && v <= 100)) throw E('ຄະແນນຕ້ອງຢູ່ລະຫວ່າງ 0–100');
+    if (!k && !(k = X.kpiPeer(r.id, e.code))) X.db.kpi.push(k = { id: X.store.uuid(), round: r.id, emp: e.code, items: [], status: 'peer', hist: [] });
     k.ex = Object.assign({}, k.ex);
     if (raw === '') delete k.ex.peerHR; else k.ex.peerHR = v;
   };
@@ -303,7 +306,8 @@ function result(X, r, e) {
   const sc = SC.score(X.cfg, e.group, k ? k.items : [], f1, a2.map(a => a.ans), short ? [] : a3.map(a => a.ans), a4.map(a => a.ans), k);
   const pv = a3.map(a => SC.wavg(a.ans.v, a.ans.w)).filter(x => x != null);
   if (k && k.ex) { const g = SC.effG(X.cfg, e.group, k); sc.eg = { w: g.w, split: g.split, iii: g.iii, iv: g.iv, iiName: g.iiName, iiRows: g.iiRows, iv0: g.iv0 }; }
-  sc.peerHR = k && k.ex && k.ex.peerHR != null ? k.ex.peerHR : null;
+  const kp = k || X.kpiPeer(r.id, e.code);
+  sc.peerHR = kp && kp.ex && kp.ex.peerHR != null ? kp.ex.peerHR : null;
   Object.assign(sc, { peerAvg: pv.length ? SC.round1(pv.reduce((s, x) => s + x, 0) / pv.length) : null, peerMin: peerMin(X), peerShort: short });
   sc.n = { peer: peerN, sub: new Set(a4.map(a => a.by)).size };       // ນັບເປັນຈຳນວນຄົນ (ບໍ່ແມ່ນຈຳນວນຟອມ) ເພື່ອປົກປິດຊື່
   sc.year = X.subAns(r.id, 5, e.code).filter(a => liveAns(X, a)).map(a => ({ by: a.by, at: a.at, v: a.ans.v, note: a.ans.note, cm: a.ans.cm, sc: ansPct(X, a) }));   // ຟອມປະຈຳປີ: ສະແດງແຍກ, ບໍ່ນັບໃນ total
@@ -321,7 +325,7 @@ function roundCreate(X, u, req) {
   const r = { id: 'R' + X.now.toString(36), name, status: 'setup', at: X.now };
   X.db.rounds.push(r); X.ch.add('rounds');
   if (req.copyKpi && prev) {
-    for (const k of X.db.kpi.filter(k => k.round === prev.id))
+    for (const k of X.db.kpi.filter(k => k.round === prev.id && k.status !== 'peer'))
       X.db.kpi.push({ id: X.store.uuid(), round: r.id, emp: k.emp, items: clone(k.items), ex: k.ex ? clone(k.ex) : undefined, status: 'ok', hist: [] });
     X.ch.add('kpi');
   }
@@ -691,7 +695,7 @@ function boot(X, u, req) {
     me: Object.assign(pub(u, true), { perms: [...P], own: X.owner(u) }), staff: (full ? X.db.staff : X.active()).map(s => Object.assign(pub(s, full), { own: X.owner(s) })), config: X.cfg,
     roles: X.db.roles,
     rounds: X.db.rounds, round: r,
-    kpi: r ? X.db.kpi.filter(k => k.round === r.id && canSeeKpi(X, u, k)) : [],
+    kpi: r ? X.db.kpi.filter(k => k.round === r.id && k.status !== 'peer' && canSeeKpi(X, u, k)) : [],
     duties: duties(X, u, r),
     answersMine: r ? X.db.answers.filter(a => a.round === r.id && a.by === u.code && liveAns(X, a)).map(a => Object.assign({}, a, { sc: ansPct(X, a) })) : [],
     results, hr: null,

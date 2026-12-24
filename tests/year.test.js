@@ -35,6 +35,18 @@ assert.deepEqual([r.total, r.II, r.parts], [before.total, before.II, before.part
 assert.deepEqual(b.hr.progress.find(p => p.emp === 'S01').f5, { done: 1, of: 1 });
 assert.equal(ok(as('S01', 'boot')).results[0].year[0].sc, 4.52);                               // ເຈົ້າຕົວເຫັນຜົນ ຄືກັບ KPI
 assert.ok(!ok(as('S02', 'boot')).results.some(x => x.emp === 'S01'));                          // ຄົນອື່ນບໍ່ເຫັນ
+// ຄະແນນເພື່ອນ: HR ໃສ່ໃຫ້ຄົນຟອມປະຈຳປີ ເຖິງບໍ່ມີ KPI; ຄົນບໍ່ມີທັງສອງ = ບໍ່ໄດ້; ບໍ່ປ່ຽນຄະແນນອື່ນ ແລະ ບໍ່ກາຍເປັນ KPI
+const res = (c, e) => ok(as(c, 'boot')).results.find(x => x.emp === e), nKpi = b.kpi.length, had = b.kpi.some(k => k.emp === 'S01');
+ok(as('H01', 'peerSet', { emp: 'S01', v: 88 }));
+assert.deepEqual([res('H01', 'S01').peerHR, res('S01', 'S01').peerHR, res('H01', 'S01').year[0].sc, res('H01', 'S01').total], [88, 88, 4.52, before.total]);
+assert.equal(ok(as('H01', 'boot')).kpi.length, nKpi);
+assert.equal(had, false);
+assert.equal(store.raw().kpi.filter(k => k.emp === 'S01').length, 1);
+for (const v of [-1, 101, 'x']) assert.equal(as('H01', 'peerSet', { emp: 'S01', v }).ok, false);
+assert.equal(as('HS1', 'peerSet', { emp: 'S01', v: 50 }).ok, false);
+assert.equal(as('H01', 'peerSet', { emp: 'S02', v: 50 }).ok, false);
+ok(as('H01', 'peerSet', { emp: 'S01', v: '' })); assert.equal(res('H01', 'S01').peerHR, null);
+ok(as('H01', 'peerSet', { emp: 'S01', v: 77 })); assert.equal(store.raw().kpi.filter(k => k.emp === 'S01').length, 1);
 // ສົ່ງແລ້ວ = ລັອກ; ເປີດຄືນໄດ້ແຕ່ HR (ຜູ້ປະເມີນເອງ ບໍ່ໄດ້); ຄະແນນເກົ່າຍັງຢູ່ໃຫ້ແກ້
 const aid = b.hr.answers.find(a => a.form === 5).id;
 assert.equal(sub('HS1', v4).ok, false);
