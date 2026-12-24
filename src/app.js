@@ -288,7 +288,7 @@
     const g = (A.B.pick || {}).got;
     if (!g || !pickForm()) return '';
     const left = Math.max(0, g.min - g.n);
-    return `<div class="card"><div class="card-h">${ic('users')}<h3>ເພື່ອນຮ່ວມງານປະເມີນທ່ານ</h3>${chip(g.n + ' ຄົນ', g.n >= g.min ? 'ok' : 'warn')}</div>
+    return `<div class="card"><div class="card-h">${ic('users')}<h3>ເພື່ອນຮ່ວມງານປະເມີນທ່ານ</h3>${chip(g.n + '/' + (A.B.pick.max || 5) + ' ຄົນ', g.n >= g.min ? 'ok' : 'warn')}</div>
       <p class="muted small">${left ? `ຍັງຂາດອີກ ${left} ຄົນ (ຂັ້ນຕ່ຳ ${g.min} ຄົນ ຈຶ່ງຈະນັບຄະແນນ)` : `ຄົບຂັ້ນຕ່ຳ ${g.min} ຄົນແລ້ວ`} · ບໍ່ເຫັນວ່າໃຜເປັນຄົນປະເມີນ</p></div>`;
   }
   function pickCard() {
@@ -512,7 +512,7 @@
   }
   const resRow = r => `<a class="list-row" href="#res/${esc(r.emp)}" style="color:inherit;text-decoration:none">${gradeBox(r).replace('grade ', 'grade sm ')}
     <div class="grow"><b>${esc(r.name)}</b><div class="muted">${esc(r.dept)} · ${esc((G(r.group) || {}).name)}</div></div><b>${r.yearOnly ? (yAvg(r) == null ? '—' : yAvg(r).toFixed(2) + ' / 5') : r.total == null ? '—' : f1d(r.total) + '%'}</b></a>`;
-  // ເພື່ອນປະເມີນຄົບຂັ້ນຕ່ຳ (3 ຄົນ) ແລະ HR ບໍ່ໄດ້ກອກເອງ → ຊ່ອງຂຶ້ນຄ່າສະເລ່ຍເອງ ໂດຍບໍ່ຕ້ອງບັນທຶກ; ມີຄົນປະເມີນເພີ່ມ ກໍປ່ຽນຕາມ
+  // ເພື່ອນປະເມີນຄົບຂັ້ນຕ່ຳ (5 ຄົນ) ແລະ HR ບໍ່ໄດ້ກອກເອງ → ຊ່ອງຂຶ້ນຄ່າສະເລ່ຍເອງ ໂດຍບໍ່ຕ້ອງບັນທຶກ; ມີຄົນປະເມີນເພີ່ມ ກໍປ່ຽນຕາມ
   const peerAuto = r => r.peerHR == null && r.peerAvg != null && !r.peerShort;
   const peerVal = r => (r.peerHR != null ? r.peerHR : peerAuto(r) ? r.peerAvg : null);
   const peerChip = r => (peerAuto(r) ? chip('ອັດຕະໂນມັດ · ສະເລ່ຍ ' + r.n.peer + ' ຄົນ', 'teal') : r.peerHR != null ? chip('HR ກອກແລ້ວ', 'ok') : '');
@@ -828,7 +828,7 @@
     return `<table class="tbl" style="margin:6px 0"><thead><tr><th>ຫົວຂໍ້</th>${F.kind === 'year' ? '' : '<th class="n">ນ້ຳໜັກ</th>'}<th class="n">ຄະແນນ</th></tr></thead><tbody>${F.items.map((it, i) => `<tr><td>${i + 1}. ${esc(it.t)}${cmLine(pv.cm, 'v.' + i)}</td>${F.kind === 'year' ? `<td class="n"><b>${pv.v[i]}</b></td>` : `<td class="n">${pv.w && pv.w[i] != null ? pv.w[i] + '%' : ''}</td><td class="n"><b>${pv.v[i] == null ? '—' : pv.v[i] + '%'}</b></td>`}</tr>`).join('')}</tbody></table>${pv.note ? `<p class="small"><b>ໝາຍເຫດ:</b> ${esc(pv.note)}</p>` : ''}`;
   }
   function peerCard(R) {
-    const H = A.B.hr, pairs = (H.evals || []).filter(p => p.form === 3), min = A.B.config.peerMin || 3;
+    const H = A.B.hr, pairs = (H.evals || []).filter(p => p.form === 3), min = A.B.config.peerNeed || 5;
     const by = groupBy(pairs, p => p.emp), rOf = new Map(R.map(r => [r.emp, r]));
     const rows = by.filter(([emp]) => rOf.has(emp)).map(([emp, L]) => ({ r: rOf.get(emp), L })).sort((a, b) => (b.r.peerAvg == null ? -1 : b.r.peerAvg) - (a.r.peerAvg == null ? -1 : a.r.peerAvg));
     const fname = fid => (A.B.config.forms.find(f => f.id === fid) || {}).name || '';
@@ -856,7 +856,7 @@
   function peerEditCard(R) {
     const L = peerRows(R), D = A.pvd || (A.pvd = {});
     if (!L.length) return '';
-    const done = L.filter(r => peerVal(r) != null).length, f = A.pvf || '', q = (A.pvq || '').trim().toLowerCase(), min = A.B.config.peerMin || 3;
+    const done = L.filter(r => peerVal(r) != null).length, f = A.pvf || '', q = (A.pvq || '').trim().toLowerCase(), min = A.B.config.peerNeed || 5;
     const X = L.filter(r => (!f || (peerVal(r) != null) === (f === 'done')) && (r.name + ' ' + r.emp + ' ' + (r.dept || '')).toLowerCase().includes(q));
     const fb = (k, t, n) => `<button class="chip-btn${f === k ? ' on' : ''}" data-act="peerFilter" data-v="${k}" aria-pressed="${f === k}">${t} ${n}</button>`;
     const row = r => {
@@ -1378,7 +1378,7 @@
     h += `
     <fieldset id="cfg\" ${locked ? 'disabled' : ''} style="border:0;padding:0;margin:0">
       <div class="card"><label class="f"><span>ຊື່ບໍລິສັດ (ສະແດງໃນໃບພິມ)</span><input class="in" id="c-org" value="${esc(C.orgName || '')}"></label>
-        <label class="f"><span>ຜູ້ປະເມີນເພື່ອນຮ່ວມງານ ຂັ້ນຕ່ຳຕໍ່ຄົນ (ຕ່ຳກວ່ານີ້ ບໍ່ນັບຄະແນນເພື່ອນ)</span><input class="in" id="c-pmin" type="number" min="1" max="${(A.B.pick || {}).max || 5}" value="${C.peerMin || 3}"></label></div>`;
+        <label class="f"><span>ຜູ້ປະເມີນເພື່ອນຮ່ວມງານ ຂັ້ນຕ່ຳຕໍ່ຄົນ (ຕ່ຳກວ່ານີ້ ບໍ່ນັບຄະແນນເພື່ອນ)</span><input class="in" id="c-pmin" type="number" min="1" max="${(A.B.pick || {}).max || 5}" value="${C.peerNeed || 5}"></label></div>`;
     for (const [k, g] of Object.entries(C.groups)) {
       h += `<details class="card" data-g="${k}"><summary><b>${esc(g.name)}</b> — ${g.w.join(' / ')}</summary>
         <div class="scroll"><table class="tbl"><tr><th>ດ້ານ I</th><th>II</th><th>III</th><th>IV</th></tr><tr>${g.w.map((v, i) => `<td>${num('w', i, v)}</td>`).join('')}</tr>
@@ -1652,7 +1652,7 @@
     },
     async cfgSave() {
       const C = JSON.parse(JSON.stringify(A.B.config)), lines = v => v.split('\n').map(x => x.trim()).filter(Boolean);
-      C.orgName = $('#c-org').value; C.peerMin = Number($('#c-pmin').value) || 3;
+      C.orgName = $('#c-org').value; C.peerNeed = Number($('#c-pmin').value) || 5;
       for (const d of $$('#cfg details[data-g]')) {
         const g = C.groups[d.dataset.g];
         $$('[data-c="w"]', d).forEach(i => { g.w[Number(i.dataset.ci)] = Number(i.value); });

@@ -452,8 +452,9 @@ function myPin(X, u, req) {
 // shortcut: ຟອມ ແລະ ຈຳນວນ ຂຽນຕາຍໄວ້ນີ້, ຖ້າ HR ຢາກປ່ຽນເອງ ຍ້າຍໄປໄວ້ໃນ config
 // ຟອມ = ຟອມເພື່ອນຂອງກຸ່ມທຳອິດທີ່ໃຊ້ (ທຸກກຸ່ມໃຊ້ຟອມດຽວ)
 const pickFid = X => { for (const g of Object.values(X.cfg.groups)) if (g.split.peer > 0 && X.cfg.forms.some(f => f.id === (g.fs || {}).peer)) return g.fs.peer; return ''; };
-const peerMin = X => Number(X.cfg.peerMin) || 3;
 const PEER_MAX = 5;
+// ຕ້ອງຄົບ 5 ຈຶ່ງນັບຄະແນນ. ຊື່ peerNeed (ບໍ່ແມ່ນ peerMin ເກົ່າ) ເພື່ອບໍ່ໃຫ້ຄ່າ 3 ທີ່ບັນທຶກໄວ້ກ່ອນ ຍັງມີຜົນ
+const peerMin = X => Number(X.cfg.peerNeed) || PEER_MAX;
 // ນັບຄົນທີ່ຖືກເລືອກ/ມອບໝາຍແລ້ວ (ບໍ່ລໍຖ້າສົ່ງ) ເພື່ອບໍ່ໃຫ້ຄົນທີ 6 ກອກຟອມລ້າ. ຄົນທີ່ເກີນຢູ່ແລ້ວ ບໍ່ຖືກຕັດ, ພຽງແຕ່ເພີ່ມອີກບໍ່ໄດ້
 function capPeers(X, r, e, bys) {
   const n = new Set(bys).size;
@@ -644,7 +645,7 @@ function configSave(X, u, req) {
     for (const f of gone) if (r && X.db.peers.some(p => p.round === r.id && p.fid === f.id)) throw E(`ຟອມ "${f.name}" ຖືກມອບໝາຍໃຫ້ຄົນໃນຮອບນີ້ຢູ່ — ລຶບບໍ່ໄດ້`);
   }
   if (n.iTemplate) cfg.iTemplate = strs(n.iTemplate);
-  if (n.peerMin != null) { const v = Math.floor(Number(n.peerMin)); if (!(v >= 1 && v <= PEER_MAX)) throw E(`ຜູ້ປະເມີນເພື່ອນຂັ້ນຕ່ຳ ຕ້ອງ 1–${PEER_MAX} ຄົນ`); cfg.peerMin = v; }
+  if (n.peerNeed != null) { const v = Math.floor(Number(n.peerNeed)); if (!(v >= 1 && v <= PEER_MAX)) throw E(`ຜູ້ປະເມີນເພື່ອນຂັ້ນຕ່ຳ ຕ້ອງ 1–${PEER_MAX} ຄົນ`); cfg.peerNeed = v; }
   if (n.orgName != null) cfg.orgName = String(n.orgName).trim().slice(0, 120);
   const errs = SC.validateConfig(cfg);
   if (errs.length) throw E(errs.join('\n'));
