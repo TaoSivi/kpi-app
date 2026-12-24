@@ -471,13 +471,9 @@ a.fbtn:hover { border-color: var(--accent); }
 .rdot { fill: #fff; stroke: var(--lime); stroke-width: 2; }
 .rl { fill: rgba(255,255,255,.9); font-size: 16px; font-family: inherit; }
 .rv { fill: var(--lime); font-weight: 700; }
-/* ໂລໂກ້ບໍລິສັດ: ຈໍກວ້າງ = ແຜງຂວາ; ຈໍນ້ອຍ = ທ້າຍໜ້າ ມຸມຂວາລຸ່ມ */
-.foot { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: 28px 0 4px; color: var(--muted); font-size: 13px; }
-.foot img { height: 56px; width: auto; }
+/* ໂລໂກ້ບໍລິສັດ: ຢູ່ແຜງຂວາ */
 .side-logo { width: 112px; height: auto; margin-top: 26px; filter: drop-shadow(0 8px 16px rgba(0,0,0,.35)); }
 .side-logo + .side-org { margin-top: 10px; }
-body.app .foot { display: none; }   /* ໂລໂກ້+ຊື່ບໍລິສັດ ທ້າຍໜ້າ: ສະແດງແຕ່ໜ້າເຂົ້າລະບົບ */
-@media print { .foot { display: none; } }
 /* ບັດຄົນ: ຫົວຂໍ້ອ່ານງ່າຍ, ຕຳແໜ່ງແຖວດຽວ */
 .pc-h .grow { min-width: 0; }
 .pc-h b { display: block; line-height: 1.4; }
@@ -3051,7 +3047,7 @@ function makeDemoStore() {
       // ຍັງບໍ່ມີ PIN (ເຂົ້າຄັ້ງທຳອິດ ຫຼື HR ລ້າງ PIN) → ຕ້ອງຕັ້ງ PIN ເອງກ່ອນ
       html = !A.B.me.hasPin ? vPin() : r === 'pin' ? vPin() : (R[r] || vHome)(...p);
     }
-    $('#view').innerHTML = `<div class="wrap">${html}<footer class="foot"><span>ກຸ່ມບໍລິສັດ ລາວໃຕ້</span><img src="${LOGO}" alt="LaoTai Group"></footer></div>`;
+    $('#view').innerHTML = `<div class="wrap">${html}</div>`;
     if (location.hash !== lastRoute) { window.scrollTo(0, 0); lastRoute = location.hash; }
     if (A.after) A.after();
   }

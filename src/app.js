@@ -1343,7 +1343,7 @@
       // ຍັງບໍ່ມີ PIN (ເຂົ້າຄັ້ງທຳອິດ ຫຼື HR ລ້າງ PIN) → ຕ້ອງຕັ້ງ PIN ເອງກ່ອນ
       html = !A.B.me.hasPin ? vPin() : r === 'pin' ? vPin() : (R[r] || vHome)(...p);
     }
-    $('#view').innerHTML = `<div class="wrap">${html}<footer class="foot"><span>ກຸ່ມບໍລິສັດ ລາວໃຕ້</span><img src="${LOGO}" alt="LaoTai Group"></footer></div>`;
+    $('#view').innerHTML = `<div class="wrap">${html}</div>`;
     if (location.hash !== lastRoute) { window.scrollTo(0, 0); lastRoute = location.hash; }
     if (A.after) A.after();
   }
