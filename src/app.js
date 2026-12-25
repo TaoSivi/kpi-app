@@ -342,7 +342,7 @@
   function vKpi(emp) {
     const e = S(emp);
     if (!e) return notFound();
-    const g = G(e.group), k = kpiOf(emp);
+    const k = kpiOf(emp), g = effG(A.B.config, e.group, k);   // ນ້ຳໜັກຕາມໄຟລ໌ຂອງຄົນນັ້ນ ຄືກັບຕອນຄິດຄະແນນ
     let h = `<a class="back" href="${backTo(emp)}">${ic('back')} ກັບຄືນ</a><h1>KPI ດ້ານ I — ${esc(e.name)}</h1>
       <p class="muted">${esc(e.pos)} · ${esc(e.dept)} · ກຸ່ມ ${esc(g ? g.name : '-')} · ນ້ຳໜັກດ້ານ I = ${g ? g.w[0] : '?'}%</p>`;
     h += k && k.status === 'ok' ? `<div class="card">${kpiTable(k.items)}</div>` : `<div class="card"><p>ຍັງບໍ່ມີ KPI — HR ຕ້ອງອັບໂຫລດໄຟລ໌ KPI ຂອງຄົນນີ້.</p></div>`;
