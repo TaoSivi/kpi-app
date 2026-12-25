@@ -14,4 +14,13 @@ function memStore(seed) {
     tick: ms => { st.t += ms; }, raw: () => db
   };
 }
-module.exports = { memStore, clone };
+// ເໝືອນ handle ແຕ່ໃສ່ຄຳເຫັນໃຫ້ທຸກຂໍ້ທີ່ບໍ່ມີ — ສຳລັບ test ທີ່ບໍ່ໄດ້ທົດສອບກົດບັງຄັບຄຳເຫັນ
+function handleCm(req, store) {
+  if (req.a === 'answerSubmit' && req.ans) {
+    const cm = {};
+    for (const n of ['i', 'iii', 'iv', 'sac', 'sup', 'v']) [].concat(req.ans[n] == null ? [] : req.ans[n]).forEach((_, i) => { cm[n + '.' + i] = 'x'; });
+    req = Object.assign({}, req, { ans: Object.assign({}, req.ans, { cm: Object.assign(cm, req.ans.cm) }) });
+  }
+  return require('../src/server.js').handle(req, store);
+}
+module.exports = { memStore, clone, handleCm };

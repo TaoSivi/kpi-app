@@ -1,6 +1,6 @@
 // Form library: HR adds / deletes forms and ticks which one each group uses; answers follow the chosen form and its weights.
 const assert = require('node:assert/strict');
-const { handle } = require('../src/server.js');
+const { handleCm: handle } = require('./helpers.js');
 const { memStore } = require('./helpers.js');
 const store = memStore(); const tok = {};
 for (const c of ['H01', 'S01', 'HS1', 'V01']) tok[c] = handle({ a: 'login', code: c, pin: '1234' }, store).token;

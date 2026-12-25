@@ -312,6 +312,8 @@ function avg(list) { return list.length ? list.reduce((a, b) => a + b, 0) / list
 
 // items: KPI ດ້ານ I [{w}], f1 = {i:[% ບັນລຸ], iii:[%], iv:[%], sac:%}, f2/f3list/f4list = [{v:[%], w:[ນ້ຳໜັກ]}]
 // ກຸ່ມ + ຄ່າສະເພາະຄົນຈາກໄຟລ໌ KPI ຂອງຄົນນັ້ນ (kpi.ex = {w, split, iii, iv}): ທຸກຢ່າງຕົງຕາມໄຟລ໌ ຖ້າໄຟລ໌ມີ, ບໍ່ດັ່ງນັ້ນໃຊ້ຄ່າຂອງກຸ່ມ
+// ຄະແນນທີ່ບັງຄັບໃຫ້ມີຄຳເຫັນ (owner 2026-12-25): ຟອມ 1–5 → 1, 2, 5; ຟອມ % → ຕ່ຳກວ່າ 75 ຫຼື 95 ຂຶ້ນໄປ
+const needCm = (form, v) => (form === 5 ? [1, 2, 5].includes(v) : v < 75 || v >= 95);
 // ນ້ຳໜັກ I–IV ຈາກຫົວຂໍ້ໃນໄຟລ໌ KPI: ໃຊ້ໄດ້ເມື່ອດ້ານ I ກົງກັບຜົນລວມຕົວຊີ້ວັດ ແລະ ລວມບໍ່ເກີນ 100 (ໜ້ອຍກວ່າ 100 ກໍໃຊ້ຕາມໄຟລ໌)
 function fileW(ex, sum) {
   const w = ex && Array.isArray(ex.w) && ex.w.length === 4 ? ex.w.map(Number) : null;
@@ -389,4 +391,4 @@ function validateConfig(cfg) {
   return errs;
 }
 
-if (typeof module !== 'undefined') module.exports = { DEFAULT_CONFIG, YEAR_FORM, yearLv, yearPlus, yearMean, GRADES, FORM_KINDS, wavg, round1, grade, gradeText, hasSub, score, effG, fileW, validateConfig };
+if (typeof module !== 'undefined') module.exports = { DEFAULT_CONFIG, YEAR_FORM, yearLv, yearPlus, yearMean, GRADES, FORM_KINDS, wavg, round1, grade, gradeText, hasSub, score, effG, fileW, needCm, validateConfig };

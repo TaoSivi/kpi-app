@@ -1,6 +1,6 @@
 // ຟອມປະຈຳປີ (form 5): 1–5, ຜົນແຍກ, ບໍ່ກະທົບ KPI, ບໍ່ຖືກບັນທຶກໃນ config
 const assert = require('node:assert/strict');
-const { handle } = require('../src/server.js');
+const { handleCm: handle } = require('./helpers.js');
 const { yearLv, yearPlus, yearMean, YEAR_FORM } = require('../src/scoring.js');
 const { memStore } = require('./helpers.js');
 const store = memStore(), tok = {};

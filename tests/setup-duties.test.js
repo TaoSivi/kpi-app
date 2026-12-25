@@ -1,7 +1,7 @@
 // The owner's scenario: a section head with NO supervisor is evaluated by a board member (no KPI group) with three forms,
 // and by his staff with the team form. Raters must see their duties even before the round is opened.
 const assert = require('node:assert/strict');
-const { handle } = require('../src/server.js');
+const { handleCm: handle } = require('./helpers.js');
 const { memStore } = require('./helpers.js');
 const store = memStore(); const tok = {};
 for (const c of ['H01', 'P01', 'S01', 'S02']) tok[c] = handle({ a: 'login', code: c, pin: '1234' }, store).token;

@@ -1,6 +1,6 @@
 // ຜູ້ບໍ່ມີສິດ "ຜົນ": ໄດ້ຄະແນນທຸກຟອມ ແຕ່ຂໍ້ມູນທີ່ server ສົ່ງ ບໍ່ມີຊື່/ລະຫັດ/ເວລາຂອງຜູ້ປະເມີນ
 const assert = require('node:assert/strict');
-const { memStore } = require('./helpers.js'), { handle } = require('../src/server.js'), { YEAR_FORM } = require('../src/scoring.js');
+const { memStore } = require('./helpers.js'), { handleCm: handle } = require('./helpers.js'), { YEAR_FORM } = require('../src/scoring.js');
 const st = memStore(), tok = {};
 for (const c of ['H01', 'S01', 'S02', 'V01', 'HS1']) tok[c] = handle({ a: 'login', code: c, pin: '1234' }, st).token;
 const as = (c, a, q) => { const r = handle({ a, t: tok[c], ...q }, st); assert.ok(r.ok, r.err); return r.boot; };
@@ -13,7 +13,7 @@ as('V01', 'answerSubmit', { form: 3, emp: 'S01', fid: P, ans: { v: [100].concat(
 as('HS1', 'answerSubmit', { form: 5, emp: 'S01', fid: F, ans: { v: [4].concat(Array(20).fill(5)), note: 'A' } });
 // ຂໍ້ມູນເກົ່າ ກ່ອນຈຳກັດ 1 ຄົນ: S02 ເຄີຍສົ່ງແລ້ວ
 st.raw().peers.push({ round: 'R2026', emp: 'S01', by: 'S02', form: 5, fid: F });
-const a5 = st.raw().answers.find(a => a.form === 5);
+const a5 = st.raw().answers.find(a => a.form === 5); a5.ans.cm = {};
 st.raw().answers.push({ ...a5, id: 'old2', by: 'S02', ans: { ...a5.ans, v: Array(21).fill(3), note: 'B', cm: { 'v.0': 'b' } } });
 const mine = b => b.results.find(x => x.emp === 'S01');
 const check = (b, who) => {

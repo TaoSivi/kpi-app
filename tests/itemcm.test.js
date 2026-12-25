@@ -1,4 +1,4 @@
-// ຄຳເຫັນຕໍ່ຂໍ້ (ans.cm): ທຸກຟອມ, ບໍ່ບັງຄັບ, ບໍ່ປ່ຽນຄະແນນ, ບໍ່ເປີດເຜີຍຄຳເຫັນຂອງເພື່ອນໃຫ້ເຈົ້າຕົວ
+// ຄຳເຫັນຕໍ່ຂໍ້ (ans.cm): ທຸກຟອມ, ບັງຄັບສະເພາະ 1/2/5 ແລະ <75% ຫຼື 95–100%, ບໍ່ປ່ຽນຄະແນນ, ບໍ່ເປີດເຜີຍຄຳເຫັນຂອງເພື່ອນໃຫ້ເຈົ້າຕົວ
 const assert = require('node:assert/strict');
 const { handle } = require('../src/server.js');
 const { YEAR_FORM } = require('../src/scoring.js');
@@ -14,7 +14,12 @@ const peer = b.config.forms.find(f => f.kind === 'peer' && f.items.length), sup 
 ok(as('H01', 'evalAdd', { emps: ['S01'], fids: ['overall', peer.id, sup.id, YEAR_FORM.id], raters: ['HS1'] }));
 ok(as('H01', 'roundStatus', { id: 'R2026', status: 'eval' }));
 
-const A1 = { i: [90, 80], iii: [100, 50], iv: [70], sac: 60 };
+const A1 = { i: [90, 80], iii: [94, 75], iv: [90], sac: 80 };
+const sub = (form, fid, ans) => as('HS1', 'answerSubmit', { form, emp: 'S01', fid, ans }), need = (n, r) => { assert.equal(r.ok, false); assert.match(r.err, new RegExp('ຂາດຄຳເຫັນ ' + n + ' ຂໍ້')); };
+need(5, sub(1, '', { i: [74.9, 95], iii: [100, 0], iv: [94], sac: 60 }));                          // ຕ່ຳກວ່າ 75 ຫຼື 95 ຂຶ້ນໄປ
+need(1, sub(1, '', Object.assign({}, A1, { sac: 60, cm: { 'sac.0': '  ' } })));                    // ຊ່ອງຫວ່າງ ບໍ່ນັບເປັນຄຳເຫັນ
+need(3, sub(5, YEAR_FORM.id, { v: YEAR_FORM.items.map((_, i) => [1, 2, 3, 4, 5][i] || 3) }));
+need(peer.items.length, sub(3, peer.id, { v: peer.items.map(() => 60) }));
 ok(as('HS1', 'answerSubmit', { form: 1, emp: 'S01', ans: A1 }));                                  // ບໍ່ມີຄຳເຫັນ = ສົ່ງໄດ້
 b = ok(as('H01', 'boot'));
 const total = b.results.find(r => r.emp === 'S01').total;

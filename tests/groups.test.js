@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const R = __dirname + '/../';
-const { handle } = require(R + 'src/server.js');
+const { handleCm: handle } = require(R + 'tests/helpers.js');
 const SC = require(R + 'src/scoring.js');
 const { memStore } = require(R + 'tests/helpers.js');
 const C = SC.DEFAULT_CONFIG;

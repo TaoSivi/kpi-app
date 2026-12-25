@@ -1,7 +1,7 @@
 // A person needs >= peerMin (default 5, HR can change) distinct peer raters, or the peer part is left out of II.
 // The rated person sees how many have rated (count only); HR sees the peer average per person.
 const assert = require('node:assert/strict');
-const { handle } = require('../src/server.js');
+const { handleCm: handle } = require('./helpers.js');
 const { memStore, clone } = require('./helpers.js');
 const SC = require('../src/scoring.js');
 const store = memStore(); store.raw().config = clone(SC.DEFAULT_CONFIG);   // real default: peerNeed unset = 5

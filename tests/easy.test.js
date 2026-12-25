@@ -1,6 +1,6 @@
 // Easy assignment: tick people + forms (several) + raters, then add (or remove) every combination at once.
 const assert = require('node:assert/strict');
-const { handle } = require('../src/server.js');
+const { handleCm: handle } = require('./helpers.js');
 const { memStore } = require('./helpers.js');
 const store = memStore(); const tok = {};
 for (const c of ['H01', 'S01']) tok[c] = handle({ a: 'login', code: c, pin: '1234' }, store).token;

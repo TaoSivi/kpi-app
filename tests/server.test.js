@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { handle } = require('../src/server.js');
+const { handleCm: handle } = require('./helpers.js');
 const { memStore } = require('./helpers.js');
 
 const store = memStore();

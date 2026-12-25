@@ -1,6 +1,6 @@
 // II/III/IV come from each person's own KPI file (kpi.ex) when present; otherwise the group's settings.
 const assert = require('node:assert/strict');
-const { handle } = require('../src/server.js');
+const { handleCm: handle } = require('./helpers.js');
 const { memStore } = require('./helpers.js');
 const store = memStore(); const tok = {};
 for (const c of ['H01', 'S01', 'HS1']) tok[c] = handle({ a: 'login', code: c, pin: '1234' }, store).token;

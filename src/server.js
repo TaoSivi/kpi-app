@@ -1,7 +1,7 @@
 // ກົດລະບຽບ ແລະ ສິດທັງໝົດ ຢູ່ບ່ອນນີ້. ແລ່ນໄດ້ທັງ Apps Script, browser (ໂໝດທົດລອງ) ແລະ node tests.
 // store = {load, save(db, tables), hash, now, uuid, lock(fn)}
 const SC = typeof require !== 'undefined' && typeof module !== 'undefined'
-  ? require('./scoring.js') : { DEFAULT_CONFIG, yearMean, yearPlus, YEAR_FORM, score, hasSub, validateConfig, wavg, round1, effG, fileW };
+  ? require('./scoring.js') : { DEFAULT_CONFIG, yearMean, yearPlus, YEAR_FORM, score, hasSub, validateConfig, wavg, round1, effG, fileW, needCm };
 const TABLES = ['staff', 'rounds', 'kpi', 'peers', 'answers', 'sessions', 'results', 'roles'];
 const ROUND_FLOW = { setup: ['eval'], eval: ['setup', 'closed'], closed: ['eval', 'published'], published: ['closed'] };
 // ສິດທີ່ Admin ກຳນົດໃຫ້ແຕ່ລະບົດບາດໄດ້. ADMIN ມີທຸກສິດ ແລະ ແກ້ໄຂບໍ່ໄດ້.
@@ -204,7 +204,7 @@ function cleanAns(X, form, e, k, a, fid) {
     return arr;
   };
   const txt = v => String(v || '').slice(0, 2000);
-  // ຄຳເຫັນຕໍ່ຂໍ້ (ບໍ່ບັງຄັບ): { 'ດ້ານ.ລຳດັບ': ຂໍ້ຄວາມ } — ເກັບແຕ່ຂໍ້ທີ່ມີຈິງ ແລະ ບໍ່ຫວ່າງ
+  // ຄຳເຫັນຕໍ່ຂໍ້ (ບັງຄັບສະເພາະຄະແນນ needCm): { 'ດ້ານ.ລຳດັບ': ຂໍ້ຄວາມ } — ເກັບແຕ່ຂໍ້ທີ່ມີຈິງ ແລະ ບໍ່ຫວ່າງ
   const cms = lens => {
     const o = {};
     for (const n of Object.keys(lens)) for (let i = 0; i < lens[n]; i++) { const t = String((a.cm || {})[n + '.' + i] || '').trim().slice(0, 500); if (t) o[n + '.' + i] = t; }
@@ -244,6 +244,8 @@ function answerSubmit(X, u, req) {
     if (!mine.some(p => p.fid === fid)) throw E(NOPERM);
   }
   const ans = cleanAns(X, form, e, k, req.ans || {}, fid);
+  const noCm = ['i', 'iii', 'iv', 'sac', 'sup', 'v'].reduce((s, n) => s + (ans[n] == null ? [] : [].concat(ans[n])).filter((v, i) => SC.needCm(form, v) && !ans.cm[n + '.' + i]).length, 0);
+  if (noCm) throw E(`ຍັງຂາດຄຳເຫັນ ${noCm} ຂໍ້ — ${form === 5 ? 'ຄະແນນ 1, 2 ແລະ 5' : 'ຕ່ຳກວ່າ 75% ຫຼື 95–100%'} ຕ້ອງໃສ່ຄຳເຫັນ`);
   const prev = X.db.answers.find(a => a.round === r.id && a.form === form && a.emp === e.code && a.by === u.code && (form === 1 || (a.ans && a.ans.f === fid)));
   if (prev && prev.status === 'sub') throw E('ທ່ານສົ່ງຟອມນີ້ແລ້ວ');
   if (prev) Object.assign(prev, { ans, status: 'sub', at: X.now });

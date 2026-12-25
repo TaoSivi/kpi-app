@@ -395,8 +395,8 @@
       <h1>${esc(e.name)}</h1><div class="muted">${esc(e.pos)} · ${esc(e.dept)} · ກຸ່ມ ${esc(g.name)}</div></div>${done ? chip('ສົ່ງແລ້ວ ' + fdate(prev.at), 'ok') + (prev.sc != null ? chip('ຄະແນນລວມຟອມນີ້ ' + scT(n, prev.sc), 'teal') : '') : ''}</div>`;
     if (done) h += `<div class="alert ok" style="margin:14px 0 0">ທ່ານສົ່ງຟອມນີ້ແລ້ວ — ແກ້ບໍ່ໄດ້. ຖ້າຕ້ອງແກ້ ໃຫ້ HR ເປີດຄືນໃຫ້.</div>`;
     else {
-      if (n === 5) h += `<div class="fnote" style="margin-top:12px">${ic('target')} <div>ກົດໃຫ້ຄະແນນ <b>1–5</b> ທຸກຂໍ້:${YEAR_LV.map(l => `<div class="small"><b>${l[1]} ${l[2]}</b> — ${l[3]}</div>`).join('')}</div></div>`;
-      else h += `<div class="fnote" style="margin-top:12px">${ic('target')} <span>ໃສ່ <b>% ທີ່ໄດ້</b> (0–100) ຂອງແຕ່ລະຂໍ້. ກົດຕົວເລກດ້ານລຸ່ມເພື່ອເລືອກໄວ. ເປົ້າໝາຍຂອງແຕ່ລະຂໍ້ສະແດງໃຫ້ເຫັນ.</span></div>`;
+      if (n === 5) h += `<div class="fnote" style="margin-top:12px">${ic('target')} <div>ກົດໃຫ້ຄະແນນ <b>1–5</b> ທຸກຂໍ້:${YEAR_LV.map(l => `<div class="small"><b>${l[1]} ${l[2]}</b> — ${l[3]}</div>`).join('')}<div class="small" style="margin-top:4px">ໃຫ້ຄະແນນ <b>1, 2 ຫຼື 5</b> ຕ້ອງໃສ່ຄຳເຫັນ.</div></div></div>`;
+      else h += `<div class="fnote" style="margin-top:12px">${ic('target')} <span>ໃສ່ <b>% ທີ່ໄດ້</b> (0–100) ຂອງແຕ່ລະຂໍ້. ກົດຕົວເລກດ້ານລຸ່ມເພື່ອເລືອກໄວ. ເປົ້າໝາຍຂອງແຕ່ລະຂໍ້ສະແດງໃຫ້ເຫັນ. ຂໍ້ທີ່ໃຫ້ <b>ຕ່ຳກວ່າ 75%</b> ຫຼື <b>95–100%</b> ຕ້ອງໃສ່ຄຳເຫັນ.</span></div>`;
       if (n === 3 || n === 4) h += `<div class="fnote">${ic('shield')} <span>ຊື່ຂອງທ່ານ ຈະບໍ່ສະແດງໃຫ້ຜູ້ຖືກປະເມີນ ຫຼື ຫົວໜ້າເຫັນ</span></div>`;
       if (n === 1) h += `<div class="ftiles-h muted small">ຄະແນນທີ່ທ່ານໃຫ້ຕອນນີ້ · ດ້ານ II ມາຈາກຄະແນນທີ່ຄົນອື່ນໃຫ້</div><div id="live" class="ftiles"></div>`;
       else h += `<div class="ftiles-h muted small">${n === 5 ? 'ຜົນຂອງຟອມນີ້ (ບໍ່ນັບເຂົ້າຄະແນນ KPI)' : 'ຄະແນນລວມຂອງຟອມນີ້ (ສະເລ່ຍຖ່ວງນ້ຳໜັກ)'}</div><div id="live" class="ftiles"></div>`;
@@ -457,16 +457,20 @@
     for (const [name] of c.sp.groups) c.ans[name].forEach((v, i) => { if (v == null || isNaN(v) || v < 0 || v > 100) miss.push(`[data-pitem="${name}.${i}"]`); });
     return miss;
   }
+  // ຂໍ້ທີ່ໃຫ້ຄະແນນແລ້ວ ແຕ່ຍັງຂາດຄຳເຫັນທີ່ບັງຄັບ
+  const cmMissing = c => c.sp.groups.flatMap(([name]) => c.ans[name].map((v, i) => (v != null && needCm(c.n, v) && !c.ans.cm[name + '.' + i] ? `[data-pitem="${name}.${i}"]` : '')).filter(Boolean));
   function updLive() {
     const c = collectForm(); if (!c) return;
     LSS(draftKey(c.n, c.e.code, c.fid), JSON.stringify(Object.assign({ at: Number($('#fm').dataset.at) }, c.ans)));
     const miss = missing(c), total = c.sp.groups.reduce((a, [, its]) => a + its.length, 0), got = total - miss.length;
-    const t = $('#fmiss'); if (t) t.textContent = miss.length ? `ຕອບແລ້ວ ${got} ຈາກ ${total} ຂໍ້ · ຍັງເຫຼືອ ${miss.length} ຂໍ້` : `ຕອບຄົບແລ້ວ! ກົດ "ສົ່ງຟອມ" ໄດ້ເລີຍ`;
+    const noCm = cmMissing(c);
+    const t = $('#fmiss'); if (t) t.textContent = miss.length || noCm.length ? `ຕອບແລ້ວ ${got} ຈາກ ${total} ຂໍ້` + (miss.length ? ` · ຍັງເຫຼືອ ${miss.length} ຂໍ້` : '') + (noCm.length ? ` · ຂາດຄຳເຫັນ ${noCm.length} ຂໍ້` : '') : `ຕອບຄົບແລ້ວ! ກົດ "ສົ່ງຟອມ" ໄດ້ເລີຍ`;
     const bar = $('#fbar'); if (bar) bar.style.width = (total ? got / total * 100 : 0) + '%';
-    const sub = $('#fsub'); if (sub) sub.classList.toggle('ready', !miss.length);
+    const sub = $('#fsub'); if (sub) sub.classList.toggle('ready', !miss.length && !noCm.length);
     $$('#fm .qrow[data-pitem]').forEach(el => {
-      const v = $('[data-p]', el).value, ok = v !== '' && Number(v) >= 0 && Number(v) <= 100;
-      el.classList.toggle('ans', ok); if (ok) el.classList.remove('miss');
+      const v = $('[data-p]', el).value, has = v !== '' && Number(v) >= 0 && Number(v) <= 100, box = $('[data-cm]', el), must = has && needCm(c.n, Number(v)), ok = has && !(must && box && !box.value.trim());
+      if (box) { box.required = must; box.placeholder = must ? '* ຕ້ອງໃສ່ຄຳເຫັນ ສຳລັບຄະແນນນີ້' : 'ຄຳເຫັນ (ບໍ່ບັງຄັບ)'; box.classList.toggle('need', has && !ok); }
+      el.classList.toggle('ans', ok); if (ok) el.classList.remove('miss', 'nocm');
       $$('.rate button', el).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
     });
     $$('#fm .fsec[data-sec]').forEach(sec => {
@@ -1525,11 +1529,17 @@
     setPct(el) { const i = $(`[data-p="${el.dataset.k}"]`); i.value = el.dataset.v; updLive(); },
     async formSubmit() {
       const c = collectForm(), miss = missing(c);
-      $$('.qrow.miss').forEach(x => x.classList.remove('miss'));
+      $$('.qrow.miss').forEach(x => x.classList.remove('miss', 'nocm'));
       if (miss.length) {
         miss.forEach(s => { const el = $(s); if (el) el.classList.add('miss'); });
         $(miss[0]).scrollIntoView({ behavior: 'smooth', block: 'center' });
         return toast(`ຍັງຕອບບໍ່ຄົບ ${miss.length} ຂໍ້ (ໝາຍສີແດງ)`, 'err');
+      }
+      const noCm = cmMissing(c);
+      if (noCm.length) {
+        noCm.forEach(s => { const el = $(s); if (el) el.classList.add('miss', 'nocm'); });
+        $(noCm[0]).scrollIntoView({ behavior: 'smooth', block: 'center' }); $(noCm[0] + ' [data-cm]').focus({ preventScroll: true });
+        return toast(`ຍັງຂາດຄຳເຫັນ ${noCm.length} ຂໍ້ (ໝາຍສີແດງ)`, 'err');
       }
       if (!confirm('ສົ່ງຟອມນີ້? ສົ່ງແລ້ວຈະແກ້ໄຂບໍ່ໄດ້.')) return;
       const ans = Object.assign({}, c.ans); if (ans.sac) ans.sac = ans.sac[0]; if (ans.sup) ans.sup = ans.sup[0];
