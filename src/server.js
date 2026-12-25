@@ -1,7 +1,7 @@
 // ກົດລະບຽບ ແລະ ສິດທັງໝົດ ຢູ່ບ່ອນນີ້. ແລ່ນໄດ້ທັງ Apps Script, browser (ໂໝດທົດລອງ) ແລະ node tests.
 // store = {load, save(db, tables), hash, now, uuid, lock(fn)}
 const SC = typeof require !== 'undefined' && typeof module !== 'undefined'
-  ? require('./scoring.js') : { DEFAULT_CONFIG, yearMean, yearPlus, YEAR_FORM, score, hasSub, validateConfig, wavg, round1, effG };
+  ? require('./scoring.js') : { DEFAULT_CONFIG, yearMean, yearPlus, YEAR_FORM, score, hasSub, validateConfig, wavg, round1, effG, fileW };
 const TABLES = ['staff', 'rounds', 'kpi', 'peers', 'answers', 'sessions', 'results', 'roles'];
 const ROUND_FLOW = { setup: ['eval'], eval: ['setup', 'closed'], closed: ['eval', 'published'], published: ['closed'] };
 // ສິດທີ່ Admin ກຳນົດໃຫ້ແຕ່ລະບົດບາດໄດ້. ADMIN ມີທຸກສິດ ແລະ ແກ້ໄຂບໍ່ໄດ້.
@@ -123,8 +123,8 @@ function cleanEx(e, ex, w0) {
     return L;
   };
   const out = {};
-  const w = Array.isArray(ex.w) && ex.w.length === 4 ? ex.w.map(Number) : null;
-  if (w && w[0] === w0 && w.every(v => v >= 0) && Math.abs(w.reduce((s, v) => s + v, 0) - 100) <= 0.01) out.w = w;
+  const w = SC.fileW(ex, w0);
+  if (w) out.w = w;
   if (ex.ii && typeof ex.ii === 'object') {
     const p = {}; let t = 0;
     for (const k of ['sup', 'sub', 'peer', 'sac']) { const v = Number(ex.ii[k]) || 0; if (v < 0) throw E(e.name + ': ດ້ານ II ບໍ່ຖືກ'); p[k] = v; t += v; }
@@ -158,8 +158,8 @@ function kpiUpload(X, u, req) {
       if (!t || !(w > 0 && w <= 100)) throw E(e.name + ': ຕົວຊີ້ວັດ ຫຼື ນ້ຳໜັກບໍ່ຖືກ');
       return { n: it.n != null && Number.isFinite(Number(it.n)) ? Number(it.n) : undefined, t, u: String(it.u || '').trim().slice(0, 20), target: String(it.target || '').trim().slice(0, 300), w };
     });
-    const ex = cleanEx(e, x.ex, X.cfg.groups[e.group].w[0]), need = X.cfg.groups[e.group].w[0], sum = Math.round(clean.reduce((s, it) => s + it.w, 0) * 100) / 100;
-    if (Math.abs(sum - need) > 0.01) throw E(`${e.name}: ນ້ຳໜັກດ້ານ I ລວມ ${sum}% — ກຸ່ມ ${X.cfg.groups[e.group].name} ຕ້ອງ = ${need}%`);
+    const need = X.cfg.groups[e.group].w[0], sum = Math.round(clean.reduce((s, it) => s + it.w, 0) * 100) / 100, ex = cleanEx(e, x.ex, sum);
+    if (!(ex && ex.w) && Math.abs(sum - need) > 0.01) throw E(`${e.name}: ນ້ຳໜັກດ້ານ I ລວມ ${sum}% — ກຸ່ມ ${X.cfg.groups[e.group].name} ຕ້ອງ = ${need}%`);
     return { e, clean, ex, file: String(x.file || '').trim() };
   });
   for (const { e, clean, ex, file } of out) {

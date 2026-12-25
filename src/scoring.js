@@ -312,6 +312,11 @@ function avg(list) { return list.length ? list.reduce((a, b) => a + b, 0) / list
 
 // items: KPI ດ້ານ I [{w}], f1 = {i:[% ບັນລຸ], iii:[%], iv:[%], sac:%}, f2/f3list/f4list = [{v:[%], w:[ນ້ຳໜັກ]}]
 // ກຸ່ມ + ຄ່າສະເພາະຄົນຈາກໄຟລ໌ KPI ຂອງຄົນນັ້ນ (kpi.ex = {w, split, iii, iv}): ທຸກຢ່າງຕົງຕາມໄຟລ໌ ຖ້າໄຟລ໌ມີ, ບໍ່ດັ່ງນັ້ນໃຊ້ຄ່າຂອງກຸ່ມ
+// ນ້ຳໜັກ I–IV ຈາກຫົວຂໍ້ໃນໄຟລ໌ KPI: ໃຊ້ໄດ້ເມື່ອດ້ານ I ກົງກັບຜົນລວມຕົວຊີ້ວັດ ແລະ ລວມບໍ່ເກີນ 100 (ໜ້ອຍກວ່າ 100 ກໍໃຊ້ຕາມໄຟລ໌)
+function fileW(ex, sum) {
+  const w = ex && Array.isArray(ex.w) && ex.w.length === 4 ? ex.w.map(Number) : null;
+  return w && w.every(v => v >= 0) && w[0] > 0 && Math.abs(w[0] - sum) <= 0.01 && w.reduce((s, v) => s + v, 0) <= 100.01 ? w : null;
+}
 function effG(cfg, code, kpi) {
   const g = cfg.groups[code], ex = kpi && kpi.ex;
   if (!g || !ex) return g;
@@ -384,4 +389,4 @@ function validateConfig(cfg) {
   return errs;
 }
 
-if (typeof module !== 'undefined') module.exports = { DEFAULT_CONFIG, YEAR_FORM, yearLv, yearPlus, yearMean, GRADES, FORM_KINDS, wavg, round1, grade, gradeText, hasSub, score, effG, validateConfig };
+if (typeof module !== 'undefined') module.exports = { DEFAULT_CONFIG, YEAR_FORM, yearLv, yearPlus, yearMean, GRADES, FORM_KINDS, wavg, round1, grade, gradeText, hasSub, score, effG, fileW, validateConfig };

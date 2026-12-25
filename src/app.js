@@ -554,7 +554,7 @@
       <tr><td><b>III. ລະບຽບວິໄນ</b></td><td class="n">${g.w[2]}%</td><td class="n">${sec(r.III, g.w[2])}</td></tr>
       ${listRows('iii', g.iii)}
       ${g.w[3] ? `<tr><td><b>IV. ເສດຖະກິດ ການເມືອງ-ສັງຄົມ</b></td><td class="n">${g.w[3]}%</td><td class="n">${sec(r.IV, g.w[3])}</td></tr>${listRows('iv', g.iv)}` : (g.iv0 || []).length ? `<tr><td><b>IV. ເສດຖະກິດ ການເມືອງ-ສັງຄົມ</b></td><td class="n">0%</td><td class="n">—</td></tr>${(g.iv0).map(x => `<tr><td style="padding-left:20px">${x.n != null ? x.n + '. ' : ''}${esc(x.t)}</td><td class="n">0%</td><td class="n">—</td></tr>`).join('')}` : ''}
-      <tr><td><b>ລວມ</b></td><td class="n">100%</td><td class="n"><b>${r.total == null ? '—' : f1d(r.total) + '%'}</b></td></tr></tbody></table></div>`;
+      <tr><td><b>ລວມ</b></td><td class="n">${g.w.reduce((s, v) => s + v, 0)}%</td><td class="n"><b>${r.total == null ? '—' : f1d(r.total) + '%'}</b></td></tr></tbody></table></div>`;
     if (r.redistributed) h += `<p class="muted small">ໝາຍເຫດ: ບາງແຫຼ່ງໃນດ້ານ II ບໍ່ມີຄົນປະເມີນ — ນ້ຳໜັກຂອງແຫຼ່ງນັ້ນ ແບ່ງໃຫ້ແຫຼ່ງອື່ນຕາມສັດສ່ວນ.</p>`;
     if (r.f1) h += ['str', 'imp', 'cmt'].filter(t => r.f1[t]).map(t => `<p><b>${TEXT_T[t]}:</b> ${esc(r.f1[t])}</p>`).join('');
     return h;
@@ -1254,10 +1254,15 @@
       if (x.err && !x.items.length) return x;
       const e = S(x.emp), g = e && G(e.group), sum = wsumOf(x.items);
       const err = !x.items.length ? 'ບໍ່ພົບຕົວຊີ້ວັດດ້ານ I' : !e ? 'ເລືອກພະນັກງານ' : !g ? 'ຄົນນີ້ບໍ່ມີກຸ່ມ KPI'
-        : Math.abs(sum - g.w[0]) > 0.01 ? `ນ້ຳໜັກ ${sum}% ≠ ${g.w[0]}% (${g.name})` : (A.kup.filter(y => y.emp === x.emp).length > 1 ? 'ຊື່ຊ້ຳກັບໄຟລ໌ອື່ນ' : '');
+        : !fileW(x.ex, sum) && Math.abs(sum - g.w[0]) > 0.01 ? `ນ້ຳໜັກ ${sum}% ≠ ${g.w[0]}% (${g.name})` : (A.kup.filter(y => y.emp === x.emp).length > 1 ? 'ຊື່ຊ້ຳກັບໄຟລ໌ອື່ນ' : '');
       return Object.assign({}, x, { err, sum });
     });
   }
+  // ນ້ຳໜັກເອົາຕາມໄຟລ໌ — ບອກ HR ຖ້າຕ່າງຈາກກຸ່ມ ຫຼື ລວມບໍ່ເຖິງ 100%
+  const wNote = x => {
+    const w = fileW(x.ex, x.sum), g = G((S(x.emp) || {}).group), t = w ? w.reduce((s, v) => s + v, 0) : 100;
+    return (w && g && w.join() !== g.w.join() ? ` <span class="muted small">ຕາມໄຟລ໌ ${w.join('/')} (ກຸ່ມ ${g.w.join('/')})</span>` : '') + (t < 99.99 ? ` <b style="color:var(--bad)">ລວມພຽງ ${t}% — ຄະແນນສູງສຸດ ${t}%</b>` : '');
+  };
   function hrKpiUp() {
     let h = `<a class="back" href="#hr/work">${ic('back')} ມອບໝາຍ</a><h2>ອັບໂຫລດ KPI ລາຍຄົນ</h2>`;
     if (!openRound()) return h + `<div class="card"><p>ເຮັດໄດ້ເມື່ອມີຮອບທີ່ເປີດຢູ່ (HR › ຮອບປະເມີນ).</p></div>`;
@@ -1271,7 +1276,7 @@
     if (rows.length) h += `<div class="card">${nBad ? `<div class="alert bad" style="margin-top:0"><b>${nBad} ໄຟລ໌ມີບັນຫາ</b> (ແຖວສີແດງ) — ຈະບໍ່ຖືກບັນທຶກ ຈົນກວ່າຈະແກ້: ເລືອກພະນັກງານ ຫຼື ແກ້ນ້ຳໜັກໃນໄຟລ໌ ແລ້ວເລືອກໄຟລ໌ໃໝ່.</div>` : ''}<div class="scroll"><table class="tbl small"><thead><tr><th>ໄຟລ໌</th><th>ພະນັກງານ</th><th class="n">ຂໍ້</th><th></th></tr></thead><tbody>
       ${rows.map((x, i) => `<tr${x.err ? ' style="background:var(--bad-2)"' : ''}><td>${esc(x.file)}</td>
         <td><select class="in kup-emp" data-i="${i}" aria-label="ພະນັກງານຂອງໄຟລ໌ ${esc(x.file)}"><option value="">— ເລືອກ</option>${evd.map(s => `<option value="${esc(s.code)}" ${s.code === x.emp ? 'selected' : ''}>${esc(s.name)} (${esc(s.code)})</option>`).join('')}</select></td>
-        <td class="n">${x.items.length}</td><td>${x.err ? `<b style="color:var(--bad)">${esc(x.err)}</b>` : '✓ ' + x.sum + '%' + (has.has(x.emp) ? ' <span class="muted small">(ແທນທີ່ຂອງເກົ່າ)</span>' : '')}</td></tr>`).join('')}</tbody></table></div>
+        <td class="n">${x.items.length}</td><td>${x.err ? `<b style="color:var(--bad)">${esc(x.err)}</b>` : '✓ ' + x.sum + '%' + wNote(x) + (has.has(x.emp) ? ' <span class="muted small">(ແທນທີ່ຂອງເກົ່າ)</span>' : '')}</td></tr>`).join('')}</tbody></table></div>
       <button class="btn pri block ${ok.length ? 'ready' : ''}" data-act="kpiUpSave" style="margin-top:10px" ${ok.length ? '' : 'disabled'}>${ic('check')} ບັນທຶກ ${ok.length} ຄົນ</button></div>`;
     h += `<div class="card"><div class="card-h">${ic('file')}<h3>ມີ KPI ແລ້ວ ${evd.length - miss.length} / ${evd.length} ຄົນ</h3></div>
       ${miss.length ? `<details open><summary>ຍັງບໍ່ມີ ${miss.length} ຄົນ</summary><p class="small">${miss.map(s => esc(s.name)).join(', ')}</p></details>` : '<p class="muted">ຄົບທຸກຄົນ</p>'}</div>`;
